@@ -105,8 +105,14 @@ Schemas export to and import from OWL 2, `.tg/config.json` sets how notes are pa
   - `tg schema import` is unchanged, since it creates the folder, and so are `tg check` and the other commands that do not read `Types/`.
 - **`tag` and `barrel` node shapes.** ([#41](https://github.com/Volland/typedgraph/pull/41)) The bundled ontologies draw **Change** (code ontology) as a `tag` and **Capability** (spec ontology) as a `barrel`, but neither was an accepted shape, so those nodes fell back to ellipses and `tg validate` warned about `Types/code-types.md` and `Types/spec-types.md`. Both are now valid shapes in schema notes, settings and style blocks, the VS Code PDF export draws them as vector paths, and the docs list all nine shapes.
 
+||||||| parent of 15690b5 (Plugin: Underline edge-syntax problems in the editor)
+## Unreleased
 ### Docs
 - New article, *The change loop*: `tg context`, `impact`, `drift`, `record`, `link`, `review` and the GitHub Action, with real output, why each exists and how to use it.
+
+### Added
+
+- **Squiggles for edge syntax in Obsidian.** The editor underlines malformed edge property blocks with a wavy line in source mode and live preview, with the finding as hover text. It does not wait for the vault index.
 
 ## 0.37.1 — 2026-12-09
 ### Changed

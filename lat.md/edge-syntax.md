@@ -20,6 +20,12 @@ A value counts as a link when [[packages/core/src/edges/props.ts#PROPERTY_LINK]]
 
 Up to 0.31 the parser read `[[X]]` as the nested list `[["X"]]`. One release warned about it with an `edge-property-link` finding; that warning is gone because the value now means what it looks like.
 
+## Problems in the editor
+
+In Obsidian, every edge-syntax problem of the open note, such as a malformed property block, is underlined with a wavy line in source mode and live preview, with the finding as hover text.
+
+[[packages/plugin/src/edge-diagnostics.ts#edgeDiagnosticsEditorExtension]] draws the underlines. [[packages/plugin/src/edge-diagnostics.ts#editorDiagnostics]] reparses the editor text with [[packages/core/src/edges/parse.ts#parseEdges]] on each change rather than waiting for the vault index, and marks from where the problem starts to the end of its line.
+
 ## Markdown link targets
 
 A standard markdown link to a note works as an edge target, alone or mixed with wikilinks: `knows:: [Bob](/people/bob.md) {since: 2020}`.
