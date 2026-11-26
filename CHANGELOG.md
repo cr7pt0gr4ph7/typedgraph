@@ -3,6 +3,8 @@
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
 ## Unreleased
+### Added
+- **Squiggles for edge syntax in Obsidian.** The editor underlines malformed edge property blocks with a wavy line in source mode and live preview, with the finding as hover text. It does not wait for the vault index.
 ### Docs
 - New article, *The change loop*: `tg context`, `impact`, `drift`, `record`, `link`, `review` and the GitHub Action, with real output, why each exists and how to use it.
 
