@@ -2,6 +2,13 @@
 
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- **Links in edge properties in the Graph view.** A link in an edge's property value (`{see: "[[Design]]"}`, or a link in an edge note's frontmatter) is drawn as a dashed connector from the middle of the edge to the linked note, labeled with the property name. The linked note joins the view if it was not shown. Unquoted `[[X]]` counts too, since the parser now reads it as a string; a nested list `[[X],]` does not.
+- **Property links checkbox** in the Graph view's graph controls (Display), on by default. It shows or hides the connectors and is remembered with the other display settings, and blocks accept `propertyLinks=` in their `display:` line.
+
 ## 0.39.0 — 2026-12-12
 
 Agent sessions become evidence for team memory. `tg sessions` reads the project's Claude Code and Codex transcripts into a local, redacted cache that never leaves the machine, `tg harvest` lists the decisions made in them that no doc records yet, each with its quote, and `tg context` shows the recent episodes that touched a file. Everything is off until a project runs `tg sessions enable`.
@@ -268,6 +275,7 @@ Both pull requests in this release come from [@cr7pt0gr4ph7](https://github.com/
 - `--limit x` and other non-numeric values for number options are now errors, where before they silently became `NaN`. ([#30](https://github.com/Volland/typedgraph/pull/30))
 - `--flag=false` no longer turns the option on. ([#30](https://github.com/Volland/typedgraph/pull/30))
 
+||||||| parent of 026ec8f (Graph view: draw links in edge properties as connectors from the edge)
 ## 0.32.0 — 2026-12-02
 
 Types inherit from types, edges can be written from either end, and the ontology can live in any folder. TGS 0.7 is the current specification.
