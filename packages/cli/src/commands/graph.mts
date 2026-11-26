@@ -3,6 +3,7 @@ import { parseYaml } from '@obsigraph/node-vault';
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Command } from '../cli.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { resolveSchemaFolder } from '../config.mjs';
+import { ignoredCodes, MISSING_ONTOLOGY, missingOntology } from '../schema-folder.mjs';
 
 // @tg: implements:: [[openspec:code-layer#Code mode setting]]
 function codeMode(flag: string | true | undefined, env: string | undefined): CodeMode {
@@ -21,11 +22,12 @@ function cell(v: Value): string {
   return typeof v === 'string' ? v : JSON.stringify(v);
 }
 
+// @tg: implements:: [[openspec:tg-cli#Schema folder required]]
 export const cypher: Command = {
   name: 'cypher',
   summary: 'Run a read-only openCypher query over the section graph',
-  usage: 'cypher [--code off|annotated|all] [--schema-folder Types] "<query>"',
-  flags: { code: 'string', 'schema-folder': 'string' },
+  usage: 'cypher [--code off|annotated|all] [--schema-folder Types] [--ignore missing-ontology] "<query>"',
+  flags: { code: 'string', 'schema-folder': 'string', ignore: 'string' },
   run(ctx, args, flags) {
     const query = args.join(' ').trim();
     if (!query) {
@@ -46,6 +48,11 @@ export const cypher: Command = {
         return EXIT_ERROR;
       }
       throw e;
+    }
+    const noOntology = ignoredCodes(flags.get('ignore')).has(MISSING_ONTOLOGY) ? null : missingOntology(project.root, schema.folder);
+    if (noOntology) {
+      ctx.err(`${noOntology}\n`);
+      return EXIT_ERROR;
     }
     let result: QueryResult;
     try {
