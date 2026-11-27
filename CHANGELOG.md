@@ -2,6 +2,12 @@
 
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
+## Unreleased
+
+### Changed
+
+- **One settings layout for every Obsidian version.** The settings tab used before Obsidian 1.13 now has the same headings, settings, order, descriptions and control types as the 1.13+ settings. Numbers are entered in number boxes, and the schema folder suggests vault folders. The style settings show their JSON examples in both. A test keeps the two in step.
+
 ## 0.32.0 — 2026-12-02
 
 Types inherit from types, edges can be written from either end, and the ontology can live in any folder. TGS 0.7 is the current specification.
