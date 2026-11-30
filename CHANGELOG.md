@@ -2,6 +2,26 @@
 
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- **Edge properties in frontmatter.** With frontmatter edges on, a mapping in a property is one edge with properties. Its target goes under the edge type's own key, and every other key is an edge property:
+
+  ```yaml
+  extends:
+    - extends: "[[Typed Links in Practice]]"
+      adds: ["[[Graph Databases]]", "[[Information Retrieval]]"]
+  ```
+
+  This reads as `extends:: [[Typed Links in Practice]] {adds: ["[[Graph Databases]]", "[[Information Retrieval]]"]}`.
+  - `_:` also names the target and wins over the type-named key, which then becomes an ordinary property.
+  - A single mapping can stand in for the list.
+  - A target listing several links gives one edge per link.
+  - A target without a link, or a property whose value is a mapping, gives an `edge-syntax` finding.
+  - Mappings with neither key are left alone, as before.
+  - The example vault declares `extends` between papers.
+
 ## 0.32.0 — 2026-12-02
 
 Types inherit from types, edges can be written from either end, and the ontology can live in any folder. TGS 0.7 is the current specification.

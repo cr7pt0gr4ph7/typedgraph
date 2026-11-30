@@ -262,8 +262,9 @@ export class Graph implements GraphView {
       props: { ...(frontmatter ?? {}), path: note.path, title: frontmatterTitle(frontmatter) ?? adoc?.title ?? titleOf(note.path) },
       stub: false,
     });
-    const { edges: parsed, diagnostics } = adoc ? { edges: adoc.edges, diagnostics: adoc.warnings } : parseEdges(note.text, note.path, this.options);
-    const fromFrontmatter = this.options.frontmatterEdges ? frontmatterEdges(frontmatter, note.path) : [];
+    const { edges: parsed, diagnostics: bodyDiagnostics } = adoc ? { edges: adoc.edges, diagnostics: adoc.warnings } : parseEdges(note.text, note.path, this.options);
+    const diagnostics = [...bodyDiagnostics];
+    const fromFrontmatter = this.options.frontmatterEdges ? frontmatterEdges(frontmatter, note.path, diagnostics) : [];
     const edges = fromFrontmatter.length || note.edges?.length ? [...parsed, ...fromFrontmatter, ...(note.edges ?? [])] : parsed;
     this.files.set(note.path, { parsed: edges, diagnostics, edgeIds: [], skipped: [] });
     this.addEdges(note.path);
