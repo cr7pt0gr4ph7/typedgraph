@@ -22,7 +22,19 @@ function load(ctx: Ctx, flags: Map<string, string | true>): { set: SchemaSet; fo
   return { set: schemaSetFromNotes(notes.map((n) => readSchemaNote(n.path, n.frontmatter))), folder };
 }
 
-const show = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v));
+/** The supertype a property of `type` comes from, or null when the type declares it itself. */
+function inheritedFrom(set: SchemaSet, type: string, name: string): string | null {
+  if (set.declared.get(type)?.properties.some((p) => p.name === name)) return null;
+  return (set.supertypes.get(type) ?? []).find((s) => set.declared.get(s)?.properties.some((p) => p.name === name)) ?? null;
+}
+
+const show = (v: unknown): string => {
+  return (typeof v === 'string' ? v : JSON.stringify(v));
+};
+
+function descriptionSuffix(p: { description?: string | null }) {
+  return p.description ? ` — ${p.description}` : '';
+}
 
 function describeProperty(p: PropertySchema): string {
   const bits = [p.many ? `${p.kind}[]` : p.kind];
@@ -31,20 +43,6 @@ function describeProperty(p: PropertySchema): string {
   if (p.required) bits.push('required');
   return `${p.name} (${bits.join(', ')})`;
 }
-
-const propJson = (p: PropertySchema) => ({ name: p.name, kind: p.kind, many: p.many, values: p.values, default: p.default, required: p.required, description: p.description ?? null });
-
-function elementJson(e: ElementSchema): Record<string, unknown> {
-  return { tag: e.tag, description: e.description, types: e.types, required: e.required, many: e.many, node: e.node, attributes: e.attributes.map(propJson), elements: e.elements.map(elementJson) };
-}
-
-/** The supertype a property of `type` comes from, or null when the type declares it itself. */
-function inheritedFrom(set: SchemaSet, type: string, name: string): string | null {
-  if (set.declared.get(type)?.properties.some((p) => p.name === name)) return null;
-  return (set.supertypes.get(type) ?? []).find((s) => set.declared.get(s)?.properties.some((p) => p.name === name)) ?? null;
-}
-
-const sectionJson = (h: SectionSchema) => ({ heading: h.heading, description: h.description, required: h.required });
 
 /** An attribute as a property is shown, with only the keys an attribute has (TGS 0.5 section 4.3). */
 function describeAttribute(a: PropertySchema): string {
@@ -73,15 +71,35 @@ function elementRules(e: ElementSchema): string[] {
  * properties are listed, then its nested `elements`, each indented under it.
  */
 // @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
-function elementLines(list: ElementSchema[], indent: string): string[] {
+const elementLines = (list: ElementSchema[], indent: string): string[] => {
   return list.flatMap((e) => {
     const rules = elementRules(e);
     return [
-      `${indent}<${e.tag}>${rules.length ? `  (${rules.join(', ')})` : ''}${e.description ? ` — ${e.description}` : ''}`,
-      ...(e.attributes.length ? [`${indent}  attributes:`, ...e.attributes.map((a) => `${indent}    ${describeAttribute(a)}${a.description ? ` — ${a.description}` : ''}`)] : []),
+      `${indent}<${e.tag}>${rules.length ? `  (${rules.join(', ')})` : ''}${descriptionSuffix(e)}`,
+      ...(e.attributes.length ? [`${indent}  attributes:`, ...attributeLines(e.attributes, `${indent}    `)] : []),
       ...(e.elements.length ? [`${indent}  elements:`, ...elementLines(e.elements, `${indent}    `)] : []),
     ];
   });
+}
+
+// @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
+const propertyLines = (list: PropertySchema[], from: (p: PropertySchema) => string | null = () => null) => {
+  const propertyLine = (p: PropertySchema) => `${describeProperty(p)}${from(p) ? ` from ${from(p)}` : ''}`;
+  return list.some((p) => p.description) ? ['    properties:', ...list.map((p) => `      ${propertyLine(p)}${descriptionSuffix(p)}`)] : [`    properties: ${list.map(propertyLine).join('; ')}`];
+};
+
+// @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
+const attributeLines = (list: PropertySchema[], indent: string) => {
+  return list.map((a) => `${indent}${describeAttribute(a)}${descriptionSuffix(a)}`);
+}
+
+// @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
+const sectionLines = (list: SectionSchema[], indent: string) => {
+  return list.map((h) => `${indent}## ${h.heading}${h.required ? '  (required)' : ''}${descriptionSuffix(h)}`);
+}
+
+const edgeTypes = (from: string[] | null, to: string[] | null): string => {
+  return `${from?.join('|') ?? 'any'} → ${to?.join('|') ?? 'any'}`;
 }
 
 function declaredEdgeNames(set: SchemaSet): Set<string> {
@@ -89,6 +107,18 @@ function declaredEdgeNames(set: SchemaSet): Set<string> {
   for (const e of set.edgeTypes.values()) if (e.inverseEdge) names.add(e.inverseEdge.name);
   for (const t of set.schemas.values()) for (const e of t.edges ?? []) names.add(e.type);
   return names;
+}
+
+function propJson(p: PropertySchema) {
+  return { name: p.name, kind: p.kind, many: p.many, values: p.values, default: p.default, required: p.required, description: p.description ?? null };
+}
+
+function elementJson(e: ElementSchema): Record<string, unknown> {
+  return { tag: e.tag, description: e.description, types: e.types, required: e.required, many: e.many, node: e.node, attributes: e.attributes.map(propJson), elements: e.elements.map(elementJson) };
+}
+
+function sectionJson(h: SectionSchema) {
+  return { heading: h.heading, description: h.description, required: h.required };
 }
 
 /** An edge type's inverse for `--json`: its name, uri, description and visualization, or null without one. */
@@ -139,11 +169,8 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string): number {
     ctx.out(`No ontology declared: ${folder} has no schema notes. Run tg init to install the code ontology, or add schema notes to ${folder}.\n`);
     return EXIT_OK;
   }
-  const out: string[] = [`Ontology from ${folder}: ${set.schemas.size} type${set.schemas.size === 1 ? '' : 's'}, ${set.edgeTypes.size} edge type${set.edgeTypes.size === 1 ? '' : 's'}`, '', 'Types'];
-  const props = (list: PropertySchema[], from: (p: PropertySchema) => string | null = () => null) => {
-    const line = (p: PropertySchema) => `${describeProperty(p)}${from(p) ? ` from ${from(p)}` : ''}`;
-    return list.some((p) => p.description) ? ['    properties:', ...list.map((p) => `      ${line(p)}${p.description ? ` — ${p.description}` : ''}`)] : [`    properties: ${list.map(line).join('; ')}`];
-  };
+  const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
+  const out: string[] = [`Ontology from ${fmt.filePath(folder)}: ${fmt.number(set.schemas.size.toString())} type${set.schemas.size === 1 ? '' : 's'}, ${fmt.number(set.edgeTypes.size.toString())} edge type${set.edgeTypes.size === 1 ? '' : 's'}`, '', 'Types'];
   let documents = false;
   for (const t of set.schemas.values()) {
     const kind = [t.abstract ? 'abstract' : '', t.is?.length ? `is ${t.is.join(', ')}` : ''].filter(Boolean).join(', ');
@@ -153,9 +180,9 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string): number {
       const subs = subtypesOf(t.type, set);
       out.push(`    Only for inheritance: write one of its subtypes as a type${subs.length ? ` (${subs.join(', ')})` : ''}; a query or edge rule on ${t.type} matches them all.`);
     }
-    if (t.properties.length) out.push(...props(t.properties, (p) => inheritedFrom(set, t.type, p.name)));
-    if (t.edges) out.push(`    edges: ${t.edges.length ? t.edges.map((e) => `${e.type} → ${e.targets?.join('|') ?? 'any'}`).join('; ') : 'none'}`);
-    if (t.sections?.length) out.push('    sections:', ...t.sections.map((h) => `      ## ${h.heading}${h.required ? '  (required)' : ''}${h.description ? ` — ${h.description}` : ''}`));
+    if (t.properties.length) out.push(...propertyLines(t.properties, (p) => inheritedFrom(set, t.type, p.name)));
+    if (t.edges) out.push(`    edges: ${t.edges.length ? t.edges.map((e) => edgeTypes([e.type], e.targets)).join('; ') : 'none'}`);
+    if (t.sections?.length) out.push('    sections:', ...sectionLines(t.sections, '      '));
     if (t.elements?.length) out.push('    elements:', ...elementLines(t.elements, '      '));
     documents ||= !!(t.sections?.length || t.elements?.length);
   }
@@ -165,7 +192,7 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string): number {
     const inv = e.inverseEdge;
     if (inv) out.push(inv.name === e.type ? '    symmetric: holds in both directions' : `    inverse: ${inv.name} (${e.to?.join('|') ?? 'any'} → ${e.from?.join('|') ?? 'any'}), the same edge written from the other end${inv.uri ? `, uri ${inv.uri}` : ''}${inv.description ? ` — ${inv.description}` : ''}`);
     if (e.description) out.push(`    ${e.description}`);
-    if (e.properties.length) out.push(...props(e.properties));
+    if (e.properties.length) out.push(...propertyLines(e.properties));
   }
   out.push('', `Write edges as \`- type:: [[target]] {property: value}\` in a doc section, or \`// ${TG} type:: [[target]]\` above code. A leading - on the type marks disagreement.`);
   if (documents)
