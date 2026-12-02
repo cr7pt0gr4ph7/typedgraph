@@ -2,6 +2,25 @@
 
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
+## Unreleased
+
+Schemas can now be exported to OWL 2. TGS 0.8 is the current specification.
+
+### Added
+
+- **OWL export of schemas.** `tg schema export ontology.ttl --format owl [--ontology-iri iri]` and the plugin command *Export schemas as OWL* write the schema folder as one OWL 2 DL ontology in Turtle, with the same IRIs as the SHACL export. Reasoners, Protégé and other ontology tools can load it.
+  - Types become `owl:Class`es. A frontmatter property becomes one datatype or object property with a union domain, and its `required`, single-value and `values` constraints become restrictions on the declaring class.
+  - Edge types become object properties with `rdfs:domain` and `rdfs:range`. The edges of a type become `allValuesFrom`, `someValuesFrom` and cardinality restrictions. Edge properties become annotation properties tied to their edge with the new term `tgs:edgeType`.
+  - A loss report names what OWL cannot express: allowed-edge lists, defaults, constraints on edge properties, terms of other vocabularies, conflicting kinds and roles. The CLI prints it, `--json` returns it as `losses`, and the plugin shows it in a dialog.
+  - Inheritance and inverse edges carry over: `is` becomes `rdfs:subClassOf` and each type's own restrictions stay on its class, an inverse name becomes an object property with `owl:inverseOf`, and a symmetric edge type is an `owl:SymmetricProperty`. `abstract` is kept as `tgs:abstract` and reported, because OWL cannot forbid direct instances of a class.
+  - The export is one way. Use SHACL to round-trip schemas, and `tg validate` or the plugin to validate notes.
+- **TGS 0.8.** The specification adds the OWL mapping (section 14), an OWL exporter conformance level, the term `tgs:edgeType` and conformance example `11-owl`, with an expected `ontology.ttl` for examples 05, 09, 10 and 11. It adds no key and changes no rule. 0.7 is archived unchanged.
+
+### Changed
+
+- The header comment of SHACL exports names TGS 0.8. The shapes themselves are unchanged.
+- `examples/10-inverse-edges/ontology.ttl` is now the exporter's output. A named inverse uses its own `uri` as its IRI, as in the SHACL export (`schema:employee`, not `:hasEmployee`), and carries `owl:inverseOf` itself.
+
 ## 0.32.0 — 2026-12-02
 
 Types inherit from types, edges can be written from either end, and the ontology can live in any folder. TGS 0.7 is the current specification.
