@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { env } from 'node:process';
 import { parseArgs, type FlagKind } from './args.mjs';
 import { findRoot, hasProject } from './root.mjs';
 
@@ -39,6 +40,7 @@ export interface Ctx extends Io {
   root: string;
   json: boolean;
   verbose: boolean;
+  color: boolean;
 }
 
 export interface Command {
@@ -127,7 +129,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         return EXIT_ERROR;
       }
     }
-    const ctx: Ctx = { ...io, root: root ?? resolve(io.cwd), json: parsed.flags.has('json'), verbose: parsed.flags.has('verbose') };
+    const ctx: Ctx = { ...io, root: root ?? resolve(io.cwd), json: parsed.flags.has('json'), verbose: parsed.flags.has('verbose'), color: !parsed.flags.has('no-color') && (env.NO_COLOR ?? '').length === 0 };
     return await command.run(ctx, parsed.positionals.slice(1), parsed.flags);
   } catch (e) {
     io.err(`tg: ${e instanceof Error ? e.message : String(e)}\n`);
