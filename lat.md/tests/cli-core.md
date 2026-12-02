@@ -92,7 +92,9 @@ Templates name the schema and type template folders only as `{{schema-folder}}` 
 
 ### Reading commands
 
-With the config naming `Ontology/`, `ontology` lists its types, `cypher` finds the element node its schema declares (and none with `--schema-folder Nothing`), `validate` and `schema export` read it, and `migrate` types a link from it.
+With the config naming `Ontology/`, `ontology` lists its types, `cypher` finds the element node its schema declares, `validate` and `schema export` read it, and `migrate` types a link from it.
+
+With `--schema-folder Nothing`, `cypher` and `schema export` exit 2; with `--ignore missing-ontology` added, cypher finds no node and export writes no types.
 
 ### Bad flag value
 
