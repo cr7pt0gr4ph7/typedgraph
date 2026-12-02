@@ -39,6 +39,10 @@ Archived 0.6 has its version address, `tgs:` namespace and JSON Schema `$id` und
 
 `SPEC.md` is 0.7 with section 4.10 Inheritance, and the site build publishes 0.7. The JSON Schema `$id` is the 0.7 address and accepts `is` and `abstract`, which the archived 0.6 JSON Schema rejects.
 
+## Version 0.8 adds unknown-type
+
+`SPEC.md` is the 0.8 draft and lists `unknown-type`; its JSON Schema `$id`, `TGS_VERSION` and the site build say 0.8. The archived 0.7 has no `unknown-type`, and its conformance examples read the same declarations under 0.8.
+
 ## Former namespace imports unchanged
 
 A SHACL export rewritten to the former `tgs:` namespace imports to the same types, edge types, prefixes and dropped constructs as the current one, and keeps no `tgs` vault prefix.

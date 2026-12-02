@@ -47,6 +47,10 @@ Without schema notes the listing says no ontology is declared, points at `tg ini
 
 A `supersedes::` edge from a `Concept` section is reported as a wrong source, a `weight` outside its values and an undeclared `owner` property are reported too.
 
+### Unknown type
+
+A doc file typed `Constriant` is reported with the suggestion `Constraint`, and an edge type whose `to` names the undeclared `Decison` is reported at its schema note; the check exits 1.
+
 ### Clean ontology use
 
 Declared edges with allowed endpoints and properties pass with exit 0, plain wiki links and `@lat:` comments are ignored, and a project with no ontology has nothing to check.

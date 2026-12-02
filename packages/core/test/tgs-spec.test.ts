@@ -225,15 +225,13 @@ describe('TGS AsciiDoc notes', () => {
   // @tg: verifies:: [[openspec:tgs-spec#TGS 0.7 published#Published 0.7 with type inheritance]] {level: unit}
   // @lat: [[tests/tgs-spec#Version 0.7 adds type inheritance]]
   it('publishes 0.7 with is and abstract, and archives 0.6 unchanged', () => {
-    const spec = readFileSync(join(SPEC, 'SPEC.md'), 'utf8');
+    const spec = readFileSync(join(SPEC, 'archive/v0.7/SPEC.md'), 'utf8');
     expect(spec).toContain('# Typed Graph Schema (TGS) 0.7');
     expect(spec).toContain('| **This version** | `https://typedgraph.org/spec/tgs/v0.7/` |');
     expect(spec).toContain('### 4.10 Inheritance');
-    const schema = JSON.parse(readFileSync(join(SPEC, 'tgs.schema.json'), 'utf8'));
+    const schema = JSON.parse(readFileSync(join(SPEC, 'archive/v0.7/tgs.schema.json'), 'utf8'));
     expect(schema.$id).toBe('https://typedgraph.org/spec/tgs/v0.7/tgs.schema.json');
     expect(Object.keys(schema.$defs.typeDeclaration.properties)).toEqual(expect.arrayContaining(['is', 'abstract']));
-    expect(TGS_VERSION).toBe('0.7');
-    expect(readFileSync(join(__dirname, '../../../site/build-spec.mjs'), 'utf8')).toContain("const VERSION = '0.7'");
     // 0.6 notes are 0.7 notes, and the 0.6 JSON Schema rejects the new keys.
     const v06 = ajv.compile({ ...JSON.parse(readFileSync(join(SPEC, 'archive/v0.6/tgs.schema.json'), 'utf8')), $id: 'urn:test:v0.6' });
     expect(v06({ schemas: { A: { abstract: true }, B: { is: 'A' } } })).toBe(false);
@@ -244,18 +242,37 @@ describe('TGS AsciiDoc notes', () => {
   // @tg: verifies:: [[tests/inverse-edges#TGS 0.7 published with inverse edges]] {level: unit}
   // @lat: [[tests/inverse-edges#TGS 0.7 published with inverse edges]]
   it('publishes 0.7 with inverse edges, keeping 0.6 unchanged in the archive', () => {
-    const spec = readFileSync(join(SPEC, 'SPEC.md'), 'utf8');
+    const spec = readFileSync(join(SPEC, 'archive/v0.7/SPEC.md'), 'utf8');
     expect(spec).toContain('# Typed Graph Schema (TGS) 0.7');
     expect(spec).toContain('| **This version** | `https://typedgraph.org/spec/tgs/v0.7/` |');
     expect(spec).toContain('### 6.1 Inverse and symmetric edge types');
-    expect(JSON.parse(readFileSync(join(SPEC, 'tgs.schema.json'), 'utf8')).$id).toBe('https://typedgraph.org/spec/tgs/v0.7/tgs.schema.json');
-    expect(readFileSync(join(__dirname, '../../../site/build-spec.mjs'), 'utf8')).toContain("const VERSION = '0.7'");
+    expect(JSON.parse(readFileSync(join(SPEC, 'archive/v0.7/tgs.schema.json'), 'utf8')).$id).toBe('https://typedgraph.org/spec/tgs/v0.7/tgs.schema.json');
     expect(readFileSync(join(SPEC, 'archive/v0.6/SPEC.md'), 'utf8')).not.toContain('inverseEdge');
     // Every 0.6 conformance example reads the same under 0.7.
     for (const name of readdirSync(join(SPEC, 'archive/v0.6/examples'))) {
       const set = schemasFromGraph(graphOf(loadVault(join(SPEC, 'archive/v0.6/examples', name, 'vault'))), 'Types/');
       const expected = JSON.parse(readFileSync(join(SPEC, 'archive/v0.6/examples', name, 'expected.json'), 'utf8')) as { edgeTypes: unknown };
       expect(declarations(set).edgeTypes, name).toEqual(expected.edgeTypes);
+    }
+  });
+
+  // @tg: verifies:: [[openspec:tgs-spec#TGS 0.8 draft#Draft 0.8 with unknown-type]] {level: unit}
+  // @lat: [[tests/tgs-spec#Version 0.8 adds unknown-type]]
+  it('drafts 0.8 with unknown-type, and archives 0.7 unchanged', () => {
+    const spec = readFileSync(join(SPEC, 'SPEC.md'), 'utf8');
+    expect(spec).toContain('# Typed Graph Schema (TGS) 0.8');
+    expect(spec).toContain('| **Version** | 0.8 (draft; changes until published) |');
+    expect(spec).toContain('| **This version** | `https://typedgraph.org/spec/tgs/v0.8/` |');
+    expect(spec).toContain('| `unknown-type` |');
+    expect(JSON.parse(readFileSync(join(SPEC, 'tgs.schema.json'), 'utf8')).$id).toBe('https://typedgraph.org/spec/tgs/v0.8/tgs.schema.json');
+    expect(TGS_VERSION).toBe('0.8');
+    expect(readFileSync(join(__dirname, '../../../site/build-spec.mjs'), 'utf8')).toContain("const VERSION = '0.8'");
+    expect(readFileSync(join(SPEC, 'archive/v0.7/SPEC.md'), 'utf8')).not.toContain('unknown-type');
+    // Every 0.7 conformance example reads the same declarations under 0.8.
+    for (const name of readdirSync(join(SPEC, 'archive/v0.7/examples'))) {
+      const set = schemasFromGraph(graphOf(loadVault(join(SPEC, 'archive/v0.7/examples', name, 'vault'))), 'Types/');
+      const expected = JSON.parse(readFileSync(join(SPEC, 'archive/v0.7/examples', name, 'expected.json'), 'utf8')) as { types: unknown; edgeTypes: unknown };
+      expect(declarations(set), name).toEqual({ types: expected.types, edgeTypes: expected.edgeTypes });
     }
   });
 
