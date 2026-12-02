@@ -81,6 +81,22 @@ schemas:
       status: {values: [proposed, applied, archived], default: proposed, description: Where the change is in its life.}
       date: {kind: date, description: When it was applied.}
     visualization: {color: "#64748b", shape: tag}
+  CodeFile:
+    description: A source file in the code layer. tg makes these nodes from the code it scans, so nobody writes a note of this type; edge types name it as an endpoint.
+    properties:
+      lang: {kind: text, description: The programming language.}
+      lines: {kind: number, description: How many lines the file has.}
+    visualization: {color: "#78716c", shape: rectangle}
+  CodeSymbol:
+    description: A declaration in a source file, such as a function, class or method. tg makes these nodes from the code it scans, so nobody writes a note of this type; edge types name it as an endpoint.
+    properties:
+      name: {kind: text, description: The declared name.}
+      kind: {kind: text, description: "What was declared, such as function, class or method."}
+      lang: {kind: text, description: The programming language.}
+      path: {kind: text, description: The file that declares it.}
+      symbol: {kind: text, description: "Its path inside the file, such as App#listen."}
+      signature: {kind: text, description: The declaration line.}
+    visualization: {color: "#78716c", shape: rectangle}
 edgeTypes:
   implements:
     description: Code realizes this requirement or decision.
@@ -154,7 +170,7 @@ edgeTypes:
 ---
 # Code Ontology Schema
 
-The Typed Graph Schema (TGS) declaration of the code ontology: six intent types and ten edge types, readable by the Obsidian plugin, `tg schema` and any TGS or SHACL tool. The eleventh edge, `-contradicts`, is declared once in the shared core, `core-types.md`, because other ontologies use it too.
+The Typed Graph Schema (TGS) declaration of the code ontology: six intent types, the two code types tg generates, and ten edge types, readable by the Obsidian plugin, `tg schema` and any TGS or SHACL tool. The eleventh edge, `-contradicts`, is declared once in the shared core, `core-types.md`, because other ontologies use it too.
 
 The types declare no `edges` list, so their outgoing edges stay open: other ontologies build on these types (the requirements ontology adds `ships_in` to a Requirement, the team ontology `decided_by` to a Decision), and a closed list would forbid that. Each edge type's `from` and `to` say where it may start and end, and validators report an edge that starts or ends at the wrong type.
 
