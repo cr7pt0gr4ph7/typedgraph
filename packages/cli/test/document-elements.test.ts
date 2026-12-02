@@ -43,6 +43,8 @@ schemas:
         description: When an agent should load the skill.
         elements:
           trigger: {many: false, description: The words that load it.}
+  CodeSymbol: {}
+  CodeFile: {}
 edgeTypes:
   motivated_by:
     description: The reason behind a decision.

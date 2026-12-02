@@ -331,7 +331,7 @@ it('installs the ontology note, schema in Types/ and templates, and the project 
   const exported = await tg(dir, ['schema', 'export', 'shapes.ttl', '--json']);
   const report = JSON.parse(exported.out) as { types: number; edgeTypes: number; diagnostics: unknown[] };
   // Ten edge types of the code ontology and three of the shared core it uses.
-  expect(report).toMatchObject({ types: 6, edgeTypes: 13, diagnostics: [] });
+  expect(report).toMatchObject({ types: 8, edgeTypes: 13, diagnostics: [] });
 });
 
 // @tg: verifies:: [[tests/tg-agent#Code ontology#Ontology kept on re-run]] {since: "2026-10-06", level: unit}
