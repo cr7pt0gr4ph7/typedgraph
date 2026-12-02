@@ -23,10 +23,10 @@ export interface Io {
   stdin?: () => string;
   /** Ask the person at the terminal for a line; absent when stdin or stdout is not a terminal, so commands never block. */
   ask?: (question: string) => Promise<string>;
-  /** Let the person at the terminal tick items in a checklist; absent outside a terminal, like `ask`. */
-  choose?: (title: string, items: { id: string; label: string; checked: boolean }[]) => Promise<string[]>;
-  /** Let the person at the terminal pick one item; absent outside a terminal, like `ask`. */
-  select?: (title: string, items: { id: string; label: string }[]) => Promise<string>;
+  /** Let the person at the terminal tick items in a checklist; absent outside a terminal, like `ask`. `run` passes `color` from `Ctx.color`. */
+  choose?: (title: string, items: { id: string; label: string; checked: boolean }[], options?: { color: boolean }) => Promise<string[]>;
+  /** Let the person at the terminal pick one item; absent outside a terminal, like `ask`. `run` passes `color` from `Ctx.color`. */
+  select?: (title: string, items: { id: string; label: string }[], options?: { color: boolean }) => Promise<string>;
   /** Run an external program in `cwd` with the terminal attached and return its exit code; absent in hosts that cannot, so installers are only suggested. */
   exec?: (argv: string[], cwd: string) => Promise<number>;
   /** Newest published version of tg, for the update check of `init` and `upgrade`; absent in hosts and tests that must not reach the registry. */
@@ -129,7 +129,17 @@ export async function run(argv: string[], io: Io): Promise<number> {
         return EXIT_ERROR;
       }
     }
-    const ctx: Ctx = { ...io, root: root ?? resolve(io.cwd), json: parsed.flags.has('json'), verbose: parsed.flags.has('verbose'), color: !parsed.flags.has('no-color') && (env.NO_COLOR ?? '').length === 0 };
+    const color = !parsed.flags.has('no-color') && (env.NO_COLOR ?? '').length === 0;
+    const ctx: Ctx = {
+      ...io,
+      root: root ?? resolve(io.cwd),
+      json: parsed.flags.has('json'),
+      verbose: parsed.flags.has('verbose'),
+      color,
+      // Pickers draw their own styling, so they get the same color decision as the command's output.
+      ...(io.choose ? { choose: (title, items) => io.choose!(title, items, { color }) } : {}),
+      ...(io.select ? { select: (title, items) => io.select!(title, items, { color }) } : {}),
+    };
     return await command.run(ctx, parsed.positionals.slice(1), parsed.flags);
   } catch (e) {
     io.err(`tg: ${e instanceof Error ? e.message : String(e)}\n`);

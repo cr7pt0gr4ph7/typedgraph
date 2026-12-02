@@ -94,6 +94,10 @@ Every command SHALL write no ANSI color or text-style escape sequences to stdout
 - **WHEN** `tg ontology` runs in a terminal that supports color with `NO_COLOR` set to the empty string and no `--no-color`
 - **THEN** the listing is colored as it is without `NO_COLOR`
 
+#### Scenario: Interactive picker
+- **WHEN** `tg init --no-color` shows its checklist or single choice in a terminal
+- **THEN** the title, hint line and markers are drawn without color or text-style escape sequences, and the picker still redraws in place
+
 ### Requirement: Docs folder
 The system SHALL read a project's documentation from `lat.md/` when that folder exists and from `tg.md/` otherwise, for every command, hook and MCP tool. Section ids SHALL start with the folder's name, the root index file SHALL be named after the folder (`lat.md/lat.md` or `tg.md/tg.md`), files under the docs folder SHALL NOT be scanned as source code, and messages SHALL name the folder in use.
 

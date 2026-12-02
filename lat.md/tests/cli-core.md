@@ -48,6 +48,18 @@ A command that reports findings exits 1, distinct from exit 2 for usage and inte
 
 Under `--json`, `section`, `refs`, `locate`, `expand`, `search` and `edges` print exactly one JSON document when nothing matches or a ref fails, and still exit 1.
 
+## Color opt-out
+
+How `--no-color` and `NO_COLOR` reach output that commands do not print themselves, described in [[cli#Color output]].
+
+### Picker without color
+
+The terminal checklist and single choice draw their title, hint line and markers with no SGR sequence when color is off and with them when it is on, and still move the cursor to redraw.
+
+### Pickers get the color setting
+
+`run` hands the pickers of `tg init` the same color setting as the command: off under `--no-color`, on without it.
+
 ## Single bundled package
 
 The package ships as one npm package.
