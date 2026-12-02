@@ -79,6 +79,21 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 - **WHEN** `tg frobnicate` runs
 - **THEN** stderr names the unknown command and suggests `tg --help`, and the exit code is 2
 
+### Requirement: Color opt-out
+Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present and has a non-empty value. A `NO_COLOR` that is unset or set to the empty string SHALL NOT disable color on its own.
+
+#### Scenario: --no-color flag
+- **WHEN** `tg ontology --no-color` runs in a terminal in a project with an ontology
+- **THEN** the listing contains no ANSI escape sequence
+
+#### Scenario: NO_COLOR set
+- **WHEN** `tg ontology` runs in a terminal with `NO_COLOR=1` in the environment
+- **THEN** the listing contains no ANSI escape sequence
+
+#### Scenario: NO_COLOR empty
+- **WHEN** `tg ontology` runs in a terminal that supports color with `NO_COLOR` set to the empty string and no `--no-color`
+- **THEN** the listing is colored as it is without `NO_COLOR`
+
 ### Requirement: Docs folder
 The system SHALL read a project's documentation from `lat.md/` when that folder exists and from `tg.md/` otherwise, for every command, hook and MCP tool. Section ids SHALL start with the folder's name, the root index file SHALL be named after the folder (`lat.md/lat.md` or `tg.md/tg.md`), files under the docs folder SHALL NOT be scanned as source code, and messages SHALL name the folder in use.
 

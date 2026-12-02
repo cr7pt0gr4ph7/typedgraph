@@ -58,6 +58,12 @@ The public product name is Typed Graph (see [[publishing#Plugin releases]]), so 
 
 - motivated_by:: [[publishing#Plugin releases]] {since: "2026-10-04", note: "the npm scope follows the public product name Typed Graph"}
 
+## Color output
+
+No command writes color or text-style escape sequences when `--no-color` is given or `NO_COLOR` is set to a non-empty value, following the no-color.org convention.
+
+The requirement and its scenarios are `Color opt-out` in the `tg-cli` spec. `run` in `packages/cli/src/cli.mts` decides once and passes the answer to commands as `Ctx.color`; an empty `NO_COLOR` counts as unset, as the convention asks. Commands style text only through `createFormatter` in `packages/cli/src/colors.mts`, which returns the text unchanged when `color` is false; `tg ontology` is the first command to use it.
+
 ## Annotations
 
 Code points at docs with `@lat: [[section]]`, a plain `references` link, or `@tg:` followed by the existing inline edge grammar, e.g. `// @tg: implements:: [[auth#Login]] {since: 2}`.
