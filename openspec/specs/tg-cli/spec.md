@@ -125,6 +125,21 @@ Unless color is opted out (see Color opt-out), the system SHALL color its output
 - **WHEN** `tg check` runs with `FORCE_COLOR=1` and `NO_COLOR=1`, or with `FORCE_COLOR=1` and an empty `NO_COLOR`
 - **THEN** the output is colored, even when it is not a terminal
 
+### Requirement: Colored findings
+When color is on (see Color opt-out and Color by default), `tg ontology check`, `tg okf check` and `tg validate` SHALL print each finding's `file:line` location in gray and every `[[wiki link]]` in a message in cyan, as `tg check` does. `tg ontology check` SHALL show a suggested edge name in the edge type color of `tg ontology`, the finding count in red and the success line in green. `tg okf check` SHALL show the error count in red, the warning count in yellow and the conformance line in green. `tg validate` SHALL show the severity `error` in red and `warning` in yellow, the finding code in gray, and the summary in red when there are errors, yellow when there are only warnings and green when there are none. With the escape sequences removed, the text SHALL be exactly the text printed without color.
+
+#### Scenario: Colored ontology check
+- **WHEN** `tg ontology check` finds the undeclared edge `motivatedBy` in a terminal that shows color
+- **THEN** the location is gray, the suggestion `motivated_by` has the edge type color, the finding count is red, and the text without escape sequences equals `tg ontology check --no-color`
+
+#### Scenario: Colored OKF check
+- **WHEN** `tg okf check` finds a conformance error and a warning in a terminal that shows color
+- **THEN** the locations are gray, the error count is red and the warning count yellow, and the text without escape sequences equals `tg okf check --no-color`
+
+#### Scenario: Colored validate
+- **WHEN** `tg validate` finds an error and a warning in a terminal that shows color
+- **THEN** `error` is red, `warning` is yellow, the codes are gray, the summary is red, and the text without escape sequences equals `tg validate --no-color`
+
 ### Requirement: Docs folder
 The system SHALL read a project's documentation from `lat.md/` when that folder exists and from `tg.md/` otherwise, for every command, hook and MCP tool. Section ids SHALL start with the folder's name, the root index file SHALL be named after the folder (`lat.md/lat.md` or `tg.md/tg.md`), files under the docs folder SHALL NOT be scanned as source code, and messages SHALL name the folder in use.
 

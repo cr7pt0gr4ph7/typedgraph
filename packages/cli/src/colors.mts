@@ -48,6 +48,7 @@ export type StyledType =
     | "error"
     | "warning"
     | "summary"
+    | "findingCode"
 
 export type StyleOptions = Record<StyledType, TextStyle | TextStyle[] | StyledType>;
 
@@ -78,6 +79,7 @@ export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
     error: ['red'],
     warning: ['yellow'],
     summary: ['gray'],
+    findingCode: ['gray'],
 };
 
 export function resolveStyleOption(styleOptions: StyleOptions, key: StyledType): TextStyle[] {
@@ -126,4 +128,23 @@ export function createFormatter(styleOptions: StyleOptions, color: boolean): For
         };
     }
     return formatter as Formatter<StyleOptions>;
+}
+
+/** Highlights every `[[wiki link]]` in a line of a message, so a broken target stands out. */
+export function highlightLinks(fmt: Formatter<StyleOptions>, text: string): string {
+    return text.replace(/\[\[[^\]\n]*\]\]/g, (link) => fmt.wikiLink(link));
+}
+
+/** `file:line` in the location style; the line is left out when it is null or undefined. */
+export function formatLocation(fmt: Formatter<StyleOptions>, file: string, line?: number | null): string {
+    return fmt.location(`${file}${line == null ? '' : `:${line}`}`);
+}
+
+/**
+ * The `file:line: message` core that `check`, `ontology check`, `okf check` and `validate` share; each command adds
+ * its own bullet or severity around it. Only pieces are wrapped, so without color the text is exactly the plain one.
+ */
+// @tg: implements:: [[openspec:tg-cli#Colored findings]]
+export function formatFinding(fmt: Formatter<StyleOptions>, file: string, line: number | null | undefined, message: string): string {
+    return `${formatLocation(fmt, file, line)}: ${highlightLinks(fmt, message)}`;
 }

@@ -3,7 +3,7 @@ import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Command, type Ctx } 
 import { NoLatDir, Project } from '../project.mjs';
 import { readSchemaNotes } from './schema.mjs';
 import { resolveSchemaFolder } from '../config.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, Formatter, StyleOptions } from '../colors.mjs';
+import { createFormatter, DEFAULT_STYLE_OPTIONS, Formatter, formatFinding, StyleOptions } from '../colors.mjs';
 
 const USAGE = 'ontology [check] [--schema-folder Types] [--json]';
 // Split so tg check does not read the help text as an annotation.
@@ -324,16 +324,19 @@ function runCheck(ctx: Ctx, set: SchemaSet, folder: string): number {
   }
   const graph = buildLatGraph(project.index(), { code: { mode: 'annotated', files: project.codeSources() }, specs: project.specIndex(), schemas: set }).graph;
   const documents = checkDocuments(project.index(), project.specIndex(), set).map((d): OntologyFinding => ({ kind: d.kind, file: d.file, line: d.line, edge: '', message: d.message }));
+  const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
   const findings = [...checkOntology(graph, set), ...documents].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message));
   if (ctx.json) {
     ctx.out(`${JSON.stringify({ folder, findings }, null, 2)}\n`);
   } else if (set.schemas.size + set.edgeTypes.size === 0) {
     ctx.out(`No ontology declared in ${folder}; nothing to check.\n`);
   } else if (!findings.length) {
-    ctx.out(`All typed edges agree with the ontology in ${folder}.\n`);
+    ctx.out(`${fmt.success(`All typed edges agree with the ontology in ${folder}.`)}\n`);
   } else {
-    for (const f of findings) ctx.out(`- ${f.file}:${f.line}: ${f.message}\n`);
-    ctx.out(`\n${findings.length} finding${findings.length === 1 ? '' : 's'}. Run tg ontology to see the declared types and edges.\n`);
+    // The suggested edge name gets the edge type style, as in the `tg ontology` listing.
+    const hinted = (m: string) => m.replace(/(did you mean ')([^']+)('\?)$/, (_, a: string, name: string, b: string) => `${a}${fmt.edgeTypeRef(name)}${b}`);
+    for (const f of findings) ctx.out(`- ${formatFinding(fmt, f.file, f.line, f.kind === 'unknown-edge' ? hinted(f.message) : f.message)}\n`);
+    ctx.out(`\n${fmt.error(`${findings.length} finding${findings.length === 1 ? '' : 's'}.`)} ${fmt.instructions('Run tg ontology to see the declared types and edges.')}\n`);
   }
   return findings.length ? EXIT_FINDINGS : EXIT_OK;
 }

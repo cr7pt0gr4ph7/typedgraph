@@ -100,6 +100,22 @@ A terminal with `TERM=dumb`, without `TERM` (outside Windows) or with `NODE_DISA
 
 `FORCE_COLOR=1` colors even with `NO_COLOR` set, empty or not, and with output that is not a terminal, as in Node's `styleText`.
 
+## Colored findings
+
+How `ontology check`, `okf check` and `validate` color their findings through the shared helpers, described in [[cli#Color output]].
+
+### Colored ontology check
+
+The location is gray, the suggested edge name has the edge type color, the finding count is red, and the stripped text equals the `--no-color` text.
+
+### Colored OKF check
+
+Locations are gray, the error count red and the warning count yellow, and the stripped text equals the `--no-color` text.
+
+### Colored validate
+
+The severities are red and yellow, the codes gray and the summary red, and the stripped text equals the `--no-color` text.
+
 ## Single bundled package
 
 The package ships as one npm package.
