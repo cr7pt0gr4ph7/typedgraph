@@ -80,7 +80,7 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 - **THEN** stderr names the unknown command and suggests `tg --help`, and the exit code is 2
 
 ### Requirement: Color opt-out
-Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present, whatever its value, the empty string included. Both SHALL win over `FORCE_COLOR`.
+Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present, whatever its value, the empty string included, and `FORCE_COLOR` is not. `--no-color` SHALL win over `FORCE_COLOR`; `FORCE_COLOR` SHALL win over `NO_COLOR`, as in Node's `styleText`.
 
 #### Scenario: --no-color flag
 - **WHEN** `tg ontology --no-color` runs in a terminal in a project with an ontology
@@ -117,9 +117,13 @@ Unless color is opted out (see Color opt-out), the system SHALL color its output
 - **WHEN** `tg check` runs in a terminal with `TERM=dumb`
 - **THEN** the output contains no ANSI escape sequence
 
-#### Scenario: Opt-out beats FORCE_COLOR
-- **WHEN** `FORCE_COLOR=1` is set together with `--no-color`, `NO_COLOR=1` or an empty `NO_COLOR`
+#### Scenario: --no-color beats FORCE_COLOR
+- **WHEN** `tg check --no-color` runs with `FORCE_COLOR=1`
 - **THEN** the output contains no ANSI escape sequence
+
+#### Scenario: FORCE_COLOR beats NO_COLOR
+- **WHEN** `tg check` runs with `FORCE_COLOR=1` and `NO_COLOR=1`, or with `FORCE_COLOR=1` and an empty `NO_COLOR`
+- **THEN** the output is colored, even when it is not a terminal
 
 ### Requirement: Docs folder
 The system SHALL read a project's documentation from `lat.md/` when that folder exists and from `tg.md/` otherwise, for every command, hook and MCP tool. Section ids SHALL start with the folder's name, the root index file SHALL be named after the folder (`lat.md/lat.md` or `tg.md/tg.md`), files under the docs folder SHALL NOT be scanned as source code, and messages SHALL name the folder in use.

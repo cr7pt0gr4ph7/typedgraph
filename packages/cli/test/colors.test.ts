@@ -31,11 +31,19 @@ it('does not color a dumb terminal, one without TERM or one with NODE_DISABLE_CO
   if (process.platform !== 'win32') expect(shouldColorize(false, true, {})).toBe(false);
 });
 
-// @lat: [[tests/cli-core#Color by default#Opt-out beats FORCE_COLOR]]
-// @tg: verifies:: [[openspec:tg-cli#Color by default#Opt-out beats FORCE_COLOR]] {level: unit}
-it('lets --no-color and NO_COLOR, empty or not, win over FORCE_COLOR', () => {
+// @lat: [[tests/cli-core#Color by default#No-color flag beats FORCE_COLOR]]
+// @tg: verifies:: [[openspec:tg-cli#Color by default#--no-color beats FORCE_COLOR]] {level: unit}
+it('lets --no-color win over FORCE_COLOR', () => {
   expect(shouldColorize(true, true, { ...TERMINAL, FORCE_COLOR: '1' })).toBe(false);
-  expect(shouldColorize(false, true, { ...TERMINAL, FORCE_COLOR: '1', NO_COLOR: '1' })).toBe(false);
-  expect(shouldColorize(false, true, { ...TERMINAL, FORCE_COLOR: '1', NO_COLOR: '' })).toBe(false);
-  expect(shouldColorize(false, false, { FORCE_COLOR: '1', NO_COLOR: '' })).toBe(false);
+  expect(shouldColorize(true, false, { FORCE_COLOR: '3' })).toBe(false);
+});
+
+// @lat: [[tests/cli-core#Color by default#FORCE_COLOR beats NO_COLOR]]
+// @tg: verifies:: [[openspec:tg-cli#Color by default#FORCE_COLOR beats NO_COLOR]] {level: unit}
+it('lets FORCE_COLOR win over NO_COLOR, empty or not, as styleText does', () => {
+  expect(shouldColorize(false, true, { ...TERMINAL, FORCE_COLOR: '1', NO_COLOR: '1' })).toBe(true);
+  expect(shouldColorize(false, false, { FORCE_COLOR: '1', NO_COLOR: '' })).toBe(true);
+  expect(shouldColorize(false, false, { FORCE_COLOR: '0', NO_COLOR: '1' })).toBe(false);
+  // Without FORCE_COLOR, NO_COLOR still turns a color terminal off.
+  expect(shouldColorize(false, true, { ...TERMINAL, NO_COLOR: '' })).toBe(false);
 });

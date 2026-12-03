@@ -92,9 +92,13 @@ A terminal that supports color gets color; the same command writing to a pipe, o
 
 A terminal with `TERM=dumb`, without `TERM` (outside Windows) or with `NODE_DISABLE_COLORS` is not colored.
 
-### Opt-out beats FORCE_COLOR
+### No-color flag beats FORCE_COLOR
 
-`--no-color` and `NO_COLOR`, empty or not, turn color off even with `FORCE_COLOR=1`.
+`--no-color` turns color off even with `FORCE_COLOR=1`.
+
+### FORCE_COLOR beats NO_COLOR
+
+`FORCE_COLOR=1` colors even with `NO_COLOR` set, empty or not, and with output that is not a terminal, as in Node's `styleText`.
 
 ## Single bundled package
 
