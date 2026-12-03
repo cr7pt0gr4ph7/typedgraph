@@ -42,22 +42,47 @@ it('draws the checklist and single choice without color codes when color is off,
   }
 });
 
+/** The color setting `tg init` hands its pickers, for these arguments and environment. */
+async function pickerColor(args: string[], env: Record<string, string | undefined>) {
+  const seen: (boolean | undefined)[] = [];
+  const io: Io = {
+    cwd: mkdtempSync(join(tmpdir(), 'tg-color-')),
+    out: () => {},
+    err: () => {},
+    env,
+    stdin: () => '',
+    choose: async (_, items, options) => (seen.push(options?.color), items.filter((i) => i.checked).map((i) => i.id)),
+    select: async (_, items, options) => (seen.push(options?.color), items[0]!.id),
+    ask: async () => '',
+  };
+  expect(await run(['init', ...args], io)).toBe(0);
+  expect(seen.length).toBeGreaterThan(0);
+  const colors = new Set(seen);
+  expect(colors.size).toBe(1);
+  return [...colors][0];
+}
+
 // @lat: [[tests/cli-core#Color opt-out#Pickers get the color setting]]
 it('passes the command color setting to the pickers', async () => {
-  for (const [args, color] of [[['--no-color'], false], [[], true]] as const) {
-    const seen: (boolean | undefined)[] = [];
-    const io: Io = {
-      cwd: mkdtempSync(join(tmpdir(), 'tg-color-')),
-      out: () => {},
-      err: () => {},
-      env: {},
-      stdin: () => '',
-      choose: async (_, items, options) => (seen.push(options?.color), items.filter((i) => i.checked).map((i) => i.id)),
-      select: async (_, items, options) => (seen.push(options?.color), items[0]!.id),
-      ask: async () => '',
-    };
-    expect(await run(['init', ...args], io)).toBe(0);
-    expect(seen.length).toBeGreaterThan(0);
-    expect(new Set(seen)).toEqual(new Set([color]));
-  }
+  expect(await pickerColor([], {})).toBe(true);
+});
+
+// @lat: [[tests/cli-core#Color opt-out#No-color flag]]
+// @tg: verifies:: [[openspec:tg-cli#Color opt-out#--no-color flag]] {level: unit}
+it('turns color off under --no-color, whatever NO_COLOR says', async () => {
+  expect(await pickerColor(['--no-color'], {})).toBe(false);
+  expect(await pickerColor(['--no-color'], { NO_COLOR: '' })).toBe(false);
+});
+
+// @lat: [[tests/cli-core#Color opt-out#NO_COLOR set]]
+// @tg: verifies:: [[openspec:tg-cli#Color opt-out#NO_COLOR set]] {level: unit}
+it('turns color off when NO_COLOR has a value', async () => {
+  expect(await pickerColor([], { NO_COLOR: '1' })).toBe(false);
+  expect(await pickerColor([], { NO_COLOR: 'false' })).toBe(false);
+});
+
+// @lat: [[tests/cli-core#Color opt-out#NO_COLOR empty]]
+// @tg: verifies:: [[openspec:tg-cli#Color opt-out#NO_COLOR empty]] {level: unit}
+it('keeps color on when NO_COLOR is empty', async () => {
+  expect(await pickerColor([], { NO_COLOR: '' })).toBe(true);
 });

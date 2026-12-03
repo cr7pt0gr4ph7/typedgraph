@@ -62,7 +62,7 @@ The public product name is Typed Graph (see [[publishing#Plugin releases]]), so 
 
 No command writes color or text-style escape sequences when `--no-color` is given or `NO_COLOR` is set to a non-empty value, following the no-color.org convention.
 
-The requirement and its scenarios are `Color opt-out` in the `tg-cli` spec. `run` in `packages/cli/src/cli.mts` decides once and passes the answer to commands as `Ctx.color`; an empty `NO_COLOR` counts as unset, as the convention asks. Commands style text only through `createFormatter` in `packages/cli/src/colors.mts`, which returns the text unchanged when `color` is false; `tg ontology` is the first command to use it. The terminal pickers in `packages/cli/src/tui.mts` (`checklist`, `select`) draw their own styling, so `run` wraps `Io.choose` and `Io.select` to pass them `{ color }`; with it off they drop the SGR codes and keep only the cursor movement they need to redraw.
+The requirement and its scenarios are `Color opt-out` in the `tg-cli` spec. `run` in `packages/cli/src/cli.mts` decides once, reading `NO_COLOR` from `Io.env` so hosts and tests control it, and passes the answer to commands as `Ctx.color`; an empty `NO_COLOR` counts as unset, as the convention asks. Commands style text only through `createFormatter` in `packages/cli/src/colors.mts`, which returns the text unchanged when `color` is false; `tg ontology` is the first command to use it. The terminal pickers in `packages/cli/src/tui.mts` (`checklist`, `select`) draw their own styling, so `run` wraps `Io.choose` and `Io.select` to pass them `{ color }`; with it off they drop the SGR codes and keep only the cursor movement they need to redraw.
 
 ## Annotations
 

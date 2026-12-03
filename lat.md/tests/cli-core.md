@@ -60,6 +60,18 @@ The terminal checklist and single choice draw their title, hint line and markers
 
 `run` hands the pickers of `tg init` the same color setting as the command: off under `--no-color`, on without it.
 
+### No-color flag
+
+`--no-color` turns color off, even when `NO_COLOR` is set to the empty string.
+
+### NO_COLOR set
+
+A `NO_COLOR` with any value, `false` included, turns color off; it is read from the environment `run` is given, not from the process.
+
+### NO_COLOR empty
+
+A `NO_COLOR` set to the empty string counts as unset, so color stays on.
+
 ## Single bundled package
 
 The package ships as one npm package.

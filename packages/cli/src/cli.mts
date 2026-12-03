@@ -1,5 +1,4 @@
 import { resolve } from 'node:path';
-import { env } from 'node:process';
 import { parseArgs, type FlagKind } from './args.mjs';
 import { findRoot, hasProject } from './root.mjs';
 
@@ -89,6 +88,7 @@ export function helpText(): string {
 
 /** Run the CLI; returns the exit code and never throws. */
 // @tg: implements:: [[openspec:tg-cli#Output and exit codes]]
+// @tg: implements:: [[openspec:tg-cli#Color opt-out]]
 export async function run(argv: string[], io: Io): Promise<number> {
   try {
     const first = argv.findIndex((a) => !a.startsWith('-') && !isFlagValue(argv, a));
@@ -129,7 +129,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         return EXIT_ERROR;
       }
     }
-    const color = !parsed.flags.has('no-color') && (env.NO_COLOR ?? '').length === 0;
+    const color = !parsed.flags.has('no-color') && (io.env.NO_COLOR ?? '').length === 0;
     const ctx: Ctx = {
       ...io,
       root: root ?? resolve(io.cwd),
