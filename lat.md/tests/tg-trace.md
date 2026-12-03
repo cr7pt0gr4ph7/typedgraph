@@ -83,6 +83,10 @@ A requirement with an `implements` annotation and a `verifies` annotation on eac
 
 Naming a capability that does not exist exits 2 and lists the known ones.
 
+### Colored trace
+
+With color on, `✓` is green, `✗` red and a retired `·` gray; `pending in` and `removed by` are yellow and `retired` gray; gaps are red, locations gray, the spec header and totals bold; the stripped text equals the `--no-color` text.
+
 ## Requirement nodes
 
 Requirements in the section graph.
