@@ -64,8 +64,10 @@ export const trace: Command = {
     }
     // Colors only wrap pieces of each line, so without them the text is unchanged.
     const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
-    const pass = fmt.success('✓');
-    const fail = fmt.error('✗');
+    // A title takes the color of the mark before it: green when done, red with gaps, gray when retired.
+    const pass = (title: string) => `${fmt.success('✓')} ${fmt.success(title)}`;
+    const fail = (title: string) => `${fmt.error('✗')} ${fmt.error(title)}`;
+    const retired = (title: string) => `${fmt.muted('·')} ${fmt.muted(title)}`;
     const lines: string[] = [];
     let cap = '';
     for (const r of rows) {
@@ -82,13 +84,13 @@ export const trace: Command = {
         q.status === 'retired' ? fmt.muted(`retired${q.props?.adrStatus ? `: ${q.props.adrStatus}` : ''}`) : '',
         q.removedBy.length ? fmt.warning(`removed by ${q.removedBy.join(', ')}`) : '',
       ].filter(Boolean).join(', ');
-      const mark = r.implemented && r.verified ? pass : q.status === 'retired' ? fmt.muted('·') : fail;
-      lines.push(`  ${mark} ${q.name}${q.props?.title && q.props.title !== q.name ? ` ${q.props.title}` : ''}${status ? ` (${status})` : ''}${g.length ? `  — ${fmt.error(g.join(', '))}` : ''}`);
+      const mark = r.implemented && r.verified ? pass : q.status === 'retired' ? retired : fail;
+      lines.push(`  ${mark(`${q.name}${q.props?.title && q.props.title !== q.name ? ` ${q.props.title}` : ''}`)}${status ? ` (${status})` : ''}${g.length ? `  — ${fmt.error(g.join(', '))}` : ''}`);
       for (const l of r.implementedBy) lines.push(`      implements  ${loc(fmt, l)}`);
       for (const l of r.verifiedBy) lines.push(`      verifies    ${loc(fmt, l)}`);
       for (const s of r.scenarios) {
-        if (!s.verifiedBy.length) lines.push(`      ${fail} scenario  ${s.scenario.name}`);
-        else for (const l of s.verifiedBy) lines.push(`      ${pass} scenario  ${s.scenario.name}  ${loc(fmt, l)}`);
+        if (!s.verifiedBy.length) lines.push(`      ${fmt.error('✗')} scenario  ${fmt.error(s.scenario.name)}`);
+        else for (const l of s.verifiedBy) lines.push(`      ${fmt.success('✓')} scenario  ${fmt.success(s.scenario.name)}  ${loc(fmt, l)}`);
       }
       for (const f of r.documentedIn) lines.push(`      doc         ${fmt.location(f)}`);
     }

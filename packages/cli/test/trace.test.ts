@@ -208,7 +208,7 @@ describe('Trace command', () => {
 
   // @lat: [[tests/tg-trace#Trace command#Colored trace]]
   // @tg: verifies:: [[openspec:tg-trace#Colored trace output#Colored marks and states]] {level: unit}
-  it('colors marks, states, locations, headers and totals, and strips to the plain text', async () => {
+  it('colors marks with their titles, states, locations, headers and totals, and strips to the plain text', async () => {
     // Output is not a terminal here: FORCE_COLOR in the tg environment turns Ctx.color on, and in the process
     // environment makes node:util styleText color too.
     vi.stubEnv('FORCE_COLOR', '1');
@@ -236,13 +236,13 @@ describe('Trace command', () => {
     expect(plain.out()).not.toMatch(/\x1b\[/);
     expect(stripVTControlCharacters(out)).toBe(plain.out());
     expect(out).toContain(`\n${bold('auth')}  `);
-    expect(out).toContain(`  ${red('✗')} Login  — ${red('unverified, undocumented')}`);
+    expect(out).toContain(`  ${red('✗')} ${red('Login')}  — ${red('unverified, undocumented')}`);
     expect(out).toContain(`      implements  ${gray('src/auth.ts#login:1')}`);
-    expect(out).toContain(`      ${green('✓')} scenario  Valid password  ${gray('test/auth.test.ts:1')} "accepts a valid password"`);
-    expect(out).toContain(`      ${red('✗')} scenario  Expired token`);
+    expect(out).toContain(`      ${green('✓')} scenario  ${green('Valid password')}  ${gray('test/auth.test.ts:1')} "accepts a valid password"`);
+    expect(out).toContain(`      ${red('✗')} scenario  ${red('Expired token')}`);
     expect(out).toContain(`(${yellow('pending in add-2fa')})`);
     expect(out).toContain(`(${yellow('removed by add-2fa')})`);
-    expect(out).toContain(`  ${gray('·')} 0001 Use Postgres (${gray('retired: superseded')})`);
+    expect(out).toContain(`  ${gray('·')} ${gray('0001 Use Postgres')} (${gray('retired: superseded')})`);
     expect(out).toMatch(/\x1b\[1m\d+ requirements: \d+ implemented, \d+ verified, \d+ documented\x1b\[22m/);
   });
 
