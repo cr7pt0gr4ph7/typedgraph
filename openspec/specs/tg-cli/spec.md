@@ -98,6 +98,29 @@ Every command SHALL write no ANSI color or text-style escape sequences to stdout
 - **WHEN** `tg init --no-color` shows its checklist or single choice in a terminal
 - **THEN** the title, hint line and markers are drawn without color or text-style escape sequences, and the picker still redraws in place
 
+### Requirement: Color by default
+Unless color is opted out (see Color opt-out), the system SHALL color its output exactly when Node's `styleText` would color text written to stdout: when `FORCE_COLOR` is present, if its value asks for color (empty, `1`, `true`, `2` or `3`, but not `0` or `false`), whether or not stdout is a terminal; otherwise only when stdout is an interactive terminal whose environment supports color, so not when `TERM` is `dumb` or `NODE_DISABLE_COLORS` is set. MCP tool results SHALL never be colored.
+
+#### Scenario: Piped output
+- **WHEN** `tg check | less` runs without `FORCE_COLOR`
+- **THEN** the output contains no ANSI escape sequence
+
+#### Scenario: FORCE_COLOR to a pipe
+- **WHEN** `FORCE_COLOR=1 tg check | less` runs
+- **THEN** the output is colored
+
+#### Scenario: FORCE_COLOR off
+- **WHEN** `tg check` runs in a terminal that supports color with `FORCE_COLOR=0`
+- **THEN** the output contains no ANSI escape sequence
+
+#### Scenario: Dumb terminal
+- **WHEN** `tg check` runs in a terminal with `TERM=dumb`
+- **THEN** the output contains no ANSI escape sequence
+
+#### Scenario: Opt-out beats FORCE_COLOR
+- **WHEN** `FORCE_COLOR=1` is set together with `--no-color` or `NO_COLOR=1`
+- **THEN** the output contains no ANSI escape sequence
+
 ### Requirement: Docs folder
 The system SHALL read a project's documentation from `lat.md/` when that folder exists and from `tg.md/` otherwise, for every command, hook and MCP tool. Section ids SHALL start with the folder's name, the root index file SHALL be named after the folder (`lat.md/lat.md` or `tg.md/tg.md`), files under the docs folder SHALL NOT be scanned as source code, and messages SHALL name the folder in use.
 

@@ -11,9 +11,14 @@ const UPSTREAM = join(FIXTURES, 'upstream-lat-md');
 const REPO = join(import.meta.dirname, '..', '..', '..');
 
 async function tg(cwd: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
+  return tgIn({}, cwd, ...args);
+}
+
+/** Run tg with this environment, its stdout not a terminal. */
+async function tgIn(env: Record<string, string>, cwd: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
   let out = '';
   let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {} });
+  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env });
   return { code, out, err };
 }
 
@@ -117,20 +122,22 @@ it('check passes a clean project', async () => {
 const SGR = /\x1b\[[0-9;]*m/;
 
 describe('colored check output', () => {
-  // vitest's stdout is not a terminal, so make node:util styleText color anyway.
+  // Output is not a terminal here, so FORCE_COLOR turns color on: in the tg environment for Ctx.color, and in the
+  // process environment for node:util styleText, which checks vitest's own stdout.
   afterEach(() => void vi.unstubAllEnvs());
   const colorOn = () => {
     vi.stubEnv('FORCE_COLOR', '1');
     vi.stubEnv('NO_COLOR', undefined);
   };
+  const FORCED = { FORCE_COLOR: '1' };
 
   // @tg: verifies:: [[tests/tg-check#Colored output#Colored findings]] {level: unit}
   // @lat: [[tests/tg-check#Colored output#Colored findings]]
   // @tg: verifies:: [[openspec:tg-check#Colored check output#Colored findings]]
   it('colors locations, links and the error count, and strips to the plain findings', async () => {
     colorOn();
-    const colored = await tg(SEEDED, 'check');
-    const plain = await tg(SEEDED, 'check', '--no-color');
+    const colored = await tgIn(FORCED, SEEDED, 'check');
+    const plain = await tgIn(FORCED, SEEDED, 'check', '--no-color');
     expect(colored.code).toBe(1);
     expect(plain.out).not.toMatch(SGR);
     expect(colored.out).toMatch(/\x1b\[90mlat\.md\/[^\x1b]*:\d+\x1b\[39m: /);
@@ -146,7 +153,7 @@ describe('colored check output', () => {
   // @tg: verifies:: [[openspec:tg-check#Colored check output#Colored success]]
   it('prints the success line in green', async () => {
     colorOn();
-    const r = await tg(REPO, 'check');
+    const r = await tgIn(FORCED, REPO, 'check');
     expect(r.code).toBe(0);
     expect(r.out).toContain('\x1b[32mAll checks passed\x1b[39m');
   });

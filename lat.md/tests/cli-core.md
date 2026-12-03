@@ -72,6 +72,30 @@ A `NO_COLOR` with any value, `false` included, turns color off; it is read from 
 
 A `NO_COLOR` set to the empty string counts as unset, so color stays on.
 
+## Color by default
+
+When `tg` colors without an opt-out, mirroring Node's `styleText` for stdout, described in [[cli#Color output]].
+
+### Piped output
+
+A terminal that supports color gets color; the same command writing to a pipe, or to a host that does not say it is a terminal, does not.
+
+### FORCE_COLOR to a pipe
+
+`FORCE_COLOR` set to empty, `1`, `true`, `2` or `3` colors output that is not a terminal.
+
+### FORCE_COLOR off
+
+`FORCE_COLOR` set to `0` or `false` turns color off even in a terminal.
+
+### Dumb terminal
+
+A terminal with `TERM=dumb`, without `TERM` (outside Windows) or with `NODE_DISABLE_COLORS` is not colored.
+
+### Opt-out beats FORCE_COLOR
+
+`--no-color` and a non-empty `NO_COLOR` turn color off even with `FORCE_COLOR=1`; an empty `NO_COLOR` does not.
+
 ## Single bundled package
 
 The package ships as one npm package.

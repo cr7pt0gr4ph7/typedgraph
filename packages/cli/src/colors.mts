@@ -1,4 +1,22 @@
+import { WriteStream } from "node:tty";
 import { InspectColor, styleText } from "node:util";
+
+/**
+ * Whether tg colors its output. The opt-outs come first and follow no-color.org: `--no-color`, or `NO_COLOR` with a
+ * non-empty value. Otherwise this mirrors node:util `styleText` for stdout, through Node's own color-depth logic:
+ * a `FORCE_COLOR` that is present decides alone (`''`, `1`, `true`, `2`, `3` color, `0` and `false` do not);
+ * without it, stdout must be an interactive terminal whose environment supports color (`TERM` not `dumb`, no
+ * `NODE_DISABLE_COLORS`). Unlike Node, an empty `NO_COLOR` counts as unset and a non-empty one beats `FORCE_COLOR`.
+ */
+// @tg: implements:: [[openspec:tg-cli#Color opt-out]]
+// @tg: implements:: [[openspec:tg-cli#Color by default]]
+export function shouldColorize(noColorFlag: boolean, isTTY: boolean, env: Record<string, string | undefined>): boolean {
+    if (noColorFlag || (env.NO_COLOR ?? '').length > 0) return false;
+    // NO_COLOR is settled above; leaving it out keeps Node from re-deciding it (and from warning about FORCE_COLOR beside it).
+    const { NO_COLOR: _, ...rest } = env;
+    const depth = (WriteStream.prototype.getColorDepth as (env: Record<string, string | undefined>) => number).call(undefined, rest);
+    return (rest.FORCE_COLOR !== undefined || isTTY) && depth > 2;
+}
 
 export type TextStyle = string;
 

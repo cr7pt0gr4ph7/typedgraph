@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs, type FlagKind } from './args.mjs';
 import { findRoot, hasProject } from './root.mjs';
+import { shouldColorize } from './colors.mjs';
 
 declare const __TG_VERSION__: string;
 export const VERSION = typeof __TG_VERSION__ === 'string' ? __TG_VERSION__ : 'dev';
@@ -30,6 +31,8 @@ export interface Io {
   exec?: (argv: string[], cwd: string) => Promise<number>;
   /** Newest published version of tg, for the update check of `init` and `upgrade`; absent in hosts and tests that must not reach the registry. */
   latestVersion?: () => Promise<string | null>;
+  /** Whether stdout is an interactive terminal; absent counts as not, so hosts and tests get plain text unless `FORCE_COLOR` asks for color (see `shouldColorize`). */
+  isTTY?: boolean;
   /** Version of the running tg; defaults to the build's. */
   version?: string;
 }
@@ -88,7 +91,6 @@ export function helpText(): string {
 
 /** Run the CLI; returns the exit code and never throws. */
 // @tg: implements:: [[openspec:tg-cli#Output and exit codes]]
-// @tg: implements:: [[openspec:tg-cli#Color opt-out]]
 export async function run(argv: string[], io: Io): Promise<number> {
   try {
     const first = argv.findIndex((a) => !a.startsWith('-') && !isFlagValue(argv, a));
@@ -129,7 +131,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
         return EXIT_ERROR;
       }
     }
-    const color = !parsed.flags.has('no-color') && (io.env.NO_COLOR ?? '').length === 0;
+    const color = shouldColorize(parsed.flags.has('no-color'), io.isTTY === true, io.env);
     const ctx: Ctx = {
       ...io,
       root: root ?? resolve(io.cwd),

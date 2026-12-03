@@ -42,14 +42,15 @@ it('draws the checklist and single choice without color codes when color is off,
   }
 });
 
-/** The color setting `tg init` hands its pickers, for these arguments and environment. */
-async function pickerColor(args: string[], env: Record<string, string | undefined>) {
+/** The color setting `tg init` hands its pickers, for these arguments and environment, in a terminal that supports color unless `isTTY` is false. */
+async function pickerColor(args: string[], env: Record<string, string | undefined>, isTTY = true) {
   const seen: (boolean | undefined)[] = [];
   const io: Io = {
     cwd: mkdtempSync(join(tmpdir(), 'tg-color-')),
     out: () => {},
     err: () => {},
-    env,
+    env: { TERM: 'xterm-256color', ...env },
+    isTTY,
     stdin: () => '',
     choose: async (_, items, options) => (seen.push(options?.color), items.filter((i) => i.checked).map((i) => i.id)),
     select: async (_, items, options) => (seen.push(options?.color), items[0]!.id),
@@ -65,6 +66,8 @@ async function pickerColor(args: string[], env: Record<string, string | undefine
 // @lat: [[tests/cli-core#Color opt-out#Pickers get the color setting]]
 it('passes the command color setting to the pickers', async () => {
   expect(await pickerColor([], {})).toBe(true);
+  expect(await pickerColor([], {}, false)).toBe(false);
+  expect(await pickerColor([], { FORCE_COLOR: '1' }, false)).toBe(true);
 });
 
 // @lat: [[tests/cli-core#Color opt-out#No-color flag]]

@@ -13,6 +13,7 @@ const code = await run(process.argv.slice(2), {
   out: (t) => void process.stdout.write(t),
   err: (t) => void process.stderr.write(t),
   env: process.env,
+  isTTY: process.stdout.isTTY === true,
   stdin: () => {
     try {
       return readFileSync(0, 'utf8');
