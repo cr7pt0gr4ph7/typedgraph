@@ -34,7 +34,7 @@ Markdown is read by [[packages/core/src/latmd/markdown.ts#parseMarkdown]], a lin
 
 `tg locate`, `section`, `refs`, `expand` and `check` (`packages/cli/src/commands/`) read the lattice through `Project` (`packages/cli/src/project.mts`) and validate with [[packages/core/src/latmd/check.ts#checkLattice]].
 
-`check` runs lat.md's four checks in its order: links (including source links verified on disk), code references with `require-code-mention` coverage, directory index files and the leading-paragraph rule; `@tg:` annotations are validated too, and a `@tg:` target counts toward coverage. Output mirrors lat (`- file:line: message`), `--json` gives findings, warnings and file counts, and `check md|code-refs|index|sections` runs one. Locate, section, refs and expand print lat-style previews.
+`check` runs lat.md's four checks in its order: links (including source links verified on disk), code references with `require-code-mention` coverage, directory index files and the leading-paragraph rule; `@tg:` annotations are validated too, and a `@tg:` target counts toward coverage. Output mirrors lat (`- file:line: message`), `--json` gives findings, warnings and file counts, and `check md|code-refs|index|sections` runs one. In a terminal it colors the location, each `[[link]]` in a message, the error count and the success line (styles `location`, `wikiLink`, `error`, `success`, `warning`, `summary` in `packages/cli/src/colors.mts`); colors only wrap parts of the lat-style lines, so the parity gate runs `tg check --no-color` and compares the same text. Locate, section, refs and expand print lat-style previews.
 
 ### Parity gate
 
@@ -62,7 +62,7 @@ The public product name is Typed Graph (see [[publishing#Plugin releases]]), so 
 
 No command writes color or text-style escape sequences when `--no-color` is given or `NO_COLOR` is set to a non-empty value, following the no-color.org convention.
 
-The requirement and its scenarios are `Color opt-out` in the `tg-cli` spec. `run` in `packages/cli/src/cli.mts` decides once, reading `NO_COLOR` from `Io.env` so hosts and tests control it, and passes the answer to commands as `Ctx.color`; an empty `NO_COLOR` counts as unset, as the convention asks. Commands style text only through `createFormatter` in `packages/cli/src/colors.mts`, which returns the text unchanged when `color` is false; `tg ontology` is the first command to use it. The terminal pickers in `packages/cli/src/tui.mts` (`checklist`, `select`) draw their own styling, so `run` wraps `Io.choose` and `Io.select` to pass them `{ color }`; with it off they drop the SGR codes and keep only the cursor movement they need to redraw.
+The requirement and its scenarios are `Color opt-out` in the `tg-cli` spec. `run` in `packages/cli/src/cli.mts` decides once, reading `NO_COLOR` from `Io.env` so hosts and tests control it, and passes the answer to commands as `Ctx.color`; an empty `NO_COLOR` counts as unset, as the convention asks. Commands style text only through `createFormatter` in `packages/cli/src/colors.mts`, which returns the text unchanged when `color` is false; `tg ontology` and `tg check` use it. The terminal pickers in `packages/cli/src/tui.mts` (`checklist`, `select`) draw their own styling, so `run` wraps `Io.choose` and `Io.select` to pass them `{ color }`; with it off they drop the SGR codes and keep only the cursor movement they need to redraw.
 
 ## Annotations
 

@@ -23,6 +23,12 @@ export type StyledType =
     | "sectionPrefix"
     | "sectionHeading"
     | "filePath"
+    | "location"
+    | "wikiLink"
+    | "success"
+    | "error"
+    | "warning"
+    | "summary"
 
 export type StyleOptions = Record<StyledType, TextStyle | TextStyle[] | StyledType>;
 
@@ -46,7 +52,13 @@ export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
     propertyRequired: ['blue'],
     sectionPrefix: ['gray'],
     sectionHeading: ['white'],
-    filePath: ['gray']
+    filePath: ['gray'],
+    location: 'filePath',
+    wikiLink: ['cyan'],
+    success: ['green'],
+    error: ['red'],
+    warning: ['yellow'],
+    summary: ['gray'],
 };
 
 export function resolveStyleOption(styleOptions: StyleOptions, key: StyledType): TextStyle[] {
