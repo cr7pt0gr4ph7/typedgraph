@@ -27,10 +27,14 @@ const picker = () => ({
 const runs = [
   { title: 'tg check', where: 'project', note: 'Broken links and a missing index entry: gray locations, cyan links, red error count.', ...capture(join(fixtures, 'project'), ['check']) },
   { title: 'tg check', where: 'typedgraph repository', note: 'A clean project: gray scan summary, green success line.', ...capture(repo, ['check']) },
-  { title: 'tg ontology check', where: 'project', note: 'Wrong endpoint type, an undeclared edge with a suggestion in the edge type color, an undeclared property.', ...capture(join(fixtures, 'project'), ['ontology', 'check']) },
+  { title: 'tg ontology check', where: 'project', note: 'Wrong endpoint type, a value the property does not allow, an undeclared edge with a suggestion and an undeclared property: edges, types, properties, values and paths in their own colors.', ...capture(join(fixtures, 'project'), ['ontology', 'check']) },
   { title: 'tg ontology check', where: 'typedgraph repository', note: 'No findings: green success line.', ...capture(repo, ['ontology', 'check']) },
   { title: 'tg validate', where: 'vault', note: 'Red error and yellow warnings, gray codes, red summary because there is an error.', ...capture(join(fixtures, 'vault'), ['validate']) },
   { title: 'tg okf check', where: 'okf bundle', note: 'One conformance error and two warnings: red and yellow counts.', ...capture(join(fixtures, 'okf'), ['okf', 'check']) },
+  { title: 'tg trace', where: 'traced project', note: 'Green ticks for implemented and verified, red crosses and gaps, yellow pending and removed requirements, a gray retired ADR, gray locations, bold headers and totals.', ...capture(join(fixtures, 'trace'), ['trace']) },
+  { title: 'tg migrate --dry-run --no-setup', where: 'plain lat.md project', note: 'The migration diff: bold file headers, green added lines, cyan hunk breaks.', ...capture(join(fixtures, 'lat'), ['migrate', '--dry-run', '--no-setup']) },
+  { title: 'tg upgrade --dry-run', where: 'initialized project', note: 'A local edit to a skill file that the upgrade would undo: red removed lines.', ...capture(join(fixtures, 'upgrade'), ['upgrade', '--dry-run']) },
+  { title: 'tg init --agent claude --dry-run', where: 'folder with a CLAUDE.md', note: 'Every file init would write; CLAUDE.md keeps its own lines as context and gains the tg block in green.', ...capture(join(fixtures, 'fresh'), ['init', '--agent', 'claude', '--dry-run']) },
   { title: 'tg init (agent picker)', where: 'interactive terminal', note: 'One frame of the checklist, cursor on Cursor: bold title, dim hints, cyan cursor, green ticks.', ...picker() },
   { title: 'tg ontology', where: 'project', note: 'The ontology listing, the first command that used the formatter.', ...capture(join(fixtures, 'project'), ['ontology']) },
 ];
