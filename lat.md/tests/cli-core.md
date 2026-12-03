@@ -62,7 +62,7 @@ The terminal checklist and single choice draw their title, hint line and markers
 
 ### No-color flag
 
-`--no-color` turns color off, even when `NO_COLOR` is set to the empty string.
+`--no-color` turns color off, whatever the environment holds.
 
 ### NO_COLOR set
 
@@ -70,7 +70,7 @@ A `NO_COLOR` with any value, `false` included, turns color off; it is read from 
 
 ### NO_COLOR empty
 
-A `NO_COLOR` set to the empty string counts as unset, so color stays on.
+A `NO_COLOR` set to the empty string turns color off too, as Node's `styleText` does.
 
 ## Color by default
 
@@ -94,7 +94,7 @@ A terminal with `TERM=dumb`, without `TERM` (outside Windows) or with `NODE_DISA
 
 ### Opt-out beats FORCE_COLOR
 
-`--no-color` and a non-empty `NO_COLOR` turn color off even with `FORCE_COLOR=1`; an empty `NO_COLOR` does not.
+`--no-color` and `NO_COLOR`, empty or not, turn color off even with `FORCE_COLOR=1`.
 
 ## Single bundled package
 

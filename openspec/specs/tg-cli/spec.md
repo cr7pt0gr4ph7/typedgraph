@@ -80,7 +80,7 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 - **THEN** stderr names the unknown command and suggests `tg --help`, and the exit code is 2
 
 ### Requirement: Color opt-out
-Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present and has a non-empty value. A `NO_COLOR` that is unset or set to the empty string SHALL NOT disable color on its own.
+Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present, whatever its value, the empty string included. Both SHALL win over `FORCE_COLOR`.
 
 #### Scenario: --no-color flag
 - **WHEN** `tg ontology --no-color` runs in a terminal in a project with an ontology
@@ -91,8 +91,8 @@ Every command SHALL write no ANSI color or text-style escape sequences to stdout
 - **THEN** the listing contains no ANSI escape sequence
 
 #### Scenario: NO_COLOR empty
-- **WHEN** `tg ontology` runs in a terminal that supports color with `NO_COLOR` set to the empty string and no `--no-color`
-- **THEN** the listing is colored as it is without `NO_COLOR`
+- **WHEN** `tg ontology` runs in a terminal that supports color with `NO_COLOR` set to the empty string
+- **THEN** the listing contains no ANSI escape sequence
 
 #### Scenario: Interactive picker
 - **WHEN** `tg init --no-color` shows its checklist or single choice in a terminal
@@ -118,7 +118,7 @@ Unless color is opted out (see Color opt-out), the system SHALL color its output
 - **THEN** the output contains no ANSI escape sequence
 
 #### Scenario: Opt-out beats FORCE_COLOR
-- **WHEN** `FORCE_COLOR=1` is set together with `--no-color` or `NO_COLOR=1`
+- **WHEN** `FORCE_COLOR=1` is set together with `--no-color`, `NO_COLOR=1` or an empty `NO_COLOR`
 - **THEN** the output contains no ANSI escape sequence
 
 ### Requirement: Docs folder

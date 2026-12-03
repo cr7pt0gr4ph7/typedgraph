@@ -72,9 +72,8 @@ it('passes the command color setting to the pickers', async () => {
 
 // @lat: [[tests/cli-core#Color opt-out#No-color flag]]
 // @tg: verifies:: [[openspec:tg-cli#Color opt-out#--no-color flag]] {level: unit}
-it('turns color off under --no-color, whatever NO_COLOR says', async () => {
+it('turns color off under --no-color', async () => {
   expect(await pickerColor(['--no-color'], {})).toBe(false);
-  expect(await pickerColor(['--no-color'], { NO_COLOR: '' })).toBe(false);
 });
 
 // @lat: [[tests/cli-core#Color opt-out#NO_COLOR set]]
@@ -86,6 +85,6 @@ it('turns color off when NO_COLOR has a value', async () => {
 
 // @lat: [[tests/cli-core#Color opt-out#NO_COLOR empty]]
 // @tg: verifies:: [[openspec:tg-cli#Color opt-out#NO_COLOR empty]] {level: unit}
-it('keeps color on when NO_COLOR is empty', async () => {
-  expect(await pickerColor([], { NO_COLOR: '' })).toBe(true);
+it('turns color off when NO_COLOR is empty', async () => {
+  expect(await pickerColor([], { NO_COLOR: '' })).toBe(false);
 });
