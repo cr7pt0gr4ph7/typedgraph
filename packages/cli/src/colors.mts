@@ -49,7 +49,7 @@ export type StyledType =
     | "error"
     | "warning"
     | "summary"
-    | "findingCode"
+    | "diagnosticCode"
     | "heading"
     | "muted"
     | "diffHeader"
@@ -86,7 +86,7 @@ export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
     error: ['red'],
     warning: ['yellow'],
     summary: ['gray'],
-    findingCode: ['gray'],
+    diagnosticCode: ['gray'],
     heading: ['bold'],
     muted: ['gray'],
     diffHeader: ['bold'],

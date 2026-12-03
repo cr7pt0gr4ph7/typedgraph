@@ -55,7 +55,7 @@ async function readVault(vault: string): Promise<NoteInput[]> {
 function text(findings: VaultFinding[], notes: number, fmt: Formatter<StyleOptions>): string {
   // Errors red and warnings yellow, so the two stand apart at a glance; the rest is the plain line.
   const severity = (f: VaultFinding) => (f.severity === 'error' ? fmt.error(f.severity) : fmt.warning(f.severity));
-  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${severity(f)} ${fmt.findingCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`);
+  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${severity(f)} ${fmt.diagnosticCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   const counts = `${plural(errors, 'error')} and ${plural(findings.length - errors, 'warning')} in ${plural(notes, 'note')}.`;
   const summary = findings.length === 0 ? fmt.success(`No findings in ${plural(notes, 'note')}.`) : errors ? fmt.error(counts) : fmt.warning(counts);
