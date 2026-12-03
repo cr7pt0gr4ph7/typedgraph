@@ -2,8 +2,8 @@ import { existsSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { validateVault, type VaultFinding, type NoteInput } from '@obsigraph/core';
 import { listNotes, parseYaml, readNote } from '@obsigraph/node-vault';
-import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, VERSION, type Command, type Ctx } from '../cli.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, formatLocation, highlightLinks, type Formatter, type StyleOptions } from '../colors.mjs';
+import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VERSION, type Command, type Ctx } from '../cli.mjs';
+import { createFormatter, DEFAULT_STYLE_OPTIONS, formatLocation, formatMessage, type Formatter, type StyleOptions } from '../colors.mjs';
 import { resolveSchemaFolder } from '../config.mjs';
 
 const USAGE = 'validate [--vault dir] [--schema-folder Types] [--only codes] [--ignore codes] [--schema-only] [--frontmatter-edges] [--strict] [--format text|json|sarif]';
@@ -55,7 +55,7 @@ async function readVault(vault: string): Promise<NoteInput[]> {
 function text(findings: VaultFinding[], notes: number, fmt: Formatter<StyleOptions>): string {
   // Errors red and warnings yellow, so the two stand apart at a glance; the rest is the plain line.
   const severity = (f: VaultFinding) => (f.severity === 'error' ? fmt.error(f.severity) : fmt.warning(f.severity));
-  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${severity(f)} ${fmt.findingCode(f.code)}: ${highlightLinks(fmt, f.message)}`);
+  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${severity(f)} ${fmt.findingCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   const counts = `${plural(errors, 'error')} and ${plural(findings.length - errors, 'warning')} in ${plural(notes, 'note')}.`;
   const summary = findings.length === 0 ? fmt.success(`No findings in ${plural(notes, 'note')}.`) : errors ? fmt.error(counts) : fmt.warning(counts);
@@ -127,7 +127,7 @@ async function runValidate(ctx: Ctx, flags: Map<string, string | true>): Promise
   const warnings = findings.length - errors;
   const failed = errors > 0 || (flags.has('strict') && warnings > 0);
 
-  if (format === 'json') ctx.out(`${JSON.stringify({ ok: !failed, notes: notes.length, counts: { error: errors, warning: warnings }, findings }, null, 2)}\n`);
+  if (format === 'json') ctx.out(`${toJson({ ok: !failed, notes: notes.length, counts: { error: errors, warning: warnings }, findings })}\n`);
   else if (format === 'sarif') ctx.out(sarif(findings, vault, ctx.cwd));
   else ctx.out(text(findings, notes.length, createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color)));
   if (ctx.verbose) ctx.err(`validated ${plural(notes.length, 'note')} in ${Date.now() - started} ms\n`);

@@ -1,4 +1,5 @@
 import { WriteStream } from "node:tty";
+import type { MessagePart, MessageRole } from "@obsigraph/core";
 import { InspectColor, styleText } from "node:util";
 
 /**
@@ -140,11 +141,31 @@ export function formatLocation(fmt: Formatter<StyleOptions>, file: string, line?
     return fmt.location(`${file}${line == null ? '' : `:${line}`}`);
 }
 
+/** The style of each kind of name a message marks (see `msg` in core). */
+const ROLE_STYLES: Record<MessageRole, StyledType> = {
+    edge: 'edgeTypeRef',
+    type: 'nodeTypeRef',
+    property: 'propertyName',
+    value: 'propertyValue',
+    path: 'location',
+    element: 'elementNameRef',
+    section: 'sectionHeading',
+};
+
+/**
+ * A finding's message: its marked names in their styles when the finding has `messageParts`, `[[links]]` highlighted
+ * in the plain runs. Falls back to the plain message when the parts are absent or do not spell it.
+ */
+export function formatMessage(fmt: Formatter<StyleOptions>, message: string, parts?: readonly MessagePart[]): string {
+    if (!parts || parts.map((p) => (typeof p === 'string' ? p : p.text)).join('') !== message) return highlightLinks(fmt, message);
+    return parts.map((p) => (typeof p === 'string' ? highlightLinks(fmt, p) : fmt[ROLE_STYLES[p.role]](p.text))).join('');
+}
+
 /**
  * The `file:line: message` core that `check`, `ontology check`, `okf check` and `validate` share; each command adds
  * its own bullet or severity around it. Only pieces are wrapped, so without color the text is exactly the plain one.
  */
 // @tg: implements:: [[openspec:tg-cli#Colored findings]]
-export function formatFinding(fmt: Formatter<StyleOptions>, file: string, line: number | null | undefined, message: string): string {
-    return `${formatLocation(fmt, file, line)}: ${highlightLinks(fmt, message)}`;
+export function formatFinding(fmt: Formatter<StyleOptions>, file: string, line: number | null | undefined, message: string, parts?: readonly MessagePart[]): string {
+    return `${formatLocation(fmt, file, line)}: ${formatMessage(fmt, message, parts)}`;
 }

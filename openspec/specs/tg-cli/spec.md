@@ -126,15 +126,15 @@ Unless color is opted out (see Color opt-out), the system SHALL color its output
 - **THEN** the output is colored, even when it is not a terminal
 
 ### Requirement: Colored findings
-When color is on (see Color opt-out and Color by default), `tg ontology check`, `tg okf check` and `tg validate` SHALL print each finding's `file:line` location in gray and every `[[wiki link]]` in a message in cyan, as `tg check` does. `tg ontology check` SHALL show a suggested edge name in the edge type color of `tg ontology`, the finding count in red and the success line in green. `tg okf check` SHALL show the error count in red, the warning count in yellow and the conformance line in green. `tg validate` SHALL show the severity `error` in red and `warning` in yellow, the finding code in gray, and the summary in red when there are errors, yellow when there are only warnings and green when there are none. With the escape sequences removed, the text SHALL be exactly the text printed without color.
+When color is on (see Color opt-out and Color by default), `tg ontology check`, `tg okf check` and `tg validate` SHALL print each finding's `file:line` location in gray and every `[[wiki link]]` in a message in cyan, as `tg check` does. In the messages of `tg ontology check`, `tg okf check` and `tg export`, and in the document-shape and inverse-edge findings of `tg validate`, edge type names, node type names, property names and property values SHALL be shown in the styles of the `tg ontology` listing, and file paths in the location style. `tg ontology check` SHALL show the finding count in red and the success line in green. `tg okf check` SHALL show the error count in red, the warning count in yellow and the conformance line in green. `tg validate` SHALL show the severity `error` in red and `warning` in yellow, the finding code in gray, and the summary in red when there are errors, yellow when there are only warnings and green when there are none. With the escape sequences removed, the text SHALL be exactly the text printed without color, and `--json` output SHALL be unchanged by the marking of names.
 
 #### Scenario: Colored ontology check
-- **WHEN** `tg ontology check` finds the undeclared edge `motivatedBy` in a terminal that shows color
-- **THEN** the location is gray, the suggestion `motivated_by` has the edge type color, the finding count is red, and the text without escape sequences equals `tg ontology check --no-color`
+- **WHEN** `tg ontology check` finds the undeclared edge `motivatedBy`, an undeclared edge property, a wrong source type and a value outside the allowed ones, in a terminal that shows color
+- **THEN** the location is gray, `motivatedBy` and the suggestion `motivated_by` have the edge type color, type names, property names and values have their listing styles, the finding count is red, the text without escape sequences equals `tg ontology check --no-color`, and `--json` findings carry plain messages only
 
 #### Scenario: Colored OKF check
 - **WHEN** `tg okf check` finds a conformance error and a warning in a terminal that shows color
-- **THEN** the locations are gray, the error count is red and the warning count yellow, and the text without escape sequences equals `tg okf check --no-color`
+- **THEN** the locations and the path of an unresolved link are gray, the property name `description` has its listing style, the error count is red and the warning count yellow, and the text without escape sequences equals `tg okf check --no-color`
 
 #### Scenario: Colored validate
 - **WHEN** `tg validate` finds an error and a warning in a terminal that shows color
