@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tg ontology colors</title>
+<title>tg color schemes</title>
 <style>
 :root {
   --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6eb;
@@ -67,8 +67,8 @@ code { font-family: var(--mono); font-size: 12.5px; }
 </head>
 <body>
 <header class="top">
-  <h1>Color schemes for <code>tg ontology</code></h1>
-  <p class="sub">Real output of <code>tg ontology</code> on the typedgraph repository and of <code>tg ontology check</code> on a fixture, each run tagged with the style key that colored it. Pick a scheme, edit any key in the <code>styleText</code> syntax (space-separated formats, or another key's name to reuse its style, or empty for plain), and click a word in the output to jump to its key.</p>
+  <h1>Color schemes for <code>tg</code></h1>
+  <p class="sub">Real output of the colored <code>tg</code> commands (<code>ontology</code>, <code>ontology check</code>, <code>check</code>, <code>validate</code>, <code>okf check</code>, <code>trace</code> and the diffs of <code>migrate</code>, <code>upgrade</code> and <code>init</code>) on the typedgraph repository and small fixtures, each run tagged with the style key that colored it. Pick a scheme, edit any key in the <code>styleText</code> syntax (space-separated formats, or another key's name to reuse its style, or empty for plain), and click a word in the output to jump to its key.</p>
 </header>
 
 <div class="bar">
@@ -82,7 +82,7 @@ code { font-family: var(--mono); font-size: 12.5px; }
   </div></div>
   <label class="field"><span>Compare with</span><select id="compare"></select></label>
   <label class="field"><span>Terminal</span><select id="palette"></select></label>
-  <label class="field"><span>Output</span><select id="sample"><option value="ontology">tg ontology</option><option value="check">tg ontology check</option></select></label>
+  <label class="field"><span>Output</span><select id="sample"></select></label>
 </div>
 
 <main>
@@ -104,6 +104,7 @@ code { font-family: var(--mono); font-size: 12.5px; }
 
 <section class="notes">
   <h2 style="font-size:15px">Why the recommended scheme</h2>
+  <p class="hint">It changes the <code>tg ontology</code> keys only; the finding and diff keys are the current ones.</p>
   <ul>
     <li><b>One hue per kind of name</b>: types cyan, edges magenta, elements yellow, properties blue, values green. A definition is bold, every reference to it plain in the same hue, so <code>Decision</code> in <code>supersedes → Decision</code> reads as the type defined above.</li>
     <li><b>Red stays for errors.</b> The current scheme draws type names in bold red, which in <code>tg ontology check</code> sits next to the red finding count and reads as a problem.</li>
@@ -184,12 +185,14 @@ function hueIndex(name) {
 }
 
 // ---- state ----
-const STORE = 'tg-ontology-schemes-v1';
+const STORE = 'tg-color-schemes-v1';
 const clone = (b) => ({ id: b.id, name: b.name, desc: b.desc, styles: { ...b.styles } });
 let state = load() ?? { schemes: BUILTINS.map(clone), current: 'recommended', compare: '', palette: 'VS Code Dark+', sample: 'ontology' };
 function load() {
   try { const s = JSON.parse(localStorage.getItem(STORE)); return s && Array.isArray(s.schemes) && s.schemes.length ? s : null; } catch { return null; }
 }
+const sampleId = () => (SAMPLES[state.sample] ? state.sample : 'ontology');
+const segments = () => SAMPLES[sampleId()].segments;
 function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {} }
 const scheme = (id = state.current) => state.schemes.find((s) => s.id === id) ?? state.schemes[0];
 const newId = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -254,7 +257,7 @@ let focusedKey = null;
 
 function renderTerm(sch, pal) {
   const cache = {};
-  const html = SAMPLES[state.sample].map(({ t, k }) => {
+  const html = segments().map(({ t, k }) => {
     if (!k) return esc(t);
     const r = (cache[k] ??= resolve(sch.styles, k));
     const tip = `${k}: ${r.error ? r.error : r.formats.join(' ') || '(plain)'}${r.via?.length ? ` (via ${r.via.join(' → ')})` : ''}`;
@@ -275,7 +278,7 @@ function renderBar() {
   $('scheme').innerHTML = opts(state.current);
   $('compare').innerHTML = `<option value="">(none)</option>` + opts(state.compare);
   $('palette').innerHTML = Object.keys(PALETTES).map((p) => `<option${p === state.palette ? ' selected' : ''}>${p}</option>`).join('');
-  $('sample').value = state.sample;
+  $('sample').innerHTML = Object.entries(SAMPLES).map(([id, s]) => `<option value="${id}"${id === sampleId() ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
   $('name').value = scheme().name;
   $('desc').textContent = scheme().desc ?? '';
   $('del').disabled = state.schemes.length < 2;
@@ -283,7 +286,7 @@ function renderBar() {
 
 function counts() {
   const n = {};
-  for (const { k } of SAMPLES[state.sample]) if (k) n[k] = (n[k] ?? 0) + 1;
+  for (const { k } of segments()) if (k) n[k] = (n[k] ?? 0) + 1;
   return n;
 }
 

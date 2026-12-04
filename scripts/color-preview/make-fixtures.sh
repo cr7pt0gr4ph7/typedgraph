@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Creates the fixtures for render.mjs: a docs project, a vault and an OKF bundle, each with findings.
 # Usage: make-fixtures.sh <path to typedgraph checkout> <fixtures dir>
+# TG overrides the command that runs tg (default: the built CLI), e.g. for scripts/color-schemes.
 set -euo pipefail
 REPO=$(cd "$1" && pwd)
-TG="node $REPO/packages/cli/dist/tg.mjs"
+TG=${TG:-"node $REPO/packages/cli/dist/tg.mjs"}
 rm -rf "$2" && mkdir -p "$2"
 # Absolute, because the steps below change directory into each fixture.
 F=$(cd "$2" && pwd)
