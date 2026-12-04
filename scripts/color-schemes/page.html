@@ -299,7 +299,13 @@ function renderTerms() {
 }
 
 function renderBar() {
-  const opts = (sel) => state.schemes.map((s) => `<option value="${s.id}"${s.id === sel ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  // Built-in themes first, in the order themes() lists them, then the viewer's own schemes in the order they made them.
+  const isBuiltin = (sch) => BUILTINS.some((b) => b.id === sch.id);
+  const builtins = BUILTINS.map((b) => state.schemes.find((sch) => sch.id === b.id)).filter(Boolean);
+  const own = state.schemes.filter((sch) => !isBuiltin(sch));
+  const option = (sch, sel) => `<option value="${sch.id}"${sch.id === sel ? ' selected' : ''}>${esc(sch.name)}</option>`;
+  const group = (label, list, sel) => (list.length ? `<optgroup label="${label}">${list.map((sch) => option(sch, sel)).join('')}</optgroup>` : '');
+  const opts = (sel) => group('Built-in themes', builtins, sel) + group('Your schemes', own, sel);
   $('scheme').innerHTML = opts(state.current);
   $('compare').innerHTML = `<option value="">(none)</option>` + opts(state.compare);
   $('palette').innerHTML = Object.keys(PALETTES).map((p) => `<option${p === state.palette ? ' selected' : ''}>${p}</option>`).join('');
@@ -373,7 +379,15 @@ $('palette').onchange = (e) => { state.palette = e.target.value; renderRows(); r
 $('sample').onchange = (e) => { state.sample = e.target.value; renderRows(); renderTerms(); save(); };
 $('name').oninput = (e) => { scheme().name = e.target.value || 'Untitled'; const o = [...document.querySelectorAll(`option[value="${state.current}"]`)]; o.forEach((x) => (x.textContent = scheme().name)); renderTerms(); save(); };
 $('add').onclick = () => { const s = { id: newId(), name: 'New scheme', desc: 'Starts from the current tg defaults.', styles: { ...CURRENT } }; state.schemes.push(s); state.current = s.id; renderAll(); $('name').select(); };
-$('dup').onclick = () => { const c = scheme(); const s = { id: newId(), name: `${c.name} copy`, desc: c.desc, styles: { ...c.styles } }; state.schemes.splice(state.schemes.indexOf(c) + 1, 0, s); state.current = s.id; renderAll(); $('name').select(); };
+$('dup').onclick = () => {
+  const c = scheme();
+  // A copy is the viewer's own scheme: it drops the built-in suffix and goes after the schemes made before it.
+  const s = { id: newId(), name: `${c.name.replace(/ \(built-in\)$/, '')} copy`, desc: c.desc, styles: { ...c.styles } };
+  state.schemes.push(s);
+  state.current = s.id;
+  renderAll();
+  $('name').select();
+};
 $('del').onclick = () => {
   if (state.schemes.length < 2 || !confirm(`Delete “${scheme().name}”?`)) return;
   const i = state.schemes.indexOf(scheme());
