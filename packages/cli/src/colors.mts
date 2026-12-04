@@ -23,39 +23,39 @@ export function shouldColorize(noColorFlag: boolean, isTTY: boolean, env: Record
 export type TextStyle = string;
 
 export type StyledType =
-    | "description"
-    | "instructions"
-    | "placeholder"
-    | "header"
-    | "subHeader"
-    | "number"
-    | "elementName"
-    | "elementNameRef"
-    | "nodeType"
-    | "nodeTypeRef"
-    | "nodeTypeAny"
-    | "edgeType"
-    | "edgeTypeRef"
-    | "propertyName"
-    | "propertyType"
-    | "propertyValue"
-    | "propertyRequired"
-    | "sectionPrefix"
-    | "sectionHeading"
-    | "filePath"
-    | "location"
-    | "wikiLink"
-    | "success"
-    | "error"
-    | "warning"
-    | "summary"
-    | "diagnosticCode"
-    | "heading"
-    | "muted"
-    | "diffHeader"
-    | "diffAdded"
-    | "diffRemoved"
-    | "diffHunk"
+    | 'description'
+    | 'instructions'
+    | 'placeholder'
+    | 'header'
+    | 'subHeader'
+    | 'number'
+    | 'elementName'
+    | 'elementNameRef'
+    | 'nodeType'
+    | 'nodeTypeRef'
+    | 'nodeTypeAny'
+    | 'edgeType'
+    | 'edgeTypeRef'
+    | 'propertyName'
+    | 'propertyType'
+    | 'propertyValue'
+    | 'propertyRequired'
+    | 'sectionPrefix'
+    | 'sectionHeading'
+    | 'filePath'
+    | 'location'
+    | 'wikiLink'
+    | 'success'
+    | 'error'
+    | 'warning'
+    | 'summary'
+    | 'diagnosticCode'
+    | 'heading'
+    | 'muted'
+    | 'diffHeader'
+    | 'diffAdded'
+    | 'diffRemoved'
+    | 'diffHunk'
 
 export type StyleOptions = Record<StyledType, TextStyle | TextStyle[] | StyledType>;
 
