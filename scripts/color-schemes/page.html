@@ -187,6 +187,16 @@ function hueIndex(name) {
 
 // ---- state ----
 const STORE = 'tg-color-schemes-v1';
+/** Whether a built-in scheme's styles differ from those it shipped with (spacing aside). */
+const norm = (v) => String(v ?? '').trim().split(/\s+/).join(' ');
+const isModified = (sch) => { const b = builtinOf(sch); return !!b && KEYS.some((k) => norm(sch.styles[k]) !== norm(b.styles[k])); };
+/** The name shown for a scheme: a built-in one gets " (modified)" once its styles differ from the shipped ones. */
+const label = (sch) => (isModified(sch) ? `${sch.name} (modified)` : sch.name);
+/** Brings every place that shows the current scheme's name up to date, without rebuilding the bar. */
+function renderLabel() {
+  document.querySelectorAll(`option[value="${scheme().id}"]`).forEach((o) => (o.textContent = label(scheme())));
+  if (builtinOf(scheme())) $('name').value = label(scheme());
+}
 const clone = (b) => ({ id: b.id, name: b.name, desc: b.desc, styles: { ...b.styles } });
 let state = load() ?? { schemes: BUILTINS.map(clone), current: 'recommended', compare: '', palette: 'VS Code Dark+', sample: 'ontology' };
 function load() {
@@ -303,7 +313,7 @@ function renderTerms() {
   const newSample = shownSample !== sampleId();
   shownSample = sampleId();
   keepScroll(() => {
-    $('terms').innerHTML = shown.map((s) => `<div class="termwrap">${shown.length > 1 ? `<h2>${esc(s.name)}</h2>` : ''}${renderTerm(s, pal)}</div>`).join('');
+    $('terms').innerHTML = shown.map((s) => `<div class="termwrap">${shown.length > 1 ? `<h2>${esc(label(s))}</h2>` : ''}${renderTerm(s, pal)}</div>`).join('');
   }, newSample);
 }
 
@@ -312,7 +322,7 @@ function renderBar() {
   const isBuiltin = (sch) => BUILTINS.some((b) => b.id === sch.id);
   const builtins = BUILTINS.map((b) => state.schemes.find((sch) => sch.id === b.id)).filter(Boolean);
   const own = state.schemes.filter((sch) => !isBuiltin(sch));
-  const option = (sch, sel) => `<option value="${sch.id}"${sch.id === sel ? ' selected' : ''}>${esc(sch.name)}</option>`;
+  const option = (sch, sel) => `<option value="${sch.id}"${sch.id === sel ? ' selected' : ''}>${esc(label(sch))}</option>`;
   const group = (label, list, sel) => (list.length ? `<optgroup label="${label}">${list.map((sch) => option(sch, sel)).join('')}</optgroup>` : '');
   const opts = (sel) => group('Built-in themes', builtins, sel) + group('Your schemes', own, sel);
   $('scheme').innerHTML = opts(state.current);
@@ -320,7 +330,7 @@ function renderBar() {
   $('palette').innerHTML = Object.keys(PALETTES).map((p) => `<option${p === state.palette ? ' selected' : ''}>${p}</option>`).join('');
   $('sample').innerHTML = Object.entries(SAMPLES).map(([id, s]) => `<option value="${id}"${id === sampleId() ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
   const builtin = !!builtinOf(scheme());
-  $('name').value = scheme().name;
+  $('name').value = label(scheme());
   $('name').readOnly = builtin;
   $('name').title = builtin ? 'Built-in themes keep their name. Duplicate the theme to get a copy you can rename.' : '';
   $('desc').textContent = scheme().desc ?? '';
@@ -390,7 +400,7 @@ $('scheme').onchange = (e) => { state.current = e.target.value; renderAll(); };
 $('compare').onchange = (e) => { state.compare = e.target.value; renderTerms(); save(); };
 $('palette').onchange = (e) => { state.palette = e.target.value; renderRows(); renderTerms(); save(); };
 $('sample').onchange = (e) => { state.sample = e.target.value; renderRows(); renderTerms(); save(); };
-$('name').oninput = (e) => { if (builtinOf(scheme())) return; scheme().name = e.target.value || 'Untitled'; const o = [...document.querySelectorAll(`option[value="${state.current}"]`)]; o.forEach((x) => (x.textContent = scheme().name)); renderTerms(); save(); };
+$('name').oninput = (e) => { if (builtinOf(scheme())) return; scheme().name = e.target.value || 'Untitled'; const o = [...document.querySelectorAll(`option[value="${scheme().id}"]`)]; o.forEach((x) => (x.textContent = scheme().name)); renderTerms(); save(); };
 $('add').onclick = () => { const s = { id: newId(), name: 'New scheme', desc: 'Starts from the current tg defaults.', styles: { ...CURRENT } }; state.schemes.push(s); state.current = s.id; renderAll(); $('name').select(); };
 $('dup').onclick = () => {
   const c = scheme();
@@ -430,7 +440,7 @@ $('rows').addEventListener('input', (e) => {
   if (!key) return;
   scheme().styles[key] = e.target.value;
   for (const k of KEYS) renderRow(k); // aliases may depend on this key
-  renderFormats(); renderTerms(); renderIo(); save();
+  renderLabel(); renderFormats(); renderTerms(); renderIo(); save();
 });
 $('rows').addEventListener('focusin', (e) => { focusedKey = e.target.closest('.row')?.dataset.key ?? focusedKey; renderFormats(); });
 $('formats').addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the input
