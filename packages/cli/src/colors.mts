@@ -22,7 +22,7 @@ export function shouldColorize(noColorFlag: boolean, isTTY: boolean, env: Record
 
 export type TextStyle = string;
 
-export const STYLE_KEYS = {
+const GENERIC_STYLE_KEYS = {
     /** Generic: A file path, or a location within a file. */
     location: {},
     /** Generic: A wikilink. */
@@ -31,12 +31,8 @@ export const STYLE_KEYS = {
     number: {},
     /** Generic: A block of instructions for the user. */
     instructions: {},
-    /** Generic: A summary message. */
+    /** Generic: A summary message, like `Scanned 5 files in 230 ms`. */
     summary: {},
-
-    /** Generic: A heading text. */
-    heading: {},
-
     /** Generic: A diagnostic code. */
     diagnosticCode: {},
     /** Status/Success: A success message, a successful test or similar. */
@@ -47,7 +43,14 @@ export const STYLE_KEYS = {
     warning: {},
     /** Status/Muted: A skipped or disabled test. */
     muted: {},
+} as const;
 
+const TRACE_STYLE_KEYS = {
+    /** Generic: A heading text. */
+    heading: {},
+} as const;
+
+const ONTOLOGY_STYLE_KEYS = {
     /** Ontology: The `Types` and `Edge types` headers. */
     header: {},
     /** Ontology: The `properties:`, `elements:` etc. sub-headers. */
@@ -99,7 +102,9 @@ export const STYLE_KEYS = {
     sectionPrefix: {},
     /** Ontology: The heading for a section. */
     sectionName: {},
+} as const;
 
+const DIFF_STYLE_KEYS = {
     /** Diff: The header for a diff */
     diffHeader: {},
     /** Diff: A line added in a diff */
@@ -108,6 +113,13 @@ export const STYLE_KEYS = {
     diffRemoved: {},
     /** Diff: The header for a diff hunk */
     diffHunk: {}
+} as const;
+
+export const STYLE_KEYS = {
+    ...GENERIC_STYLE_KEYS,
+    ...ONTOLOGY_STYLE_KEYS,
+    ...TRACE_STYLE_KEYS,
+    ...DIFF_STYLE_KEYS,
 } as const;
 
 export type StyleKeys = typeof STYLE_KEYS;
@@ -129,14 +141,26 @@ export const BASE_STYLE_OPTIONS: StyleOptions = {
     propertyHeading: 'subHeader',
     attributeHeading: 'subHeader',
     sectionHeading: 'subHeader',
+    diffAdded: 'success',
+    diffRemoved: 'error',
 };
 
-export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
-    description: ['white', 'italic'],
+const STANDARD_STYLE_OPTIONS: StyleOptions = {
+    ...BASE_STYLE_OPTIONS,
     instructions: ['white'],
+    number: ['blue'],
+    location: ['gray'],
+    wikiLink: ['cyan'],
+    success: ['green'],
+    error: ['red'],
+    warning: ['yellow'],
+    muted: ['gray'],
+    summary: ['gray'],
+    heading: ['bold'],
+    diagnosticCode: ['gray'],
     header: ['bold', 'white'],
     subHeader: ['bold', 'white'],
-    number: ['blue'],
+    description: ['white', 'italic'],
     elementHeading: ['bold', 'magenta'],
     elementName: ['magenta'],
     elementNameRef: ['magenta'],
@@ -154,34 +178,48 @@ export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
     sectionHeading: ['bold', 'white'],
     sectionPrefix: ['gray'],
     sectionName: ['white'],
-    location: ['gray'],
-    wikiLink: ['cyan'],
-    success: ['green'],
-    error: ['red'],
-    warning: ['yellow'],
-    summary: ['gray'],
-    diagnosticCode: ['gray'],
-    heading: ['bold'],
-    muted: ['gray'],
-    nodeTypeHeading: ['bold', 'red'],
-    edgeTypeHeading: ['bold', 'yellow'],
-    edgeHeading: ['bold', 'yellow'],
     diffHeader: ['bold', 'white'],
     diffAdded: ['green'],
     diffRemoved: ['red'],
     diffHunk: ['cyan']
 };
 
-export const MONOCHROME_STYLE_OPTIONS: StyleOptions = {
-    ...EMPTY_STYLE_OPTIONS,
-    nodeTypeHeading: 'header',
-    edgeTypeHeading: 'header',
-    elementHeading: 'subHeader',
-    edgeHeading: 'subHeader',
-    propertyHeading: 'subHeader',
-    attributeHeading: 'subHeader',
-    sectionHeading: 'subHeader',
+const MONOCHROME_STYLE_OPTIONS: StyleOptions = {
+    ...BASE_STYLE_OPTIONS,
+    header: ['bold', 'underline'],
+    subHeader: ['dim'],
+    number: ['bold'],
+    nodeType: ['bold'],
+    nodeTypeRef: ['underline'],
+    nodeTypeAny: ['dim'],
+    edgeType: ['bold', 'italic'],
+    edgeTypeRef: ['italic', 'underline'],
+    elementName: ['bold'],
+    elementNameRef: ['underline'],
+    propertyName: [],
+    propertyType: ['dim'],
+    propertyValue: ['italic'],
+    propertyRequired: ['bold'],
+    sectionPrefix: ['dim'],
+    sectionHeading: ['bold'],
+    description: [],
+    instructions: ['dim'],
+    location: ['dim'],
+    wikiLink: ['cyan'],
+    success: ['green'],
+    error: ['red'],
+    warning: ['yellow'],
+    summary: ['dim'],
+    diagnosticCode: ['dim'],
+    heading: ['bold'],
+    muted: ['dim'],
+    diffHeader: ['bold'],
+    diffAdded: ['green'],
+    diffRemoved: ['red'],
+    diffHunk: ['cyan'],
 };
+
+export const DEFAULT_STYLE_OPTIONS: StyleOptions = MONOCHROME_STYLE_OPTIONS;
 
 export function resolveStyleOption(styleOptions: StyleOptions, key: StyleKey): TextStyle[] {
     const recursionLimit = 10;
