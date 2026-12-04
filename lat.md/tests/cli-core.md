@@ -150,7 +150,7 @@ How the diffs of `init`, `upgrade` and `migrate` are colored, described in [[cli
 
 ### Diff lines
 
-`unifiedDiff` with a formatter makes headers bold, `+` lines green, `-` lines red and `@@` cyan, leaves context plain, and strips to the plain diff; with color off it changes nothing.
+`unifiedDiff` with a formatter makes headers bold, `+` lines green, `-` lines red and `@@` cyan, leaves context plain unless `diffUnchanged` is styled, and strips to the plain diff; with color off it changes nothing.
 
 ### Dry runs
 

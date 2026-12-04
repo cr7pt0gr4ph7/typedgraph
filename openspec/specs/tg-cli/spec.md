@@ -163,11 +163,11 @@ When color is on (see Color opt-out and Color by default), `tg ontology` SHALL s
 - **THEN** each heading and label has its own key's style, and the text without escape sequences equals `tg ontology --no-color`
 
 ### Requirement: Colored diffs
-When color is on (see Color opt-out and Color by default), the diffs that `tg init --dry-run`, `tg upgrade` (dry run, or "Show the diff first") and `tg migrate --dry-run` print SHALL show the `---` and `+++` header lines in bold, added lines in green, removed lines in red and `@@` breaks between hunks in cyan, leaving context lines plain. With the escape sequences removed, the text SHALL be exactly the diff printed without color. Colored diffs SHALL only be printed, never written to a file.
+When color is on (see Color opt-out and Color by default), the diffs that `tg init --dry-run`, `tg upgrade` (dry run, or "Show the diff first") and `tg migrate --dry-run` print SHALL show the `---` and `+++` header lines in bold, added lines in green, removed lines in red and `@@` breaks between hunks in cyan, and context lines in the theme's `diffUnchanged` style, which is plain in the predefined themes. With the escape sequences removed, the text SHALL be exactly the diff printed without color. Colored diffs SHALL only be printed, never written to a file.
 
 #### Scenario: Diff lines
 - **WHEN** a diff with a changed line, a removed line and two hunks is formatted with color on
-- **THEN** the headers are bold, `+` lines green, `-` lines red, the `@@` break cyan, context lines plain, and the text without escape sequences equals the plain diff
+- **THEN** the headers are bold, `+` lines green, `-` lines red, the `@@` break cyan, context lines plain (or in the `diffUnchanged` style when a theme sets one), and the text without escape sequences equals the plain diff
 
 #### Scenario: Dry runs
 - **WHEN** `tg init --dry-run` and `tg migrate --dry-run` run in a terminal that shows color

@@ -49,6 +49,11 @@ it('colors headers, added and removed lines and hunk breaks, and strips to the p
   expect(colored).toContain(`\n${hunk('@@')}\n`);
   expect(colored).toContain(`\n${removed('-gone')}`);
   expect(colored).toContain('\n same 0\n');
+  // Context lines take diffUnchanged, which no shipped theme styles; a theme that sets it styles only them.
+  const dimmed = unifiedDiff('a.md', before, after, createFormatter({ ...DEFAULT_STYLE_OPTIONS, diffUnchanged: ['dim'] }, true));
+  expect(dimmed).toContain('\n\x1b[2m same 0\x1b[22m\n');
+  expect(dimmed).toContain(`\n${removed('-old')}\n${added('+new')}\n`);
+  expect(stripVTControlCharacters(dimmed)).toBe(plain);
   // Without color the formatter changes nothing.
   expect(unifiedDiff('a.md', before, after, createFormatter(DEFAULT_STYLE_OPTIONS, false))).toBe(plain);
 });

@@ -111,6 +111,8 @@ const DIFF_STYLE_KEYS = {
   diffAdded: {},
   /** Diff: The line removed in a diff */
   diffRemoved: {},
+  /** Diff: An unchanged context line in a diff; plain unless a theme styles it */
+  diffUnchanged: {},
   /** Diff: The header for a diff hunk */
   diffHunk: {}
 } as const;
