@@ -11,10 +11,10 @@ Builds a single HTML page for trying color schemes on `tg ontology` output. It s
 
 ## Usage
 
-From the repository root, after `npm install`:
+From the repository root, after `npm install`, `npm run cli-color-schemes` writes `.color-preview/tg-color-schemes.html`. It bundles the CLI from source, so it needs no `npm run build:cli` first. The step it runs, with a path of your choice:
 
 ```bash
-node scripts/color-schemes/generate.mjs . .color-preview/tg-ontology-schemes.html
+node scripts/color-schemes/generate.mjs . /tmp/tg-color-schemes.html
 ```
 
 `.color-preview/` is git-ignored. The page needs no server; open the file in a browser. Schemes you edit are kept in the browser's local storage.
