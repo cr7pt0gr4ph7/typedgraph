@@ -144,7 +144,7 @@ const KNOWN_GROUPS = [
   ['tg ontology: names', ['nodeType', 'nodeTypeRef', 'nodeTypeAny', 'edgeType', 'edgeTypeRef', 'elementName', 'elementNameRef', 'propertyName', 'propertyType', 'propertyValue', 'propertyRequired', 'sectionPrefix', 'sectionName']],
   ['tg ontology: text', ['description', 'instructions']],
   ['Findings (check, ontology check, validate, okf check, trace)', ['location', 'wikiLink', 'success', 'error', 'warning', 'summary', 'diagnosticCode', 'heading', 'muted']],
-  ['Diffs (init, upgrade, migrate)', ['diffHeader', 'diffAdded', 'diffRemoved', 'diffHunk']],
+  ['Diffs (init, upgrade, migrate)', ['diffHeader', 'diffAdded', 'diffRemoved', 'diffUnchanged', 'diffHunk']],
 ];
 const GROUPS = [
   ...KNOWN_GROUPS.map(([title, keys]) => [title, keys.filter((k) => KEYS.includes(k))]),
