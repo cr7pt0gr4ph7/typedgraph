@@ -57,6 +57,12 @@ main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr
 .formats { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
 .formats button { font: 11.5px var(--mono); padding: 2px 6px; background: var(--chip); border-color: transparent; }
 .formats button.on { border-color: var(--accent); }
+.hexrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
+.hexrow label { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; background: var(--chip); font: 11.5px var(--mono); }
+.hexrow label.on { border-color: var(--accent); }
+.hexrow input[type=color] { width: 28px; height: 20px; padding: 0; border: none; background: none; }
+.hexrow button { font-size: 11.5px; padding: 2px 6px; }
+.hexrow .hint { margin: 0; }
 .hint { color: var(--muted); font-size: 12px; margin: 4px 0; }
 details.io { margin-top: 12px; }
 details.io textarea { width: 100%; min-height: 220px; font: 12px/1.4 var(--mono); }
@@ -90,8 +96,9 @@ code { font-family: var(--mono); font-size: 12.5px; }
   <aside class="editor">
     <div id="desc" class="hint"></div>
     <h3>Formats</h3>
-    <p class="hint">Click to add or remove a format on the focused key. Unknown names make <code>styleText</code> throw, so they are flagged.</p>
+    <p class="hint">Click to add or remove a format on the focused key, or type a hex color such as <code>#ff8800</code> or <code>#f80</code>. Unknown names make <code>styleText</code> throw, so they are flagged.</p>
     <div class="formats" id="formats"></div>
+    <div class="hexrow"><label id="hexpick" title="Set a #rrggbb foreground on the focused key">Hex color <input type="color" id="hex" value="#808080"></label><button id="hexoff" title="Remove the hex color from the focused key">Remove</button><span class="hint">24-bit, the same on every terminal palette; needs Node 26.1+.</span></div>
     <div id="rows"></div>
     <details class="io">
       <summary>Export / import</summary>
@@ -118,9 +125,15 @@ code { font-family: var(--mono); font-size: 12.5px; }
 <script>
 const SAMPLES = /*DATA*/null;
 
-// Formats node:util styleText accepts (Object.keys(util.inspect.colors) in Node 22).
-const FORMATS = 'reset bold dim italic underline blink inverse hidden strikethrough doubleunderline framed overlined black red green yellow blue magenta cyan white gray redBright greenBright yellowBright blueBright magentaBright cyanBright whiteBright bgBlack bgRed bgGreen bgYellow bgBlue bgMagenta bgCyan bgWhite bgGray bgRedBright bgGreenBright bgYellowBright bgBlueBright bgMagentaBright bgCyanBright bgWhiteBright'.split(' ');
+// Formats node:util styleText accepts: 'none' (a no-op, Node 22.17+) and Object.keys(util.inspect.colors).
+const FORMATS = 'none reset bold dim italic underline blink inverse hidden strikethrough doubleunderline framed overlined black red green yellow blue magenta cyan white gray redBright greenBright yellowBright blueBright magentaBright cyanBright whiteBright bgBlack bgRed bgGreen bgYellow bgBlue bgMagenta bgCyan bgWhite bgGray bgRedBright bgGreenBright bgYellowBright bgBlueBright bgMagentaBright bgCyanBright bgWhiteBright'.split(' ');
 const FORMAT_SET = new Set(FORMATS);
+// Hex colors, written as 24-bit (TrueColor) foreground colors: styleText takes them from Node 26.1 on.
+const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+const isFormat = (w) => FORMAT_SET.has(w) || HEX.test(w);
+/** #rgb or #rrggbb as #rrggbb. */
+const hex6 = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h).toLowerCase();
+const HEX_NOTE = 'hex colors need Node 26.1 or later; older Node throws on them';
 
 const GROUPS = [
   ['tg ontology', ['header', 'subHeader', 'number', 'nodeType', 'nodeTypeRef', 'nodeTypeAny', 'edgeType', 'edgeTypeRef', 'elementName', 'elementNameRef', 'propertyName', 'propertyType', 'propertyValue', 'propertyRequired', 'sectionPrefix', 'sectionHeading', 'description', 'instructions', 'placeholder', 'filePath']],
@@ -209,8 +222,9 @@ function resolve(styles, key) {
       if (seen.includes(words[0]) || words[0] === key) return { formats: [], error: `alias cycle: ${[key, ...seen, words[0]].join(' → ')}` };
       seen.push(words[0]); k = words[0]; continue;
     }
-    const unknown = words.filter((w) => !FORMAT_SET.has(w));
-    if (unknown.length) return { formats: [], via: seen, error: `${seen.length ? `${k}: ` : ''}not a styleText format: ${unknown.join(', ')}` };
+    const unknown = words.filter((w) => !isFormat(w));
+    const hexHint = unknown.some((w) => w.startsWith('#')) ? ' (hex is #rgb or #rrggbb)' : '';
+    if (unknown.length) return { formats: [], via: seen, error: `${seen.length ? `${k}: ` : ''}not a styleText format: ${unknown.join(', ')}${hexHint}` };
     return { formats: words, via: seen };
   }
   return { formats: [], error: 'alias chain longer than 10' };
@@ -220,7 +234,9 @@ function resolve(styles, key) {
 function css(formats, pal) {
   const s = { fg: null, bg: null, bold: false, dim: false, italic: false, under: false, double: false, strike: false, over: false, inverse: false, hidden: false, blink: false, framed: false };
   for (const f of formats) {
-    if (f === 'reset') Object.assign(s, { fg: null, bg: null, bold: false, dim: false, italic: false, under: false, double: false, strike: false, over: false, inverse: false, hidden: false, blink: false, framed: false });
+    if (f === 'none') continue;
+    else if (HEX.test(f)) s.fg = hex6(f);
+    else if (f === 'reset') Object.assign(s, { fg: null, bg: null, bold: false, dim: false, italic: false, under: false, double: false, strike: false, over: false, inverse: false, hidden: false, blink: false, framed: false });
     else if (f === 'bold') s.bold = true;
     else if (f === 'dim') s.dim = true;
     else if (f === 'italic') s.italic = true;
@@ -299,7 +315,10 @@ function renderRow(key) {
   chip.style.cssText = `background:${pal.bg};` + css(r.formats, pal);
   chip.textContent = key;
   row.querySelector('.err').textContent = r.error ?? '';
-  row.querySelector('.alias').textContent = !r.error && r.via?.length ? `same as ${r.via.join(' → ')}: ${r.formats.join(' ') || '(plain)'}` : '';
+  const notes = [];
+  if (!r.error && r.via?.length) notes.push(`same as ${r.via.join(' → ')}: ${r.formats.join(' ') || '(plain)'}`);
+  if (!r.error && r.formats.some((f) => HEX.test(f))) notes.push(HEX_NOTE);
+  row.querySelector('.alias').textContent = notes.join('; ');
 }
 
 function renderRows() {
@@ -318,6 +337,11 @@ function renderRows() {
 function renderFormats() {
   const cur = focusedKey ? (scheme().styles[focusedKey] ?? '').trim().split(/\s+/) : [];
   $('formats').innerHTML = FORMATS.map((f) => `<button data-f="${f}" class="${cur.includes(f) ? 'on' : ''}" title="${focusedKey ? `toggle on ${focusedKey}` : 'focus a key first'}">${f}</button>`).join('');
+  const h = cur.find((w) => HEX.test(w));
+  $('hex').value = h ? hex6(h) : '#808080';
+  $('hex').disabled = !focusedKey;
+  $('hexoff').disabled = !h;
+  $('hexpick').classList.toggle('on', !!h);
 }
 
 function renderIo() {
@@ -377,6 +401,21 @@ $('formats').addEventListener('click', (e) => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.focus();
 });
+/** Replaces the focused key's hex color with `h`, or removes it when `h` is null. */
+function setHex(h) {
+  if (!focusedKey) return;
+  const input = document.querySelector(`.row[data-key="${focusedKey}"] input`);
+  let words = input.value.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 1 && KEYS.includes(words[0])) words = resolve(scheme().styles, focusedKey).formats.slice();
+  const i = words.findIndex((w) => HEX.test(w));
+  if (h === null) { if (i >= 0) words.splice(i, 1); }
+  else if (i >= 0) words[i] = h;
+  else words.push(h);
+  input.value = words.join(' ');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+$('hex').addEventListener('input', (e) => setHex(e.target.value));
+$('hexoff').addEventListener('click', () => { setHex(null); document.querySelector(`.row[data-key="${focusedKey}"] input`)?.focus(); });
 $('terms').addEventListener('click', (e) => {
   const k = e.target.closest('[data-k]')?.dataset.k;
   if (!k) return;
