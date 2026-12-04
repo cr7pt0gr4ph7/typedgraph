@@ -248,7 +248,7 @@ export function resolveStyleOptions(styleOptions: StyleOptions): Record<StyleKey
 }
 
 export type Formatter<Options extends Record<string, TextStyle | TextStyle[]>> = {
-  [Key in keyof Options]: {
+  -readonly [Key in keyof Options]: {
     (text: string): string;
     (text: string | null): string | null;
   };
