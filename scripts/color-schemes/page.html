@@ -176,10 +176,10 @@ const RECOMMENDED = scheme_(RECOMMENDED_OVERRIDES);
 const themeId = (key) => `tg:${key}`;
 const TG_SCHEMES = THEMES.map((t) => ({
   id: themeId(t.key),
-  name: `${t.name} (tg --theme ${t.key})`,
+  name: `${t.name} (built-in)`,
   desc: [
     t.description ? `${t.description[0].toUpperCase()}${t.description.slice(1).replace(/\.?$/, '.')}` : '',
-    `tg's ${t.key} theme as it ships (themes() in colors.mts).`,
+    `tg's ${t.key} theme as it ships.`,
     // A theme still being written may set only some keys; the page shows the others plain rather than guess.
     KEYS.some((k) => !(k in t.styles)) ? `It sets ${KEYS.filter((k) => k in t.styles).length} of the ${KEYS.length} keys; the rest show as plain here.` : '',
   ].filter(Boolean).join(' '),
