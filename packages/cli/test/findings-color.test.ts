@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
+import { createFormatter, DEFAULT_STYLE_OPTIONS } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 
 const SGR = /\x1b\[[0-9;]*m/;
@@ -45,11 +46,9 @@ beforeEach(() => {
 });
 afterEach(() => void vi.unstubAllEnvs());
 
-// The styles of the `tg ontology` listing: edge types yellow, type names white, property names blue, values gray.
-const EDGE = YELLOW;
-const TYPE = (text: string) => `\x1b[37m${text}\x1b[39m`;
-const PROPERTY = (text: string) => `\x1b[34m${text}\x1b[39m`;
-const VALUE = GRAY;
+// The styles of the names in a message, as the shipped defaults give them, so a palette change does not break this.
+const FMT = createFormatter(DEFAULT_STYLE_OPTIONS, true);
+const [EDGE, TYPE, PROPERTY, VALUE] = [FMT.edgeTypeRef, FMT.nodeTypeRef, FMT.propertyName, FMT.propertyValue];
 
 // @lat: [[tests/cli-core#Colored findings#Colored ontology check]]
 // @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored ontology check]] {level: unit}

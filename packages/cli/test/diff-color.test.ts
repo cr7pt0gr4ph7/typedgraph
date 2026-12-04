@@ -8,8 +8,9 @@ import { createFormatter, DEFAULT_STYLE_OPTIONS } from '../src/colors.mjs';
 import { unifiedDiff } from '../src/diff.mjs';
 import '../src/commands/index.mjs';
 
-const color = (open: number, close: number) => (text: string) => `\x1b[${open}m${text}\x1b[${close}m`;
-const [bold, green, red, cyan] = [color(1, 22), color(32, 39), color(31, 39), color(36, 39)];
+// The expected styles come from the shipped defaults, so a palette change does not break these tests.
+const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, true);
+const [header, added, removed, hunk] = [fmt.diffHeader, fmt.diffAdded, fmt.diffRemoved, fmt.diffHunk];
 
 function folder(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-diff-color-'));
@@ -43,10 +44,10 @@ it('colors headers, added and removed lines and hunk breaks, and strips to the p
   const colored = unifiedDiff('a.md', before, after, createFormatter(DEFAULT_STYLE_OPTIONS, true));
   expect(plain).not.toMatch(/\x1b\[/);
   expect(stripVTControlCharacters(colored)).toBe(plain);
-  expect(colored.split('\n').slice(0, 2)).toEqual([bold('--- a/a.md'), bold('+++ b/a.md')]);
-  expect(colored).toContain(`\n${red('-old')}\n${green('+new')}\n`);
-  expect(colored).toContain(`\n${cyan('@@')}\n`);
-  expect(colored).toContain(`\n${red('-gone')}`);
+  expect(colored.split('\n').slice(0, 2)).toEqual([header('--- a/a.md'), header('+++ b/a.md')]);
+  expect(colored).toContain(`\n${removed('-old')}\n${added('+new')}\n`);
+  expect(colored).toContain(`\n${hunk('@@')}\n`);
+  expect(colored).toContain(`\n${removed('-gone')}`);
   expect(colored).toContain('\n same 0\n');
   // Without color the formatter changes nothing.
   expect(unifiedDiff('a.md', before, after, createFormatter(DEFAULT_STYLE_OPTIONS, false))).toBe(plain);
@@ -61,8 +62,8 @@ it('colors the diffs of init --dry-run and migrate --dry-run, and strips to the 
   expect(init.code).toBe(0);
   expect(initPlain.out).not.toMatch(/\x1b\[/);
   expect(stripVTControlCharacters(init.out)).toBe(initPlain.out);
-  expect(init.out).toContain(`${bold('--- a/CLAUDE.md')}\n${bold('+++ b/CLAUDE.md')}\n # Notes\n`);
-  expect(init.out).toContain(green('+%% tg:begin %%'));
+  expect(init.out).toContain(`${header('--- a/CLAUDE.md')}\n${header('+++ b/CLAUDE.md')}\n # Notes\n`);
+  expect(init.out).toContain(added('+%% tg:begin %%'));
 
   const lat = folder({
     'lat.md/lat.md': '# Project\n\nIndex.\n\n- [[decisions]] — decisions\n',
@@ -72,6 +73,6 @@ it('colors the diffs of init --dry-run and migrate --dry-run, and strips to the 
   const migratePlain = await tg(lat, 'migrate', '--dry-run', '--no-color');
   expect(migrate.code).toBe(migratePlain.code);
   expect(stripVTControlCharacters(migrate.out)).toBe(migratePlain.out);
-  expect(migrate.out).toContain(bold('+++ b/lat.md/decisions.md'));
-  expect(migrate.out).toMatch(/\x1b\[32m\+/);
+  expect(migrate.out).toContain(header('+++ b/lat.md/decisions.md'));
+  expect(migrate.out).toContain(added('+type: Decision'));
 });
