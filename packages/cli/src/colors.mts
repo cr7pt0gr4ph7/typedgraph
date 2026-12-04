@@ -128,7 +128,7 @@ export type StyleKeys = typeof STYLE_KEYS;
 
 export type StyleKey = keyof typeof STYLE_KEYS;
 
-export type StyleOptions = { [Key in keyof typeof STYLE_KEYS]: TextStyle | TextStyle[] | keyof typeof STYLE_KEYS };
+export type StyleOptions = { [Key in keyof typeof STYLE_KEYS]: TextStyle | keyof typeof STYLE_KEYS | (TextStyle | keyof typeof STYLE_KEYS)[] };
 
 export const EMPTY_STYLE_OPTIONS: StyleOptions = Object.fromEntries(
   Object.keys(STYLE_KEYS).map((key) => [key, []])
@@ -403,19 +403,23 @@ export function resolveTheme(theme: string): StyleOptions {
 
 export function resolveStyleOption(styleOptions: StyleOptions, key: StyleKey): TextStyle[] {
   const recursionLimit = 10;
-  for (let i = 0; i < recursionLimit; i++) {
-    const value = styleOptions[key];
-    if (typeof value === "string" && value in styleOptions) {
-      key = value as StyleKey;
-      continue;
-    } else if (typeof value === "string") {
-      return [value];
-    } else if (Array.isArray(value)) {
-      return value;
+  const resolve = (value: StyleOptions[keyof StyleOptions], currentKey: StyleKey, currentRecursion: number): TextStyle[] => {
+    if (currentRecursion > recursionLimit) {
+      throw new Error(`Failed to resolve style for key '${key}' within recursion limit`);
     }
-    throw new Error(`Invalid style for key '${key}': ${JSON.stringify(styleOptions[key])}`);
-  }
-  throw new Error(`Failed to resolve style for key '${key}' within recursion limit`);
+    if (typeof value === "string") {
+      if (value in styleOptions) {
+        return resolve(styleOptions[value as StyleKey], value as StyleKey, currentRecursion + 1);
+      } else {
+        return [value];
+      }
+    } else if (Array.isArray(value)) {
+      return value.flatMap((v) => resolve(v, currentKey, currentRecursion + 1));
+    } else {
+      throw new Error(`Invalid style for key '${currentKey}'${currentKey !== key ? ` (while resolving request for '${key}')` : ''}: ${value}`);
+    }
+  };
+  return resolve(styleOptions[key], key, 0);
 }
 
 export function resolveStyleOptions(styleOptions: StyleOptions): Record<StyleKey, TextStyle[]> {
