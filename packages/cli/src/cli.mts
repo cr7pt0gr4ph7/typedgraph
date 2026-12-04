@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs, type FlagKind } from './args.mjs';
 import { findRoot, hasProject } from './root.mjs';
-import { resolveTheme, shouldColorize, THEME_NAMES, type StyleOptions } from './colors.mjs';
+import { isThemePath, loadThemeFile, resolveTheme, shouldColorize, THEME_NAMES, type StyleOptions } from './colors.mjs';
 
 declare const __TG_VERSION__: string;
 export const VERSION = typeof __TG_VERSION__ === 'string' ? __TG_VERSION__ : 'dev';
@@ -87,7 +87,8 @@ export function helpText(): string {
     '  --dir <path>   project root (default: nearest lat.md/, tg.md/ or .tg/ above the cwd)',
     '  --json         machine-readable output',
     '  --no-color     disable color',
-    `  --theme <name> color theme: ${THEME_NAMES.join(', ')} (default: default)`,
+    `  --theme <name> color theme: ${THEME_NAMES.join(', ')} (default: default),`,
+    '                 or the path of a theme file (./my-theme.json)',
     '  --verbose      extra diagnostics',
     '  -V, --version  print the version',
     '  -h, --help     show help',
@@ -141,8 +142,21 @@ export async function run(argv: string[], io: Io): Promise<number> {
       }
     }
     const theme = parsed.flags.get('theme') ?? 'default';
-    if (typeof theme !== 'string' || !THEME_NAMES.includes(theme)) {
-      io.err(`unknown theme ${typeof theme === 'string' ? `"${theme}"` : '(none given)'}; choose one of: ${THEME_NAMES.join(', ')}\n`);
+    let styles: StyleOptions;
+    if (typeof theme === 'string' && isThemePath(theme)) {
+      // A value with a path separator or drive colon is a theme file, relative to the working directory.
+      try {
+        styles = loadThemeFile(resolve(io.cwd, theme)).styles;
+      } catch (e) {
+        io.err(`cannot use theme file "${theme}": ${e instanceof Error ? e.message : String(e)}\n`);
+        return EXIT_ERROR;
+      }
+    } else if (typeof theme === 'string' && THEME_NAMES.includes(theme)) {
+      styles = resolveTheme(theme);
+    } else {
+      const named = typeof theme === 'string' ? `"${theme}"` : '(none given)';
+      const file = typeof theme === 'string' && theme ? theme : 'my-theme.json';
+      io.err(`unknown theme ${named}; choose one of: ${THEME_NAMES.join(', ')}, or give a theme file as a path starting with ./, ../ or / (such as ./${file})\n`);
       return EXIT_ERROR;
     }
     const color = shouldColorize(parsed.flags.has('no-color'), io.isTTY === true, io.env);
@@ -152,7 +166,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       json: parsed.flags.has('json'),
       verbose: parsed.flags.has('verbose'),
       color,
-      styles: resolveTheme(theme),
+      styles,
       // Pickers draw their own styling, so they get the same color decision as the command's output.
       ...(io.choose ? { choose: (title, items) => io.choose!(title, items, { color }) } : {}),
       ...(io.select ? { select: (title, items) => io.select!(title, items, { color }) } : {}),
