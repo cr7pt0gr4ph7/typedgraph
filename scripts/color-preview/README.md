@@ -5,7 +5,7 @@ Runs the `tg` commands that print colored output on small fixtures and renders t
 | File | What it does |
 |---|---|
 | `make-fixtures.sh` | Creates a docs project (`tg check`, `tg ontology check`, `tg ontology`), a vault (`tg validate`) and an OKF bundle (`tg okf check`), each with findings; a traced project with an OpenSpec spec, a pending change, ADRs and annotated code (`tg trace`); and three folders for the diffs of `tg init --dry-run`, `tg migrate --dry-run` and `tg upgrade --dry-run` |
-| `render.mjs` | Runs the commands with `FORCE_COLOR=1`, converts the SGR codes to styled spans and writes the HTML page |
+| `render.mjs` | Runs the commands with `FORCE_COLOR=1`, converts the SGR codes to styled spans and writes the HTML page. It renders the full `node:util` `styleText` syntax (every `inspect.colors` format, including underline, inverse, framed and backgrounds, and the 24-bit colors of `#rgb` and `#rrggbb`), plus 256-color codes, and ends with a reference run of every format |
 | `picker.mjs` | Draws one frame of the `tg init` agent checklist into a fake terminal (called by `render.mjs`) |
 | `screenshot.cjs` | Optional: screenshots the page with Playwright |
 
