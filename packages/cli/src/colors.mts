@@ -1,6 +1,12 @@
 import { WriteStream } from "node:tty";
 import type { MessagePart, MessageRole } from "@obsigraph/core";
 import { InspectColor, styleText } from "node:util";
+import brightTheme from "./themes/bright.json" with { type: "json" };
+import daylightTheme from "./themes/daylight.json" with { type: "json" };
+import monochromeTheme from "./themes/monochrome.json" with { type: "json" };
+import nocturneTheme from "./themes/nocturne.json" with { type: "json" };
+import pastelTheme from "./themes/pastel.json" with { type: "json" };
+import signalTheme from "./themes/signal.json" with { type: "json" };
 
 /**
  * Whether tg colors its output. `--no-color` turns it off whatever the environment says. Otherwise
@@ -147,224 +153,6 @@ export const BASE_STYLE_OPTIONS: StyleOptions = {
   diffRemoved: 'error',
 };
 
-const MONOCHROME_STYLE_OPTIONS: StyleOptions = {
-  ...BASE_STYLE_OPTIONS,
-  header: ['bold', 'underline'],
-  subHeader: ['dim'],
-  number: ['bold'],
-  nodeType: ['bold'],
-  nodeTypeRef: ['underline'],
-  nodeTypeAny: ['dim'],
-  edgeType: ['bold', 'italic'],
-  edgeTypeRef: ['italic', 'underline'],
-  elementName: ['bold'],
-  elementNameRef: ['underline'],
-  propertyName: [],
-  propertyType: ['dim'],
-  propertyValue: ['italic'],
-  propertyRequired: ['bold'],
-  sectionPrefix: ['dim'],
-  sectionHeading: ['bold'],
-  description: [],
-  instructions: ['dim'],
-  location: ['dim'],
-  wikiLink: ['dim'],
-  success: [],
-  error: [],
-  warning: [],
-  summary: [],
-  diagnosticCode: ['dim'],
-  heading: ['bold'],
-  muted: ['dim'],
-  diffHeader: ['bold'],
-  diffAdded: ['italic'],
-  diffRemoved: ['strikethrough'],
-  diffUnchanged: ['dim'],
-  diffHunk: ['bold'],
-};
-
-
-export const BRIGHT_STYLE_OPTIONS: StyleOptions = {
-  ...BASE_STYLE_OPTIONS,
-  instructions: ['white'],
-  number: ['blue'],
-  location: ['gray'],
-  wikiLink: ['cyan'],
-  success: ['green'],
-  error: ['red'],
-  warning: ['yellow'],
-  muted: ['gray'],
-  summary: ['gray'],
-  heading: ['bold'],
-  diagnosticCode: ['gray'],
-  header: ['bold', 'white', 'underline'],
-  subHeader: ['gray'],
-  description: ['white', 'italic'],
-  elementName: ['magenta'],
-  elementNameRef: ['magenta'],
-  nodeType: ['bold', 'red'],
-  nodeTypeRef: ['red'],
-  nodeTypeAny: ['gray'],
-  edgeType: ['bold', 'yellow'],
-  edgeTypeRef: ['yellow'],
-  propertyName: ['blue'],
-  propertyType: ['cyan'],
-  propertyValue: ['gray'],
-  propertyRequired: ['blue'],
-  sectionPrefix: ['gray'],
-  sectionName: ['white'],
-  diffHeader: ['bold', 'white'],
-  diffAdded: ['green'],
-  diffRemoved: ['red'],
-  diffUnchanged: ['dim'],
-  diffHunk: ['cyan'],
-};
-
-const NOCTURNE_STYLE_OPTIONS: StyleOptions = {
-  ...BASE_STYLE_OPTIONS,
-  location: ['#737aa2'],
-  wikiLink: ['underline', '#2ac3de'],
-  number: ['#ff9e64'],
-  instructions: ['#737aa2'],
-  summary: ['#737aa2'],
-  diagnosticCode: ['#545c7e'],
-  success: ['#9ece6a'],
-  error: ['#f7768e'],
-  warning: ['#e0af68'],
-  muted: ['#737aa2'],
-  heading: ['bold'],
-  header: ['bold', 'underline'],
-  subHeader: ['#828bb8'],
-  description: [],
-  elementName: ['bold', '#e0af68'],
-  elementNameRef: ['#e0af68'],
-  nodeType: ['bold', '#7dcfff'],
-  nodeTypeRef: ['#7dcfff'],
-  nodeTypeAny: ['italic', '#737aa2'],
-  edgeType: ['bold', '#bb9af7'],
-  edgeTypeRef: ['#bb9af7'],
-  propertyName: ['#7aa2f7'],
-  propertyType: ['#737aa2'],
-  propertyValue: ['#9ece6a'],
-  propertyRequired: ['bold', '#ff9e64'],
-  sectionPrefix: ['#545c7e'],
-  sectionName: ['bold', '#73daca'],
-  diffHeader: ['bold'],
-  diffAdded: 'success',
-  diffRemoved: 'error',
-  diffUnchanged: ['#737aa2'],
-  diffHunk: ['#2ac3de'],
-};
-
-const DAYLIGHT_STYLE_OPTIONS: StyleOptions = {
-  ...BASE_STYLE_OPTIONS,
-  location: ['#6e7781'],
-  wikiLink: ['underline', '#0550ae'],
-  number: ['#bc4c00'],
-  instructions: ['#6e7781'],
-  summary: ['#6e7781'],
-  diagnosticCode: ['#8c959f'],
-  success: ['#1a7f37'],
-  error: ['#cf222e'],
-  warning: ['#9a6700'],
-  muted: ['#6e7781'],
-  heading: ['bold'],
-  header: ['bold', 'underline'],
-  subHeader: ['#57606a'],
-  description: [],
-  elementName: ['bold', '#9a6700'],
-  elementNameRef: ['#9a6700'],
-  nodeType: ['bold', '#bf3989'],
-  nodeTypeRef: ['#bf3989'],
-  nodeTypeAny: ['italic', '#6e7781'],
-  edgeType: ['bold', '#8250df'],
-  edgeTypeRef: ['#8250df'],
-  propertyName: ['#0969da'],
-  propertyType: ['#6e7781'],
-  propertyValue: ['#1a7f37'],
-  propertyRequired: ['bold', '#bc4c00'],
-  sectionPrefix: ['#8c959f'],
-  sectionName: ['bold', '#0e7490'],
-  diffHeader: ['bold'],
-  diffAdded: 'success',
-  diffRemoved: 'error',
-  diffUnchanged: ['#6e7781'],
-  diffHunk: ['#0550ae'],
-};
-
-const PASTEL_STYLE_OPTIONS: StyleOptions = {
-  ...BASE_STYLE_OPTIONS,
-  location: ['#9399b2'],
-  wikiLink: ['underline', '#94e2d5'],
-  number: ['#f9e2af'],
-  instructions: ['#9399b2'],
-  summary: ['#9399b2'],
-  diagnosticCode: ['#6c7086'],
-  success: ['#a6e3a1'],
-  error: ['#f38ba8'],
-  warning: ['#f9e2af'],
-  muted: ['#9399b2'],
-  heading: ['bold'],
-  header: ['bold', 'underline'],
-  subHeader: ['#a6adc8'],
-  description: [],
-  elementName: ['bold', '#fab387'],
-  elementNameRef: ['#fab387'],
-  nodeType: ['bold', '#89dceb'],
-  nodeTypeRef: ['#89dceb'],
-  nodeTypeAny: ['italic', '#9399b2'],
-  edgeType: ['bold', '#cba6f7'],
-  edgeTypeRef: ['#cba6f7'],
-  propertyName: ['#89b4fa'],
-  propertyType: ['#9399b2'],
-  propertyValue: ['#a6e3a1'],
-  propertyRequired: ['bold', '#f9e2af'],
-  sectionPrefix: ['#6c7086'],
-  sectionName: ['bold', '#f5c2e7'],
-  diffHeader: ['bold'],
-  diffAdded: 'success',
-  diffRemoved: 'error',
-  diffUnchanged: ['#9399b2'],
-  diffHunk: ['#94e2d5'],
-};
-
-const SIGNAL_STYLE_OPTIONS: StyleOptions = {
-  ...BASE_STYLE_OPTIONS,
-  location: ['dim'],
-  wikiLink: ['underline', 'cyanBright'],
-  number: ['yellowBright'],
-  instructions: ['dim'],
-  summary: [],
-  diagnosticCode: ['dim'],
-  success: ['green'],
-  error: ['red'],
-  warning: ['yellow'],
-  muted: ['dim'],
-  header: ['bold', 'underline'],
-  subHeader: ['dim'],
-  description: [],
-  heading: ['bold'],
-  elementName: ['magentaBright'],
-  elementNameRef: ['magentaBright'],
-  nodeTypeHeading: 'header',
-  nodeType: ['bold', 'magenta'],
-  nodeTypeRef: ['magenta'],
-  nodeTypeAny: ['italic', 'dim'],
-  edgeType: ['bold', 'yellow'],
-  edgeTypeRef: ['yellow'],
-  propertyName: ['green'],
-  propertyType: ['dim'],
-  propertyValue: ['dim'],
-  propertyRequired: ['bold', 'yellowBright'],
-  sectionPrefix: ['dim'],
-  sectionName: ['bold', 'blueBright'],
-  diffHeader: ['bold'],
-  diffAdded: 'success',
-  diffRemoved: 'error',
-  diffUnchanged: ['dim'],
-  diffHunk: ['cyanBright'],
-};
-
 export interface ThemeInfo {
   key: string;
   styles: StyleOptions;
@@ -372,16 +160,22 @@ export interface ThemeInfo {
   description?: string;
 }
 
-export const DEFAULT_STYLE_OPTIONS: StyleOptions = SIGNAL_STYLE_OPTIONS;
+export interface PartialThemeInfo {
+  name?: string;
+  description?: string;
+  styles: Partial<StyleOptions>;
+}
+
+export const DEFAULT_STYLE_OPTIONS: StyleOptions = parseThemeFromJson(signalTheme).styles;
 
 const DEFAULT_THEMES: Record<string, Omit<ThemeInfo, "key">> = {
   default: { styles: DEFAULT_STYLE_OPTIONS, name: "Default", description: `The default "Signal" theme.` },
-  monochrome: { styles: MONOCHROME_STYLE_OPTIONS, name: "Monochrome", description: "Any terminal, no colors; robust on any palette and for color-blind readers." },
-  bright: { styles: BRIGHT_STYLE_OPTIONS, name: "Bright", description: "Dark terminals, bright colors for high contrast; the colors follow the terminal's own palette" },
-  nocturne: { styles: NOCTURNE_STYLE_OPTIONS, name: "Nocturne", description: "dark terminals, cool saturated colors" },
-  daylight: { styles: DAYLIGHT_STYLE_OPTIONS, name: "Daylight", description: "light terminals, deep high-contrast colors that stay readable on white" },
-  pastel: { styles: PASTEL_STYLE_OPTIONS, name: "Pastel", description: "Dark terminals, softer colors with lower contrast for long reading" },
-  signal: { styles: SIGNAL_STYLE_OPTIONS, name: "Signal", description: "Any terminal and any Node version; the colors follow the terminal's own palette" },
+  monochrome: parseThemeFromJson(monochromeTheme),
+  bright: parseThemeFromJson(brightTheme),
+  nocturne: parseThemeFromJson(nocturneTheme),
+  daylight: parseThemeFromJson(daylightTheme),
+  pastel: parseThemeFromJson(pastelTheme),
+  signal: parseThemeFromJson(signalTheme),
 };
 
 /** The names `--theme` accepts, in the order help and errors list them. */
@@ -399,6 +193,16 @@ export function resolveTheme(theme: string): StyleOptions {
     return DEFAULT_THEMES[theme as keyof typeof DEFAULT_THEMES]!.styles;
   }
   throw new Error(`Unknown theme: ${theme}`);
+}
+
+export function parseThemeFromJson(theme: PartialThemeInfo): Omit<ThemeInfo, "key"> {
+  return {
+    ...theme,
+    styles: {
+      ...BASE_STYLE_OPTIONS,
+      ...theme.styles,
+    }
+  };
 }
 
 export function resolveStyleOption(styleOptions: StyleOptions, key: StyleKey): TextStyle[] {
