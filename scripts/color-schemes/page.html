@@ -45,7 +45,7 @@ main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr
 .editor { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-width: 0; align-self: start; position: sticky; top: 70px; max-height: calc(100vh - 86px); overflow: auto; }
 .editor h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
 .editor h3:first-child { margin-top: 0; }
-.row { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 6px; }
+.row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 6px; }
 .row.flash { background: var(--flash); transition: background .2s; }
 .row .key { font: 12px var(--mono); overflow: hidden; text-overflow: ellipsis; }
 .row .key small { color: var(--muted); }
@@ -111,12 +111,12 @@ code { font-family: var(--mono); font-size: 12.5px; }
 
 <section class="notes">
   <h2 style="font-size:15px">Why the recommended scheme</h2>
-  <p class="hint">It changes the <code>tg ontology</code> keys only; the finding and diff keys are the current ones.</p>
+  <p class="hint">It changes the <code>tg ontology</code> keys and leaves the finding and diff keys as they are today, except that it keeps no <code>white</code>.</p>
   <ul>
     <li><b>One hue per kind of name</b>: types cyan, edges magenta, elements yellow, properties blue, values green. A definition is bold, every reference to it plain in the same hue, so <code>Decision</code> in <code>supersedes → Decision</code> reads as the type defined above.</li>
-    <li><b>Red stays for errors.</b> The current scheme draws type names in bold red, which in <code>tg ontology check</code> sits next to the red finding count and reads as a problem.</li>
-    <li><b>No <code>white</code></b>. The current <code>description</code> and <code>nodeTypeRef</code> use <code>white</code>, which disappears on light terminals (try the “xterm light” terminal). Descriptions stay in the terminal's own text color instead.</li>
-    <li><b>Labels and metadata recede</b>: <code>properties:</code>, <code>edges:</code>, property types, file paths and instructions are gray, so the eye lands on names.</li>
+    <li><b>Red stays for errors.</b> The current defaults draw type names in red, which in <code>tg ontology check</code> sits next to the red finding count and reads as a problem.</li>
+    <li><b>No <code>white</code></b>. The current defaults use <code>white</code> for headers, labels, section names, descriptions and instructions; it disappears on light terminals (try the “xterm light” terminal). Descriptions stay in the terminal's own text color instead.</li>
+    <li><b>Labels and metadata recede</b>: <code>properties:</code>, <code>attributes:</code>, <code>elements:</code>, <code>edges:</code>, property types, locations and instructions are gray, so the eye lands on names. The heading keys are aliases of <code>header</code> and <code>subHeader</code>, so one edit restyles them all.</li>
     <li><b>Headers are bold without a hue</b>, so green keeps meaning success across commands.</li>
     <li>Solarized Dark maps <code>gray</code> (bright black) to its background color, a known problem for every scheme that uses gray; “Monochrome” uses <code>dim</code> instead and survives it.</li>
   </ul>
@@ -124,6 +124,7 @@ code { font-family: var(--mono); font-size: 12.5px; }
 
 <script>
 const SAMPLES = /*DATA*/null;
+const DEFAULTS = /*DEFAULTS*/null;
 
 // Formats node:util styleText accepts: 'none' (a no-op, Node 22.17+) and Object.keys(util.inspect.colors).
 const FORMATS = 'none reset bold dim italic underline blink inverse hidden strikethrough doubleunderline framed overlined black red green yellow blue magenta cyan white gray redBright greenBright yellowBright blueBright magentaBright cyanBright whiteBright bgBlack bgRed bgGreen bgYellow bgBlue bgMagenta bgCyan bgWhite bgGray bgRedBright bgGreenBright bgYellowBright bgBlueBright bgMagentaBright bgCyanBright bgWhiteBright'.split(' ');
@@ -135,46 +136,55 @@ const isFormat = (w) => FORMAT_SET.has(w) || HEX.test(w);
 const hex6 = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h).toLowerCase();
 const HEX_NOTE = 'hex colors need Node 26.1 or later; older Node throws on them';
 
-const GROUPS = [
-  ['tg ontology', ['header', 'subHeader', 'number', 'nodeType', 'nodeTypeRef', 'nodeTypeAny', 'edgeType', 'edgeTypeRef', 'elementName', 'elementNameRef', 'propertyName', 'propertyType', 'propertyValue', 'propertyRequired', 'sectionPrefix', 'sectionHeading', 'description', 'instructions', 'placeholder', 'filePath']],
-  ['Findings (check, ontology check, validate, okf check)', ['location', 'wikiLink', 'success', 'error', 'warning', 'summary', 'diagnosticCode', 'heading', 'muted']],
+// DEFAULT_STYLE_OPTIONS of packages/cli/src/colors.mts at generation time; its keys are the page's keys.
+const KEYS = Object.keys(DEFAULTS);
+// Where each known key shows up; keys colors.mts adds later land in "Other keys" until they are placed here.
+const KNOWN_GROUPS = [
+  ['tg ontology: headings and labels', ['header', 'nodeTypeHeading', 'edgeTypeHeading', 'subHeader', 'propertyHeading', 'attributeHeading', 'elementHeading', 'edgeHeading', 'sectionHeading', 'number']],
+  ['tg ontology: names', ['nodeType', 'nodeTypeRef', 'nodeTypeAny', 'edgeType', 'edgeTypeRef', 'elementName', 'elementNameRef', 'propertyName', 'propertyType', 'propertyValue', 'propertyRequired', 'sectionPrefix', 'sectionName']],
+  ['tg ontology: text', ['description', 'instructions']],
+  ['Findings (check, ontology check, validate, okf check, trace)', ['location', 'wikiLink', 'success', 'error', 'warning', 'summary', 'diagnosticCode', 'heading', 'muted']],
   ['Diffs (init, upgrade, migrate)', ['diffHeader', 'diffAdded', 'diffRemoved', 'diffHunk']],
 ];
-const KEYS = GROUPS.flatMap((g) => g[1]);
+const GROUPS = [
+  ...KNOWN_GROUPS.map(([title, keys]) => [title, keys.filter((k) => KEYS.includes(k))]),
+  ['Other keys', KEYS.filter((k) => !KNOWN_GROUPS.some(([, keys]) => keys.includes(k)))],
+].filter(([, keys]) => keys.length);
 
-// DEFAULT_STYLE_OPTIONS from packages/cli/src/colors.mts; a single key name is an alias.
-const CURRENT = {
-  placeholder: 'gray', description: 'white italic', instructions: 'gray', header: 'green bold', subHeader: 'green', number: 'blue',
-  elementName: 'magenta', elementNameRef: 'magenta', nodeType: 'bold red', nodeTypeRef: 'white', nodeTypeAny: 'placeholder',
-  edgeType: 'yellow', edgeTypeRef: 'edgeType', propertyName: 'blue', propertyType: 'cyan', propertyValue: 'gray', propertyRequired: 'blue',
-  sectionPrefix: 'gray', sectionHeading: 'white', filePath: 'gray', location: 'filePath', wikiLink: 'cyan', success: 'green', error: 'red',
-  warning: 'yellow', summary: 'gray', diagnosticCode: 'gray', heading: 'bold', muted: 'gray', diffHeader: 'bold', diffAdded: 'success',
-  diffRemoved: 'error', diffHunk: 'cyan',
-};
-const RECOMMENDED = {
-  ...CURRENT,
-  header: 'bold', subHeader: 'gray', number: 'bold',
-  nodeType: 'bold cyan', nodeTypeRef: 'cyan', nodeTypeAny: 'placeholder', placeholder: 'gray italic',
+/** A StyleOptions value as the page writes it: formats space-separated, an alias as the key's name. */
+const asText = (v) => (Array.isArray(v) ? v.join(' ') : String(v ?? ''));
+const CURRENT = Object.fromEntries(KEYS.map((k) => [k, asText(DEFAULTS[k])]));
+/** A full scheme: the current defaults with `overrides` on top, limited to the keys colors.mts has. */
+const scheme_ = (overrides) => Object.fromEntries(KEYS.map((k) => [k, k in overrides ? overrides[k] : CURRENT[k]]));
+
+const RECOMMENDED_OVERRIDES = {
+  header: 'bold', nodeTypeHeading: 'header', edgeTypeHeading: 'header',
+  subHeader: 'gray', propertyHeading: 'subHeader', attributeHeading: 'subHeader', elementHeading: 'subHeader', edgeHeading: 'subHeader', sectionHeading: 'subHeader',
+  number: 'bold',
+  nodeType: 'bold cyan', nodeTypeRef: 'cyan', nodeTypeAny: 'gray italic',
   edgeType: 'bold magenta', edgeTypeRef: 'magenta',
   elementName: 'bold yellow', elementNameRef: 'yellow',
   propertyName: 'blue', propertyType: 'gray', propertyValue: 'green', propertyRequired: 'bold',
-  sectionPrefix: 'gray', sectionHeading: 'bold',
-  description: '', instructions: 'gray', filePath: 'gray',
+  sectionPrefix: 'gray', sectionName: 'bold',
+  description: '', instructions: 'gray',
+  location: 'gray', diffHeader: 'bold', diffAdded: 'success', diffRemoved: 'error',
 };
-const BRIGHT = {
-  ...RECOMMENDED,
+const RECOMMENDED = scheme_(RECOMMENDED_OVERRIDES);
+const BRIGHT = scheme_({
+  ...RECOMMENDED_OVERRIDES,
   nodeType: 'bold cyanBright', nodeTypeRef: 'cyanBright', edgeType: 'bold magentaBright', edgeTypeRef: 'magentaBright',
   elementName: 'bold yellowBright', elementNameRef: 'yellowBright', propertyName: 'blueBright', propertyValue: 'greenBright',
-};
-const MONO = {
-  ...CURRENT,
-  header: 'bold underline', subHeader: 'dim', number: 'bold',
-  nodeType: 'bold', nodeTypeRef: 'underline', nodeTypeAny: 'placeholder', placeholder: 'dim italic',
+});
+const MONO = scheme_({
+  header: 'bold underline', nodeTypeHeading: 'header', edgeTypeHeading: 'header',
+  subHeader: 'dim', propertyHeading: 'subHeader', attributeHeading: 'subHeader', elementHeading: 'subHeader', edgeHeading: 'subHeader', sectionHeading: 'subHeader',
+  number: 'bold',
+  nodeType: 'bold', nodeTypeRef: 'underline', nodeTypeAny: 'dim italic',
   edgeType: 'bold italic', edgeTypeRef: 'italic', elementName: 'bold', elementNameRef: 'underline',
   propertyName: '', propertyType: 'dim', propertyValue: 'italic', propertyRequired: 'bold',
-  sectionPrefix: 'dim', sectionHeading: 'bold', description: '', instructions: 'dim', filePath: 'dim',
-  location: 'filePath', summary: 'dim', diagnosticCode: 'dim', muted: 'dim',
-};
+  sectionPrefix: 'dim', sectionName: 'bold', description: '', instructions: 'dim',
+  location: 'dim', summary: 'dim', diagnosticCode: 'dim', muted: 'dim', diffHeader: 'bold',
+});
 const BUILTINS = [
   { id: 'recommended', name: 'Recommended', desc: 'One hue per kind of name; definitions bold, references plain in the same hue; red only for errors; no white.', styles: RECOMMENDED },
   { id: 'current', name: 'Current (tg defaults)', desc: 'DEFAULT_STYLE_OPTIONS as it ships today.', styles: CURRENT },
@@ -202,7 +212,13 @@ const STORE = 'tg-color-schemes-v1';
 const clone = (b) => ({ id: b.id, name: b.name, desc: b.desc, styles: { ...b.styles } });
 let state = load() ?? { schemes: BUILTINS.map(clone), current: 'recommended', compare: '', palette: 'VS Code Dark+', sample: 'ontology' };
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(STORE)); return s && Array.isArray(s.schemes) && s.schemes.length ? s : null; } catch { return null; }
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (!s || !Array.isArray(s.schemes) || !s.schemes.length) return null;
+    // Saved schemes follow colors.mts: keys it dropped go, keys it added start from its defaults.
+    for (const sch of s.schemes) sch.styles = Object.fromEntries(KEYS.map((k) => [k, k in (sch.styles ?? {}) ? sch.styles[k] : CURRENT[k]]));
+    return s;
+  } catch { return null; }
 }
 const sampleId = () => (SAMPLES[state.sample] ? state.sample : 'ontology');
 const segments = () => SAMPLES[sampleId()].segments;

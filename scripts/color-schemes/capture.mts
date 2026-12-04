@@ -6,6 +6,12 @@ import { run } from '../../packages/cli/src/cli.mjs';
 import { DEFAULT_STYLE_OPTIONS } from '../../packages/cli/src/colors.mjs';
 import '../../packages/cli/src/commands/index.mjs';
 
+// `--defaults` prints the style options as they ship, for the page's "Current" scheme and its list of keys.
+if (process.argv[2] === '--defaults') {
+  process.stdout.write(JSON.stringify(DEFAULT_STYLE_OPTIONS));
+  process.exit(0);
+}
+
 // Each key resolves to its own name, so the shim's tag says which key styled the run (aliases are lost on purpose).
 for (const k of Object.keys(DEFAULT_STYLE_OPTIONS)) (DEFAULT_STYLE_OPTIONS as Record<string, unknown>)[k] = [k];
 
