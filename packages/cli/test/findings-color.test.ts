@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
+import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
+import { useTestTheme } from './support/test-theme.js';
 
 const SGR = /\x1b\[[0-9;]*m/;
 
@@ -63,20 +64,14 @@ async function both(cwd: string, ...args: string[]) {
   return colored;
 }
 
-// Commands take their styles from the theme, and the default theme's styles are the DEFAULT_STYLE_OPTIONS object:
-// the palette stands in for it during each test.
-let shipped: StyleOptions;
+// Commands take their styles from the default theme: the palette stands in for it during each test.
+useTestTheme(PALETTE);
 beforeEach(() => {
   // node:util styleText checks vitest's own stdout, which is not a terminal, so it needs FORCE_COLOR in the process too.
   vi.stubEnv('FORCE_COLOR', '1');
   vi.stubEnv('NO_COLOR', undefined);
-  shipped = { ...DEFAULT_STYLE_OPTIONS };
-  Object.assign(DEFAULT_STYLE_OPTIONS, PALETTE);
 });
-afterEach(() => {
-  Object.assign(DEFAULT_STYLE_OPTIONS, shipped);
-  vi.unstubAllEnvs();
-});
+afterEach(() => void vi.unstubAllEnvs());
 
 it('uses a palette in which every tested key looks different', () => {
   const styles = Object.keys(TESTED).map((k) => resolveStyleOption(PALETTE, k as StyleKey).join(' '));

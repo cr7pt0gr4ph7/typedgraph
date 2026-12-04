@@ -141,7 +141,7 @@ When color is on (see Color opt-out and Color by default), `tg ontology check`, 
 - **THEN** `error` is red, `warning` is yellow, the codes are gray, the summary is red, and the text without escape sequences equals `tg validate --no-color`
 
 ### Requirement: Color themes
-`tg` SHALL take a global `--theme <name>` option, before or after the command, that picks the styles of the colored output from the predefined themes `default` and `monochrome`; without it, `default` applies. An unknown name SHALL exit 2 before the command runs, with an error that lists the themes. A theme SHALL change only the escape sequences: with them removed, the text SHALL be the same for every theme, and `--theme` SHALL NOT turn color on when Color opt-out or Color by default turn it off.
+`tg` SHALL take a global `--theme <name>` option, before or after the command, that picks the styles of the colored output from the predefined themes `default`, `monochrome`, `bright`, `nocturne`, `daylight`, `pastel` and `signal`; without it, `default` applies. An unknown name SHALL exit 2 before the command runs, with an error that lists the themes. Where a requirement names a color (a gray location, a cyan link, a red error count, ...), it names the style key that colors that text (`location`, `wikiLink`, `error`, ...) by its look in the reference palette the tests use; the theme in use decides the actual escape sequences. A theme SHALL change only the escape sequences: with them removed, the text SHALL be the same for every theme, and `--theme` SHALL NOT turn color on when Color opt-out or Color by default turn it off.
 
 #### Scenario: Monochrome theme
 - **WHEN** `tg --theme monochrome ontology` runs with color on
@@ -149,7 +149,7 @@ When color is on (see Color opt-out and Color by default), `tg ontology check`, 
 
 #### Scenario: Unknown theme
 - **WHEN** `tg check --theme neon` runs
-- **THEN** it exits 2, prints an error that names `neon` and lists `default` and `monochrome`, and runs no check
+- **THEN** it exits 2, prints an error that names `neon` and lists every predefined theme, and runs no check
 
 #### Scenario: Theme without color
 - **WHEN** `tg --theme monochrome ontology --no-color` runs
@@ -163,11 +163,11 @@ When color is on (see Color opt-out and Color by default), `tg ontology` SHALL s
 - **THEN** each heading and label has its own key's style, and the text without escape sequences equals `tg ontology --no-color`
 
 ### Requirement: Colored diffs
-When color is on (see Color opt-out and Color by default), the diffs that `tg init --dry-run`, `tg upgrade` (dry run, or "Show the diff first") and `tg migrate --dry-run` print SHALL show the `---` and `+++` header lines in bold, added lines in green, removed lines in red and `@@` breaks between hunks in cyan, and context lines in the theme's `diffUnchanged` style, which is plain in the predefined themes. With the escape sequences removed, the text SHALL be exactly the diff printed without color. Colored diffs SHALL only be printed, never written to a file.
+When color is on (see Color opt-out and Color by default), the diffs that `tg init --dry-run`, `tg upgrade` (dry run, or "Show the diff first") and `tg migrate --dry-run` print SHALL show the `---` and `+++` header lines in bold, added lines in green, removed lines in red and `@@` breaks between hunks in cyan, and context lines in the theme's `diffUnchanged` style, which the predefined themes dim and a theme may leave plain. With the escape sequences removed, the text SHALL be exactly the diff printed without color. Colored diffs SHALL only be printed, never written to a file.
 
 #### Scenario: Diff lines
 - **WHEN** a diff with a changed line, a removed line and two hunks is formatted with color on
-- **THEN** the headers are bold, `+` lines green, `-` lines red, the `@@` break cyan, context lines plain (or in the `diffUnchanged` style when a theme sets one), and the text without escape sequences equals the plain diff
+- **THEN** the headers are bold, `+` lines green, `-` lines red, the `@@` break cyan, context lines in the `diffUnchanged` style (plain when the theme leaves it empty), and the text without escape sequences equals the plain diff
 
 #### Scenario: Dry runs
 - **WHEN** `tg init --dry-run` and `tg migrate --dry-run` run in a terminal that shows color

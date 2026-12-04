@@ -186,9 +186,26 @@ export function themes(): ThemeInfo[] {
   return Object.entries(DEFAULT_THEMES).map(([key, value]) => ({ key, ...value }));
 }
 
+/** Styles `setMockTheme` put in place of predefined themes, by theme name. */
+const MOCK_THEMES = new Map<string, StyleOptions>();
+
+/**
+ * For tests: makes `resolveTheme(name)` return `styles` instead of the predefined theme, so output that tg styles
+ * with that theme (`default` unless `--theme` names another) uses a fixed palette whatever the shipped themes look
+ * like. `undefined` removes the override. Returns a function that puts back what was in place before the call.
+ */
+export function setMockTheme(styles: StyleOptions | undefined, name = 'default'): () => void {
+  const previous = MOCK_THEMES.get(name);
+  if (styles) MOCK_THEMES.set(name, styles);
+  else MOCK_THEMES.delete(name);
+  return () => void (previous ? MOCK_THEMES.set(name, previous) : MOCK_THEMES.delete(name));
+}
+
 /** The style options of a predefined theme; throws on a name that is not in `THEME_NAMES`. */
 // @tg: implements:: [[openspec:tg-cli#Color themes]]
 export function resolveTheme(theme: string): StyleOptions {
+  const mock = MOCK_THEMES.get(theme);
+  if (mock) return mock;
   if (Object.hasOwn(DEFAULT_THEMES, theme)) {
     return DEFAULT_THEMES[theme as keyof typeof DEFAULT_THEMES]!.styles;
   }

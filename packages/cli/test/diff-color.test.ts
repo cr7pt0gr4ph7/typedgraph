@@ -4,19 +4,15 @@ import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
-import { createFormatter, EMPTY_STYLE_OPTIONS } from '../src/colors.mjs';
+import { createFormatter } from '../src/colors.mjs';
 import { unifiedDiff } from '../src/diff.mjs';
 import '../src/commands/index.mjs';
+import { TEST_STYLE_OPTIONS, useTestTheme } from './support/test-theme.js';
 
-// Hard-code the tested colors, so a palette change does not break these tests.
-const diffStyles = {
-  ...EMPTY_STYLE_OPTIONS,
-  diffHeader: ['bold'],
-  diffAdded: ['green'],
-  diffRemoved: ['red'],
-  diffUnchanged: ['gray'],
-  diffHunk: ['cyanBright'],
-};
+// The fixed test palette, also the default theme of the commands run here, so a change to a shipped theme does not
+// break these tests. It leaves context lines (diffUnchanged) plain.
+const diffStyles = TEST_STYLE_OPTIONS;
+useTestTheme();
 const fmt = createFormatter(diffStyles, true);
 const [header, added, removed, hunk] = [fmt.diffHeader, fmt.diffAdded, fmt.diffRemoved, fmt.diffHunk];
 
@@ -57,7 +53,7 @@ it('colors headers, added and removed lines and hunk breaks, and strips to the p
   expect(colored).toContain(`\n${hunk('@@')}\n`);
   expect(colored).toContain(`\n${removed('-gone')}`);
   expect(colored).toContain('\n same 0\n');
-  // Context lines take diffUnchanged, which no shipped theme styles; a theme that sets it styles only them.
+  // Context lines take diffUnchanged, plain in this palette; a theme that sets it styles only them.
   const dimmed = unifiedDiff('a.md', before, after, createFormatter({ ...diffStyles, diffUnchanged: ['dim'] }, true));
   expect(dimmed).toContain('\n\x1b[2m same 0\x1b[22m\n');
   expect(dimmed).toContain(`\n${removed('-old')}\n${added('+new')}\n`);

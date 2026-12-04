@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
-import { createFormatter, resolveTheme } from '../src/colors.mjs';
+import { createFormatter, resolveTheme, THEME_NAMES } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 
 /** Runs tg in this repository with output that is not a terminal and FORCE_COLOR set, so color is on unless `--no-color` is passed. */
@@ -41,7 +41,7 @@ it('rejects an unknown theme before the command runs', async () => {
   const r = await tg('check', '--theme', 'neon');
   expect(r.code).toBe(2);
   expect(r.out).toBe('');
-  expect(r.err).toBe('unknown theme "neon"; choose one of: default, monochrome\n');
+  expect(r.err).toBe(`unknown theme "neon"; choose one of: ${THEME_NAMES.join(', ')}\n`);
 });
 
 // @lat: [[tests/cli-core#Color themes#Theme without color]]
