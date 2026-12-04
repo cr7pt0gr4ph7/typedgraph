@@ -77,8 +77,8 @@ const elementLines = (fmt: Formatter<StyleOptions>, list: ElementSchema[], inden
     const rules = elementRules(fmt, e);
     return [
       `${indent}${fmt.elementName(`<${e.tag}>`)}${rules.length ? `  (${rules.join(', ')})` : ''}${descriptionSuffix(fmt, e)}`,
-      ...(e.attributes.length ? [`${indent}  ${fmt.subHeader('attributes:')}`, ...attributeLines(fmt, e.attributes, `${indent}    `)] : []),
-      ...(e.elements.length ? [`${indent}  ${fmt.subHeader('elements:')}`, ...elementLines(fmt, e.elements, `${indent}    `)] : []),
+      ...(e.attributes.length ? [`${indent}  ${fmt.attributeHeading('attributes:')}`, ...attributeLines(fmt, e.attributes, `${indent}    `)] : []),
+      ...(e.elements.length ? [`${indent}  ${fmt.elementHeading('elements:')}`, ...elementLines(fmt, e.elements, `${indent}    `)] : []),
     ];
   });
 }
@@ -86,7 +86,7 @@ const elementLines = (fmt: Formatter<StyleOptions>, list: ElementSchema[], inden
 // @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
 const propertyLines = (fmt: Formatter<StyleOptions>, list: PropertySchema[], from: (p: PropertySchema) => string | null = () => null) => {
   const propertyLine = (p: PropertySchema) => `${describeProperty(fmt, p)}${from(p) ? ` from ${fmt.nodeTypeRef(from(p))}` : ''}`;
-  return list.some((p) => p.description) ? [`    ${fmt.subHeader('properties')}:`, ...list.map((p) => `      ${propertyLine(p)}${p.description ? ` — ${fmt.description(p.description)}` : ''}`)] : [`    ${fmt.subHeader('properties:')} ${list.map(propertyLine).join('; ')}`];
+  return list.some((p) => p.description) ? [`    ${fmt.propertyHeading('properties')}:`, ...list.map((p) => `      ${propertyLine(p)}${p.description ? ` — ${fmt.description(p.description)}` : ''}`)] : [`    ${fmt.subHeader('properties:')} ${list.map(propertyLine).join('; ')}`];
 };
 
 // @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
@@ -96,7 +96,7 @@ const attributeLines = (fmt: Formatter<StyleOptions>, list: PropertySchema[], in
 
 // @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
 const sectionLines = (fmt: Formatter<StyleOptions>, list: SectionSchema[], indent: string) => {
-  return list.map((h) => `${indent}${fmt.sectionPrefix('## ')}${fmt.sectionHeading(h.heading)}${h.required ? '  (required)' : ''}${descriptionSuffix(fmt, h)}`);
+  return list.map((h) => `${indent}${fmt.sectionPrefix('## ')}${fmt.sectionName(h.heading)}${h.required ? '  (required)' : ''}${descriptionSuffix(fmt, h)}`);
 }
 
 const edgeTypes = (fmt: Formatter<StyleOptions>, from: string[] | null, to: string[] | null): string => {
@@ -221,6 +221,13 @@ export interface OntologyFinding {
   message: string;
   /** `message` with its names marked, for colored output; left out of `--json`. */
   messageParts?: MessagePart[];
+}
+
+class OntologyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OntologyError';
+  }
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
