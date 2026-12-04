@@ -92,16 +92,20 @@ const propertyLines = (fmt: Formatter<StyleOptions>, list: PropertySchema[], fro
 // @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
 const attributeLines = (fmt: Formatter<StyleOptions>, list: PropertySchema[], indent: string) => {
   return list.map((a) => `${indent}${describeAttribute(fmt, a)}${descriptionSuffix(fmt, a)}`);
-}
+};
 
 // @tg: implements:: [[openspec:document-elements#Ontology listing explains documents]]
 const sectionLines = (fmt: Formatter<StyleOptions>, list: SectionSchema[], indent: string) => {
   return list.map((h) => `${indent}${fmt.sectionPrefix('## ')}${fmt.sectionName(h.heading)}${h.required ? '  (required)' : ''}${descriptionSuffix(fmt, h)}`);
-}
+};
+
+const nodeTypeRefs = (fmt: Formatter<StyleOptions>, from: string[] | null) => {
+  return from?.map(fmt.nodeTypeRef)?.join('|') ?? fmt.nodeTypeAny('any');
+};
 
 const edgeTypes = (fmt: Formatter<StyleOptions>, from: string[] | null, to: string[] | null): string => {
-  return `${from?.map(fmt.nodeTypeRef)?.join('|') ?? fmt.nodeTypeAny('any')} → ${to?.map(fmt.nodeTypeRef)?.join('|') ?? fmt.nodeTypeAny('any')}`;
-}
+  return `${nodeTypeRefs(fmt, from)} → ${nodeTypeRefs(fmt, to)}`;
+};
 
 function declaredEdgeNames(set: SchemaSet): Set<string> {
   const names = new Set(set.edgeTypes.keys());
@@ -184,7 +188,7 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string): number {
       out.push('    ' + fmt.instructions(`Only for inheritance: write one of its subtypes as a type${subs.length ? ` (${subs.map(fmt.nodeTypeRef).join(', ')})` : ''}; a query or edge rule on ${fmt.nodeTypeRef(t.type)} matches them all.`));
     }
     if (t.properties.length) out.push(...propertyLines(fmt, t.properties, (p) => inheritedFrom(set, t.type, p.name)));
-    if (t.edges) out.push(`    ${fmt.subHeader('edges:')} ${t.edges.length ? t.edges.map((e) => edgeTypes(fmt, [e.type], e.targets)).join('; ') : 'none'}`);
+    if (t.edges) out.push(`    ${fmt.subHeader('edges:')} ${t.edges.length ? t.edges.map((e) => `${fmt.edgeTypeRef(e.type)} → ${nodeTypeRefs(fmt, e.targets)}`).join('; ') : 'none'}`);
     if (t.sections?.length) out.push(`    ${fmt.subHeader('sections:')}`, ...sectionLines(fmt, t.sections, '      '));
     if (t.elements?.length) out.push(`    ${fmt.subHeader('elements:')}`, ...elementLines(fmt, t.elements, '      '));
     documents ||= !!(t.sections?.length || t.elements?.length);
