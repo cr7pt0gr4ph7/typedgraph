@@ -42,7 +42,6 @@ export type StyledType =
     | 'propertyRequired'
     | 'sectionPrefix'
     | 'sectionHeading'
-    | 'filePath'
     | 'location'
     | 'wikiLink'
     | 'success'
@@ -79,8 +78,7 @@ export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
     propertyRequired: ['blue'],
     sectionPrefix: ['gray'],
     sectionHeading: ['white'],
-    filePath: ['gray'],
-    location: 'filePath',
+    location: ['gray'],
     wikiLink: ['cyan'],
     success: ['green'],
     error: ['red'],

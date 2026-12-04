@@ -172,12 +172,12 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string): number {
   }
   const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
   const out: string[] = [];
-  out.push(`Ontology from ${fmt.filePath(folder)}: ${fmt.number(set.schemas.size.toString())} type${set.schemas.size === 1 ? '' : 's'}, ${fmt.number(set.edgeTypes.size.toString())} edge type${set.edgeTypes.size === 1 ? '' : 's'}`);
+  out.push(`Ontology from ${fmt.location(folder)}: ${fmt.number(set.schemas.size.toString())} type${set.schemas.size === 1 ? '' : 's'}, ${fmt.number(set.edgeTypes.size.toString())} edge type${set.edgeTypes.size === 1 ? '' : 's'}`);
   out.push('', fmt.header('Types'));
   let documents = false;
   for (const t of set.schemas.values()) {
     const kind = [t.abstract ? 'abstract' : '', t.is?.length ? `is ${t.is.map(fmt.nodeTypeRef).join(', ')}` : ''].filter(Boolean).join(', ');
-    out.push(`  ${fmt.nodeType(t.type)}  ${fmt.filePath(`(${t.path})`)}${kind ? `  ${kind}` : ''}`);
+    out.push(`  ${fmt.nodeType(t.type)}  ${fmt.location(`(${t.path})`)}${kind ? `  ${kind}` : ''}`);
     if (t.description) out.push(`    ${fmt.description(t.description)}`);
     if (t.abstract) {
       const subs = subtypesOf(t.type, set);
@@ -191,7 +191,7 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string): number {
   }
   out.push('', fmt.header('Edge types'));
   for (const e of set.edgeTypes.values()) {
-    out.push(`  ${fmt.edgeType(e.type)}: ${edgeTypes(fmt, e.from, e.to)}  ${fmt.filePath(`(${e.path})`)}`);
+    out.push(`  ${fmt.edgeType(e.type)}: ${edgeTypes(fmt, e.from, e.to)}  ${fmt.location(`(${e.path})`)}`);
     const inv = e.inverseEdge;
     if (inv) out.push(inv.name === e.type ? '    symmetric: holds in both directions' : `    inverse: ${inv.name} (${edgeTypes(fmt, e.to, e.from)}), the same edge written from the other end${inv.uri ? `, uri ${inv.uri}` : ''}${inv.description ? ` — ${inv.description}` : ''}`);
     if (e.description) out.push(`    ${fmt.description(e.description)}`);
