@@ -291,11 +291,30 @@ function renderTerm(sch, pal) {
   return `<pre class="term" style="background:${pal.bg};color:${pal.fg}">${html}</pre>`;
 }
 
+/**
+ * Runs `rebuild`, which replaces part of the page, and puts back the scroll positions it would reset: the page's,
+ * the editor's and each output pane's (unless `resetTerms`, when the output itself changed).
+ */
+function keepScroll(rebuild, resetTerms = false) {
+  const page = window.scrollY, editor = document.querySelector('.editor').scrollTop;
+  const terms = [...document.querySelectorAll('.term')].map((t) => [t.scrollTop, t.scrollLeft]);
+  rebuild();
+  if (!resetTerms) document.querySelectorAll('.term').forEach((t, i) => { if (terms[i]) [t.scrollTop, t.scrollLeft] = terms[i]; });
+  document.querySelector('.editor').scrollTop = editor;
+  window.scrollTo(window.scrollX, page);
+}
+
+let shownSample = null;
 function renderTerms() {
   const pal = PALETTES[state.palette];
   const shown = [scheme()];
   if (state.compare && state.compare !== state.current && scheme(state.compare)) shown.push(scheme(state.compare));
-  $('terms').innerHTML = shown.map((s) => `<div class="termwrap">${shown.length > 1 ? `<h2>${esc(s.name)}</h2>` : ''}${renderTerm(s, pal)}</div>`).join('');
+  // A different output starts at its top; anything else (a style, a scheme, the palette) keeps the place.
+  const newSample = shownSample !== sampleId();
+  shownSample = sampleId();
+  keepScroll(() => {
+    $('terms').innerHTML = shown.map((s) => `<div class="termwrap">${shown.length > 1 ? `<h2>${esc(s.name)}</h2>` : ''}${renderTerm(s, pal)}</div>`).join('');
+  }, newSample);
 }
 
 function renderBar() {
@@ -330,7 +349,8 @@ function renderRow(key) {
   row.querySelector('.alias').textContent = notes.join('; ');
 }
 
-function renderRows() {
+function renderRows() { keepScroll(buildRows); }
+function buildRows() {
   const sch = scheme(), n = counts();
   $('rows').innerHTML = GROUPS.map(([title, keys]) => `<h3>${esc(title)}</h3>` + keys.map((k) => `
     <div class="row" data-key="${k}">
