@@ -55,13 +55,9 @@ try {
     ['init', 'tg init --agent claude --dry-run', at('fresh'), 'init', '--agent', 'claude', '--dry-run'],
   ];
   const samples = Object.fromEntries(runs.map(([id, title, cwd, ...args]) => [id, { title, segments: capture(cwd, ...args) }]));
-  const defaults = capture(repo, '--style-options', 'default');
-  const monochrome = capture(repo, '--style-options', 'monochrome');
+  const themes = capture(repo, '--themes');
   const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
-  const page = readFileSync(join(here, 'page.html'), 'utf8')
-    .replace('/*DATA*/null', json(samples))
-    .replace('/*DEFAULTS*/null', json(defaults))
-    .replace('/*MONOCHROME*/null', json(monochrome));
+  const page = readFileSync(join(here, 'page.html'), 'utf8').replace('/*DATA*/null', json(samples)).replace('/*THEMES*/null', json(themes));
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, page);
   console.log(`wrote ${outFile}`);

@@ -3,13 +3,13 @@
 // Usage of the bundle: node capture.mjs <tg args...>, in the folder tg should run in. It takes the place of tg,
 // so make-fixtures.sh can build its fixtures with it; their output is then JSON, which the script discards.
 import { run } from '../../packages/cli/src/cli.mjs';
-import { DEFAULT_STYLE_OPTIONS, resolveTheme } from '../../packages/cli/src/colors.mjs';
+import { DEFAULT_STYLE_OPTIONS, themes } from '../../packages/cli/src/colors.mjs';
 import '../../packages/cli/src/commands/index.mjs';
 
-// `--style-options <theme>` prints a predefined theme's style options as they ship (resolveTheme), for the page's
-// "Current" and "Monochrome" schemes and its list of keys. It must run before the keys are retagged below.
-if (process.argv[2] === '--style-options') {
-  process.stdout.write(JSON.stringify(resolveTheme(process.argv[3] ?? 'default')));
+// `--themes` prints the predefined themes as they ship (themes(): key, name, description and style options), for the
+// page's built-in schemes and its list of keys. It must run before the keys are retagged below.
+if (process.argv[2] === '--themes') {
+  process.stdout.write(JSON.stringify(themes()));
   process.exit(0);
 }
 

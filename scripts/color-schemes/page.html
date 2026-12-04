@@ -118,15 +118,15 @@ code { font-family: var(--mono); font-size: 12.5px; }
     <li><b>No <code>white</code></b>. The current defaults use <code>white</code> for headers, labels, section names, descriptions and instructions; it disappears on light terminals (try the “xterm light” terminal). Descriptions stay in the terminal's own text color instead.</li>
     <li><b>Labels and metadata recede</b>: <code>properties:</code>, <code>attributes:</code>, <code>elements:</code>, <code>edges:</code>, property types, locations and instructions are gray, so the eye lands on names. The heading keys are aliases of <code>header</code> and <code>subHeader</code>, so one edit restyles them all.</li>
     <li><b>Headers are bold without a hue</b>, so green keeps meaning success across commands.</li>
-    <li>Solarized Dark maps <code>gray</code> (bright black) to its background color, a known problem for every scheme that uses gray; “Monochrome” uses <code>dim</code> instead and survives it.</li>
+    <li>Solarized Dark maps <code>gray</code> (bright black) to its background color, a known problem for every scheme that uses gray; tg's “Monochrome” theme uses <code>dim</code> instead and survives it.</li>
   </ul>
 </section>
 
 <script>
 const SAMPLES = /*DATA*/null;
-const DEFAULTS = /*DEFAULTS*/null;
-// resolveTheme('monochrome') at generation time: tg's own monochrome theme.
-const MONOCHROME = /*MONOCHROME*/null;
+// themes() of packages/cli/src/colors.mts at generation time: [{ key, name, description, styles }].
+const THEMES = /*THEMES*/null;
+const DEFAULTS = (THEMES.find((t) => t.key === 'default') ?? THEMES[0]).styles;
 
 // Formats node:util styleText accepts: 'none' (a no-op, Node 22.17+) and Object.keys(util.inspect.colors).
 const FORMATS = 'none reset bold dim italic underline blink inverse hidden strikethrough doubleunderline framed overlined black red green yellow blue magenta cyan white gray redBright greenBright yellowBright blueBright magentaBright cyanBright whiteBright bgBlack bgRed bgGreen bgYellow bgBlue bgMagenta bgCyan bgWhite bgGray bgRedBright bgGreenBright bgYellowBright bgBlueBright bgMagentaBright bgCyanBright bgWhiteBright'.split(' ');
@@ -172,19 +172,25 @@ const RECOMMENDED_OVERRIDES = {
   location: 'gray', diffHeader: 'bold', diffAdded: 'success', diffRemoved: 'error',
 };
 const RECOMMENDED = scheme_(RECOMMENDED_OVERRIDES);
-const BRIGHT = scheme_({
-  ...RECOMMENDED_OVERRIDES,
-  nodeType: 'bold cyanBright', nodeTypeRef: 'cyanBright', edgeType: 'bold magentaBright', edgeTypeRef: 'magentaBright',
-  elementName: 'bold yellowBright', elementNameRef: 'yellowBright', propertyName: 'blueBright', propertyValue: 'greenBright',
-});
-const MONO = Object.fromEntries(KEYS.map((k) => [k, k in MONOCHROME ? asText(MONOCHROME[k]) : CURRENT[k]]));
+/** tg's themes as schemes, with their styles as the page writes them. */
+const themeId = (key) => `tg:${key}`;
+const TG_SCHEMES = THEMES.map((t) => ({
+  id: themeId(t.key),
+  name: `${t.name} (tg --theme ${t.key})`,
+  desc: [
+    t.description ? `${t.description[0].toUpperCase()}${t.description.slice(1).replace(/\.?$/, '.')}` : '',
+    `tg's ${t.key} theme as it ships (themes() in colors.mts).`,
+    // A theme still being written may set only some keys; the page shows the others plain rather than guess.
+    KEYS.some((k) => !(k in t.styles)) ? `It sets ${KEYS.filter((k) => k in t.styles).length} of the ${KEYS.length} keys; the rest show as plain here.` : '',
+  ].filter(Boolean).join(' '),
+  styles: Object.fromEntries(KEYS.map((k) => [k, k in t.styles ? asText(t.styles[k]) : ''])),
+}));
 const BUILTINS = [
   { id: 'recommended', name: 'Recommended', desc: 'One hue per kind of name; definitions bold, references plain in the same hue; red only for errors; no white.', styles: RECOMMENDED },
-  { id: 'current', name: 'Current (tg defaults)', desc: "tg's default theme, resolveTheme('default') as it ships today.", styles: CURRENT },
-  { id: 'bright', name: 'Recommended, bright', desc: 'The recommended scheme with the bright variants, for dark terminals whose normal blue and magenta are dark.', styles: BRIGHT },
-  { id: 'mono', name: 'Monochrome', desc: "tg's --theme=monochrome theme. Robust on any palette and for color-blind readers.", styles: MONO },
+  ...TG_SCHEMES,
 ];
-
+/** Built-in ids of earlier versions of the page, replaced by the tg:<key> schemes. */
+const RETIRED_IDS = ['current', 'bright', 'mono'];
 const PALETTES = {
   'VS Code Dark+': { bg: '#1e1e1e', fg: '#cccccc', c: ['#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5', '#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#e5e5e5'] },
   'VS Code Light+': { bg: '#ffffff', fg: '#333333', c: ['#000000', '#cd3131', '#00bc00', '#949800', '#0451a5', '#bc05bc', '#0598bc', '#555555', '#666666', '#cd3131', '#14ce14', '#b5ba00', '#0451a5', '#bc05bc', '#0598bc', '#a5a5a5'] },
@@ -210,6 +216,11 @@ function load() {
     if (!s || !Array.isArray(s.schemes) || !s.schemes.length) return null;
     // Saved schemes follow colors.mts: keys it dropped go, keys it added start from its defaults.
     for (const sch of s.schemes) sch.styles = Object.fromEntries(KEYS.map((k) => [k, k in (sch.styles ?? {}) ? sch.styles[k] : CURRENT[k]]));
+    // Built-ins follow themes(): the old hand-made ones go, themes added to tg since the last visit come in.
+    s.schemes = s.schemes.filter((sch) => !RETIRED_IDS.includes(sch.id));
+    for (const b of BUILTINS) if (!s.schemes.some((sch) => sch.id === b.id)) s.schemes.push(clone(b));
+    if (!s.schemes.some((sch) => sch.id === s.current)) s.current = 'recommended';
+    if (s.compare && !s.schemes.some((sch) => sch.id === s.compare)) s.compare = '';
     return s;
   } catch { return null; }
 }
@@ -402,7 +413,7 @@ $('del').onclick = () => {
   renderAll();
 };
 $('restore').onclick = () => {
-  if (!confirm('Put the four built-in schemes back as they shipped? Your edits to them are lost; your own schemes stay.')) return;
+  if (!confirm(`Put the ${BUILTINS.length} built-in schemes (Recommended and tg's themes) back as they shipped? Your edits to them are lost; your own schemes stay.`)) return;
   for (const b of BUILTINS) {
     const i = state.schemes.findIndex((s) => s.id === b.id);
     if (i >= 0) state.schemes[i] = clone(b); else state.schemes.push(clone(b));
