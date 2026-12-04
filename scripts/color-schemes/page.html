@@ -125,6 +125,8 @@ code { font-family: var(--mono); font-size: 12.5px; }
 <script>
 const SAMPLES = /*DATA*/null;
 const DEFAULTS = /*DEFAULTS*/null;
+// resolveTheme('monochrome') at generation time: tg's own monochrome theme.
+const MONOCHROME = /*MONOCHROME*/null;
 
 // Formats node:util styleText accepts: 'none' (a no-op, Node 22.17+) and Object.keys(util.inspect.colors).
 const FORMATS = 'none reset bold dim italic underline blink inverse hidden strikethrough doubleunderline framed overlined black red green yellow blue magenta cyan white gray redBright greenBright yellowBright blueBright magentaBright cyanBright whiteBright bgBlack bgRed bgGreen bgYellow bgBlue bgMagenta bgCyan bgWhite bgGray bgRedBright bgGreenBright bgYellowBright bgBlueBright bgMagentaBright bgCyanBright bgWhiteBright'.split(' ');
@@ -175,21 +177,12 @@ const BRIGHT = scheme_({
   nodeType: 'bold cyanBright', nodeTypeRef: 'cyanBright', edgeType: 'bold magentaBright', edgeTypeRef: 'magentaBright',
   elementName: 'bold yellowBright', elementNameRef: 'yellowBright', propertyName: 'blueBright', propertyValue: 'greenBright',
 });
-const MONO = scheme_({
-  header: 'bold underline', nodeTypeHeading: 'header', edgeTypeHeading: 'header',
-  subHeader: 'dim', propertyHeading: 'subHeader', attributeHeading: 'subHeader', elementHeading: 'subHeader', edgeHeading: 'subHeader', sectionHeading: 'subHeader',
-  number: 'bold',
-  nodeType: 'bold', nodeTypeRef: 'underline', nodeTypeAny: 'dim italic',
-  edgeType: 'bold italic', edgeTypeRef: 'italic', elementName: 'bold', elementNameRef: 'underline',
-  propertyName: '', propertyType: 'dim', propertyValue: 'italic', propertyRequired: 'bold',
-  sectionPrefix: 'dim', sectionName: 'bold', description: '', instructions: 'dim',
-  location: 'dim', summary: 'dim', diagnosticCode: 'dim', muted: 'dim', diffHeader: 'bold',
-});
+const MONO = Object.fromEntries(KEYS.map((k) => [k, k in MONOCHROME ? asText(MONOCHROME[k]) : CURRENT[k]]));
 const BUILTINS = [
   { id: 'recommended', name: 'Recommended', desc: 'One hue per kind of name; definitions bold, references plain in the same hue; red only for errors; no white.', styles: RECOMMENDED },
-  { id: 'current', name: 'Current (tg defaults)', desc: 'DEFAULT_STYLE_OPTIONS as it ships today.', styles: CURRENT },
+  { id: 'current', name: 'Current (tg defaults)', desc: "tg's default theme, resolveTheme('default') as it ships today.", styles: CURRENT },
   { id: 'bright', name: 'Recommended, bright', desc: 'The recommended scheme with the bright variants, for dark terminals whose normal blue and magenta are dark.', styles: BRIGHT },
-  { id: 'mono', name: 'Monochrome', desc: 'No hues in the listing: bold for definitions, underline and italic for references, dim for metadata. Robust on any palette and for color-blind readers.', styles: MONO },
+  { id: 'mono', name: 'Monochrome (tg --theme monochrome)', desc: "tg's monochrome theme, resolveTheme('monochrome') as it ships: no hues in the listing, bold for definitions, underline and italic for references, dim for metadata. Robust on any palette and for color-blind readers.", styles: MONO },
 ];
 
 const PALETTES = {

@@ -2,14 +2,14 @@
 
 Builds a single HTML page for trying color schemes on the colored `tg` output. It shows the real output of every command `scripts/color-preview` covers: `tg ontology` and a clean `tg check` on this repository, and `tg ontology check`, `tg check`, `tg validate`, `tg okf check`, `tg trace` and the diffs of `tg migrate`, `tg upgrade` and `tg init --dry-run` on the fixtures of `scripts/color-preview/make-fixtures.sh`, with every styled run tagged by the style key in `packages/cli/src/colors.mts` that colored it. In the page you can switch between schemes, add, duplicate, rename and delete them, compare two side by side, try several terminal palettes, and edit each key in `node:util` `styleText` syntax: a space-separated list of formats and hex colors (`#rgb` or `#rrggbb`, which `styleText` takes from Node 26.1 on and the page flags as such), another key's name to reuse its style, or nothing for plain text. Export gives the scheme as a `DEFAULT_STYLE_OPTIONS` object.
 
-The list of keys and the "Current" scheme come from `colors.mts` when the page is generated, so they follow it. A key the page has not placed in a group yet appears under "Other keys"; the built-in schemes give it its current default until `page.html` names a style for it. Saved schemes drop keys `colors.mts` no longer has and take the default for new ones.
+The list of keys and the "Current" and "Monochrome" schemes come from `colors.mts` (`resolveTheme('default')` and `resolveTheme('monochrome')`) when the page is generated, so they follow it. A key the page has not placed in a group yet appears under "Other keys"; the built-in schemes give it its current default until `page.html` names a style for it. Saved schemes drop keys `colors.mts` no longer has and take the default for new ones.
 
 | File | What it does |
 |---|---|
 | `generate.mjs` | Bundles `capture.mts` with esbuild, builds the color-preview fixtures with it in a temporary folder, captures each command and writes the page |
-| `capture.mts` | Stands in for `tg`: runs one command with every style key set to its own name and prints the output as JSON segments `{t, k}`; with `--defaults` it prints `DEFAULT_STYLE_OPTIONS` instead |
+| `capture.mts` | Stands in for `tg`: runs one command with every style key set to its own name and prints the output as JSON segments `{t, k}`; with `--style-options <theme>` it prints that predefined theme's options (`resolveTheme`) instead |
 | `shim-util.mjs` | Stands in for `node:util` inside `colors.mts`: its `styleText` tags a run with its key instead of coloring it |
-| `page.html` | The page; `generate.mjs` replaces its `/*DATA*/null` with the captured segments and `/*DEFAULTS*/null` with `DEFAULT_STYLE_OPTIONS` |
+| `page.html` | The page; `generate.mjs` replaces its `/*DATA*/null` with the captured segments, `/*DEFAULTS*/null` with the default theme and `/*MONOCHROME*/null` with the monochrome theme |
 
 ## Usage
 
