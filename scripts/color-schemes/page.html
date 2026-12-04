@@ -38,9 +38,17 @@ button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .group { display: flex; gap: 4px; }
+/* The outputs take one column each (the scheme, and the one it is compared with) beside the editor; with the editor collapsed they share the full width. */
 main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr); gap: 16px; padding: 16px 20px 40px; }
-@media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); } }
-.terms { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+main.comparing { grid-template-columns: minmax(0, 2.4fr) minmax(360px, 1fr); }
+main.collapsed { grid-template-columns: minmax(0, 1fr); }
+main.collapsed .editor { display: none; }
+@media (max-width: 980px) { main, main.comparing { grid-template-columns: minmax(0, 1fr); } }
+.terms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; align-items: start; }
+.terms.side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1200px) { main:not(.collapsed) .terms.side { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) { .terms.side { grid-template-columns: minmax(0, 1fr); } }
+#toggle-editor { position: fixed; right: 20px; bottom: 20px; z-index: 6; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); border-radius: 999px; padding: 7px 14px; }
 .termwrap h2 { font-size: 12px; margin: 0 0 4px; color: var(--muted); font-weight: 600; }
 .term { border-radius: 8px; padding: 12px 14px; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 75vh; overflow: auto; border: 1px solid var(--line); }
 .term span[data-k] { cursor: pointer; }
@@ -98,7 +106,7 @@ code { font-family: var(--mono); font-size: 12.5px; }
 
 <main>
   <div class="terms" id="terms"></div>
-  <aside class="editor">
+  <aside class="editor" id="editor">
     <div id="desc" class="hint"></div>
     <h3>Formats</h3>
     <p class="hint">Click to add or remove a format on the focused key, or type a hex color such as <code>#ff8800</code> or <code>#f80</code>. Unknown names make <code>styleText</code> throw, so they are flagged.</p>
@@ -113,6 +121,7 @@ code { font-family: var(--mono); font-size: 12.5px; }
     </details>
   </aside>
 </main>
+<button id="toggle-editor" aria-controls="editor"></button>
 </section>
 
 <script>
@@ -198,7 +207,7 @@ function renderLabel() {
   if (builtinOf(scheme())) $('name').value = label(scheme());
 }
 const clone = (b) => ({ id: b.id, name: b.name, desc: b.desc, styles: { ...b.styles } });
-let state = load() ?? { schemes: BUILTINS.map(clone), current: 'recommended', compare: '', palette: 'VS Code Dark+', sample: 'ontology' };
+let state = load() ?? { schemes: BUILTINS.map(clone), current: BUILTINS[0].id, compare: '', editor: true, palette: 'VS Code Dark+', sample: 'ontology' };
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE));
@@ -208,7 +217,8 @@ function load() {
     for (const b of BUILTINS) if (!s.schemes.some((sch) => sch.id === b.id)) s.schemes.push(clone(b));
     // Built-in themes keep their own names, even where an older version of the page let the viewer rename them.
     for (const sch of s.schemes) { const b = builtinOf(sch); if (b) sch.name = b.name; }
-    if (!s.schemes.some((sch) => sch.id === s.current)) s.current = 'recommended';
+    if (!s.schemes.some((sch) => sch.id === s.current)) s.current = BUILTINS[0].id;
+    if (typeof s.editor !== 'boolean') s.editor = true;
     if (s.compare && !s.schemes.some((sch) => sch.id === s.compare)) s.compare = '';
     return s;
   } catch { return null; }
@@ -312,6 +322,8 @@ function renderTerms() {
   // A different output starts at its top; anything else (a style, a scheme, the palette) keeps the place.
   const newSample = shownSample !== sampleId();
   shownSample = sampleId();
+  $('terms').classList.toggle('side', shown.length > 1);
+  document.querySelector('main').classList.toggle('comparing', shown.length > 1);
   keepScroll(() => {
     $('terms').innerHTML = shown.map((s) => `<div class="termwrap">${shown.length > 1 ? `<h2>${esc(label(s))}</h2>` : ''}${renderTerm(s, pal)}</div>`).join('');
   }, newSample);
@@ -393,6 +405,17 @@ function renderIo() {
   $('io').value = `export const DEFAULT_STYLE_OPTIONS: StyleOptions = {\n${lines.join('\n')}\n};\n`;
 }
 
+/** Shows or collapses the editor; collapsed, the outputs take the full width. */
+function setEditor(open) {
+  state.editor = open;
+  document.querySelector('main').classList.toggle('collapsed', !open);
+  const b = $('toggle-editor');
+  b.textContent = open ? 'Hide editor ⟩' : '⟨ Show editor';
+  b.title = open ? 'Collapse the editor so the outputs take the full width' : 'Show the editor again';
+  b.setAttribute('aria-expanded', String(open));
+  save();
+}
+$('toggle-editor').onclick = () => setEditor(!state.editor);
 function renderAll() { renderBar(); renderRows(); renderTerms(); renderIo(); save(); }
 
 // ---- events ----
@@ -473,6 +496,7 @@ $('hexoff').addEventListener('click', () => { setHex(null); document.querySelect
 $('terms').addEventListener('click', (e) => {
   const k = e.target.closest('[data-k]')?.dataset.k;
   if (!k) return;
+  if (!state.editor) setEditor(true); // the key to edit is in the editor
   const row = document.querySelector(`.row[data-key="${k}"]`);
   row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   row.querySelector('input').focus({ preventScroll: true });
@@ -499,6 +523,7 @@ $('import').onclick = () => {
   } catch (err) { $('iomsg').textContent = `Could not read it: ${err.message}`; }
 };
 
+setEditor(state.editor);
 renderAll();
 </script>
 </body>
