@@ -29,6 +29,10 @@ h1 { font-size: 18px; margin: 0 0 4px; }
 .field { display: flex; flex-direction: column; gap: 2px; }
 .field > span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 select, input[type=text], textarea, button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+/* The scheme selectors grow with their longest name, but never past the Name input. */
+.bar { --name-width: 218px; }
+#name { box-sizing: border-box; width: var(--name-width); }
+#scheme, #compare { box-sizing: border-box; max-width: var(--name-width); text-overflow: ellipsis; }
 input[type=text][readonly] { color: var(--muted); background: var(--bg); border-style: dashed; cursor: default; }
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
