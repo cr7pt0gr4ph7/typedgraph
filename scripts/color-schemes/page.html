@@ -29,6 +29,7 @@ h1 { font-size: 18px; margin: 0 0 4px; }
 .field { display: flex; flex-direction: column; gap: 2px; }
 .field > span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 select, input[type=text], textarea, button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+input[type=text][readonly] { color: var(--muted); background: var(--bg); border-style: dashed; cursor: default; }
 button { cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -163,6 +164,8 @@ const TG_SCHEMES = THEMES.map((t) => ({
 const BUILTINS = [
   ...TG_SCHEMES,
 ];
+/** The built-in a scheme is, by id, or undefined for the viewer's own schemes. */
+const builtinOf = (sch) => BUILTINS.find((b) => b.id === sch?.id);
 const PALETTES = {
   'VS Code Dark+': { bg: '#1e1e1e', fg: '#cccccc', c: ['#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5', '#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#e5e5e5'] },
   'VS Code Light+': { bg: '#ffffff', fg: '#333333', c: ['#000000', '#cd3131', '#00bc00', '#949800', '#0451a5', '#bc05bc', '#0598bc', '#555555', '#666666', '#cd3131', '#14ce14', '#b5ba00', '#0451a5', '#bc05bc', '#0598bc', '#a5a5a5'] },
@@ -189,6 +192,8 @@ function load() {
     // Saved schemes follow colors.mts: keys it dropped go, keys it added start from its defaults.
     for (const sch of s.schemes) sch.styles = Object.fromEntries(KEYS.map((k) => [k, k in (sch.styles ?? {}) ? sch.styles[k] : CURRENT[k]]));
     for (const b of BUILTINS) if (!s.schemes.some((sch) => sch.id === b.id)) s.schemes.push(clone(b));
+    // Built-in themes keep their own names, even where an older version of the page let the viewer rename them.
+    for (const sch of s.schemes) { const b = builtinOf(sch); if (b) sch.name = b.name; }
     if (!s.schemes.some((sch) => sch.id === s.current)) s.current = 'recommended';
     if (s.compare && !s.schemes.some((sch) => sch.id === s.compare)) s.compare = '';
     return s;
@@ -310,9 +315,13 @@ function renderBar() {
   $('compare').innerHTML = `<option value="">(none)</option>` + opts(state.compare);
   $('palette').innerHTML = Object.keys(PALETTES).map((p) => `<option${p === state.palette ? ' selected' : ''}>${p}</option>`).join('');
   $('sample').innerHTML = Object.entries(SAMPLES).map(([id, s]) => `<option value="${id}"${id === sampleId() ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
+  const builtin = !!builtinOf(scheme());
   $('name').value = scheme().name;
+  $('name').readOnly = builtin;
+  $('name').title = builtin ? 'Built-in themes keep their name. Duplicate the theme to get a copy you can rename.' : '';
   $('desc').textContent = scheme().desc ?? '';
-  $('del').disabled = state.schemes.length < 2;
+  $('del').disabled = !builtin && state.schemes.length < 2;
+  $('del').title = builtin ? 'Built-in themes cannot be deleted; this offers to restore the theme to its original state.' : 'Delete the selected scheme';
 }
 
 function counts() {
@@ -377,7 +386,7 @@ $('scheme').onchange = (e) => { state.current = e.target.value; renderAll(); };
 $('compare').onchange = (e) => { state.compare = e.target.value; renderTerms(); save(); };
 $('palette').onchange = (e) => { state.palette = e.target.value; renderRows(); renderTerms(); save(); };
 $('sample').onchange = (e) => { state.sample = e.target.value; renderRows(); renderTerms(); save(); };
-$('name').oninput = (e) => { scheme().name = e.target.value || 'Untitled'; const o = [...document.querySelectorAll(`option[value="${state.current}"]`)]; o.forEach((x) => (x.textContent = scheme().name)); renderTerms(); save(); };
+$('name').oninput = (e) => { if (builtinOf(scheme())) return; scheme().name = e.target.value || 'Untitled'; const o = [...document.querySelectorAll(`option[value="${state.current}"]`)]; o.forEach((x) => (x.textContent = scheme().name)); renderTerms(); save(); };
 $('add').onclick = () => { const s = { id: newId(), name: 'New scheme', desc: 'Starts from the current tg defaults.', styles: { ...CURRENT } }; state.schemes.push(s); state.current = s.id; renderAll(); $('name').select(); };
 $('dup').onclick = () => {
   const c = scheme();
@@ -389,6 +398,13 @@ $('dup').onclick = () => {
   $('name').select();
 };
 $('del').onclick = () => {
+  const b = builtinOf(scheme());
+  if (b) {
+    if (!confirm(`Built-in themes cannot be deleted. Restore “${b.name.replace(/ \(built-in\)$/, '')}” to its original state instead?`)) return;
+    state.schemes[state.schemes.indexOf(scheme())] = clone(b);
+    renderAll();
+    return;
+  }
   if (state.schemes.length < 2 || !confirm(`Delete “${scheme().name}”?`)) return;
   const i = state.schemes.indexOf(scheme());
   state.schemes.splice(i, 1);
