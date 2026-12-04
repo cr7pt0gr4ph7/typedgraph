@@ -3,7 +3,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { validateVault, type VaultFinding, type NoteInput } from '@obsigraph/core';
 import { listNotes, parseYaml, readNote } from '@obsigraph/node-vault';
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VERSION, type Command, type Ctx } from '../cli.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, formatLocation, formatMessage, type Formatter, type StyleOptions } from '../colors.mjs';
+import { createFormatter, formatLocation, formatMessage, type Formatter, type StyleOptions } from '../colors.mjs';
 import { resolveSchemaFolder } from '../config.mjs';
 
 const USAGE = 'validate [--vault dir] [--schema-folder Types] [--only codes] [--ignore codes] [--schema-only] [--frontmatter-edges] [--strict] [--format text|json|sarif]';
@@ -129,7 +129,7 @@ async function runValidate(ctx: Ctx, flags: Map<string, string | true>): Promise
 
   if (format === 'json') ctx.out(`${toJson({ ok: !failed, notes: notes.length, counts: { error: errors, warning: warnings }, findings })}\n`);
   else if (format === 'sarif') ctx.out(sarif(findings, vault, ctx.cwd));
-  else ctx.out(text(findings, notes.length, createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color)));
+  else ctx.out(text(findings, notes.length, createFormatter(ctx.styles, ctx.color)));
   if (ctx.verbose) ctx.err(`validated ${plural(notes.length, 'note')} in ${Date.now() - started} ms\n`);
   return failed ? EXIT_FINDINGS : EXIT_OK;
 }

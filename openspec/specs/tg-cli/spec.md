@@ -140,6 +140,21 @@ When color is on (see Color opt-out and Color by default), `tg ontology check`, 
 - **WHEN** `tg validate` finds an error and a warning in a terminal that shows color
 - **THEN** `error` is red, `warning` is yellow, the codes are gray, the summary is red, and the text without escape sequences equals `tg validate --no-color`
 
+### Requirement: Color themes
+`tg` SHALL take a global `--theme <name>` option, before or after the command, that picks the styles of the colored output from the predefined themes `default` and `monochrome`; without it, `default` applies. An unknown name SHALL exit 2 before the command runs, with an error that lists the themes. A theme SHALL change only the escape sequences: with them removed, the text SHALL be the same for every theme, and `--theme` SHALL NOT turn color on when Color opt-out or Color by default turn it off.
+
+#### Scenario: Monochrome theme
+- **WHEN** `tg --theme monochrome ontology` runs with color on
+- **THEN** the output has the monochrome styles (the `Types` header bold and underlined, type names bold), and the text without escape sequences equals that of `tg ontology`
+
+#### Scenario: Unknown theme
+- **WHEN** `tg check --theme neon` runs
+- **THEN** it exits 2, prints an error that names `neon` and lists `default` and `monochrome`, and runs no check
+
+#### Scenario: Theme without color
+- **WHEN** `tg --theme monochrome ontology --no-color` runs
+- **THEN** the output has no escape sequences
+
 ### Requirement: Colored ontology listing
 When color is on (see Color opt-out and Color by default), `tg ontology` SHALL style each heading and label of its listing with a style key of its own: `Types` with `nodeTypeHeading`, `Edge types` with `edgeTypeHeading`, and the `properties:`, `attributes:`, `elements:`, `edges:` and `sections:` labels with `propertyHeading`, `attributeHeading`, `elementHeading`, `edgeHeading` and `sectionHeading`, so a theme can style each one on its own. With the escape sequences removed, the text SHALL be exactly the text printed without color.
 

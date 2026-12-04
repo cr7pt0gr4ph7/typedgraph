@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { checkOkf } from '@obsigraph/core';
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, type Command } from '../cli.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, formatFinding } from '../colors.mjs';
+import { createFormatter, formatFinding } from '../colors.mjs';
 import { readOkfNotes } from '../okf.mjs';
 
 // @tg: implements:: [[openspec:okf-compat#OKF conformance check]]
@@ -30,7 +30,7 @@ export const okf: Command = {
       ctx.out(`${toJson({ ok: errors.length === 0, files: notes.length, errors, warnings })}\n`);
       return errors.length ? EXIT_FINDINGS : EXIT_OK;
     }
-    const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
+    const fmt = createFormatter(ctx.styles, ctx.color);
     const lines = [fmt.summary(`Checked ${notes.length} markdown file${notes.length === 1 ? '' : 's'} against OKF v0.2`)];
     for (const f of errors) lines.push(`- ${formatFinding(fmt, f.file, f.line, f.message, f.messageParts)}`);
     const shown = ctx.verbose ? warnings : warnings.slice(0, 20);

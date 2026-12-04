@@ -1,6 +1,6 @@
 import { qualifiedGroup, specEntries, traceRequirements, type RequirementTrace, type TraceLink } from '@obsigraph/core';
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Command } from '../cli.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, type Formatter, type StyleOptions } from '../colors.mjs';
+import { createFormatter, type Formatter, type StyleOptions } from '../colors.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 
 /** A code or test location in the location style, the test name after it plain. */
@@ -63,7 +63,7 @@ export const trace: Command = {
       return exit;
     }
     // Colors only wrap pieces of each line, so without them the text is unchanged.
-    const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
+    const fmt = createFormatter(ctx.styles, ctx.color);
     // A title takes the color of the mark before it: green when done, red with gaps, gray when retired.
     const pass = (title: string) => `${fmt.success('✓')} ${fmt.success(title)}`;
     const fail = (title: string) => `${fmt.error('✗')} ${fmt.error(title)}`;

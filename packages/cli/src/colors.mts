@@ -224,6 +224,11 @@ const DEFAULT_THEMES = {
   monochrome: MONOCHROME_STYLE_OPTIONS,
 } satisfies Record<string, StyleOptions>;
 
+/** The names `--theme` accepts, in the order help and errors list them. */
+export const THEME_NAMES = Object.keys(DEFAULT_THEMES) as readonly string[];
+
+/** The style options of a predefined theme; throws on a name that is not in `THEME_NAMES`. */
+// @tg: implements:: [[openspec:tg-cli#Color themes]]
 export function resolveTheme(theme: string): StyleOptions {
   if (Object.hasOwn(DEFAULT_THEMES, theme)) {
     return DEFAULT_THEMES[theme as keyof typeof DEFAULT_THEMES];

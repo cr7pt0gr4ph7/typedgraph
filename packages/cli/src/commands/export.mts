@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { checkLattice, checkOkf, exportLattice, exportOkf, LOSS_DESCRIPTIONS, OKF_CHANGE_DESCRIPTIONS, type ExportFile, type Finding } from '@obsigraph/core';
 import { existingDocsDir } from '../root.mjs';
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, type Command, type Ctx } from '../cli.mjs';
-import { createFormatter, DEFAULT_STYLE_OPTIONS, formatFinding } from '../colors.mjs';
+import { createFormatter, formatFinding } from '../colors.mjs';
 import { readOkfNotes } from '../okf.mjs';
 import { Project } from '../project.mjs';
 import { walkProject } from '../walk.mjs';
@@ -63,7 +63,7 @@ function exportOkfBundle(ctx: Ctx, base: string, out: string, flags: Map<string,
   for (const e of report) lines.push(`  ${String(e.count).padStart(4)}  ${OKF_CHANGE_DESCRIPTIONS[e.kind]}${e.examples.length ? ` (e.g. ${e.examples.join(', ')})` : ''}`);
   if (errors.length) {
     // The same findings as `tg okf check`, colored the same way.
-    const fmt = createFormatter(DEFAULT_STYLE_OPTIONS, ctx.color);
+    const fmt = createFormatter(ctx.styles, ctx.color);
     lines.push('', `${fmt.error(`${errors.length} conformance error${errors.length === 1 ? '' : 's'}`)} remain:`);
     for (const f of errors.slice(0, 20)) lines.push(`  - ${formatFinding(fmt, f.file, f.line, f.message, f.messageParts)}`);
     if (errors.length > 20) lines.push(`  ... and ${errors.length - 20} more`);

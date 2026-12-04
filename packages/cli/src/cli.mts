@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs, type FlagKind } from './args.mjs';
 import { findRoot, hasProject } from './root.mjs';
-import { shouldColorize } from './colors.mjs';
+import { resolveTheme, shouldColorize, THEME_NAMES, type StyleOptions } from './colors.mjs';
 
 declare const __TG_VERSION__: string;
 export const VERSION = typeof __TG_VERSION__ === 'string' ? __TG_VERSION__ : 'dev';
@@ -49,6 +49,8 @@ export interface Ctx extends Io {
   json: boolean;
   verbose: boolean;
   color: boolean;
+  /** The styles of the theme chosen with `--theme` (`default` when none is); commands format through them. */
+  styles: StyleOptions;
 }
 
 export interface Command {
@@ -61,7 +63,7 @@ export interface Command {
   run(ctx: Ctx, args: string[], flags: Map<string, string | true>): Promise<number> | number;
 }
 
-const GLOBAL_FLAGS: Record<string, FlagKind> = { dir: 'string', json: 'bool', 'no-color': 'bool', verbose: 'bool', help: 'bool', h: 'bool', version: 'bool', V: 'bool' };
+const GLOBAL_FLAGS: Record<string, FlagKind> = { dir: 'string', json: 'bool', 'no-color': 'bool', theme: 'string', verbose: 'bool', help: 'bool', h: 'bool', version: 'bool', V: 'bool' };
 
 const registry: Command[] = [];
 
@@ -85,6 +87,7 @@ export function helpText(): string {
     '  --dir <path>   project root (default: nearest lat.md/, tg.md/ or .tg/ above the cwd)',
     '  --json         machine-readable output',
     '  --no-color     disable color',
+    `  --theme <name> color theme: ${THEME_NAMES.join(', ')} (default: default)`,
     '  --verbose      extra diagnostics',
     '  -V, --version  print the version',
     '  -h, --help     show help',
@@ -137,6 +140,11 @@ export async function run(argv: string[], io: Io): Promise<number> {
         return EXIT_ERROR;
       }
     }
+    const theme = parsed.flags.get('theme') ?? 'default';
+    if (typeof theme !== 'string' || !THEME_NAMES.includes(theme)) {
+      io.err(`unknown theme ${typeof theme === 'string' ? `"${theme}"` : '(none given)'}; choose one of: ${THEME_NAMES.join(', ')}\n`);
+      return EXIT_ERROR;
+    }
     const color = shouldColorize(parsed.flags.has('no-color'), io.isTTY === true, io.env);
     const ctx: Ctx = {
       ...io,
@@ -144,6 +152,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       json: parsed.flags.has('json'),
       verbose: parsed.flags.has('verbose'),
       color,
+      styles: resolveTheme(theme),
       // Pickers draw their own styling, so they get the same color decision as the command's output.
       ...(io.choose ? { choose: (title, items) => io.choose!(title, items, { color }) } : {}),
       ...(io.select ? { select: (title, items) => io.select!(title, items, { color }) } : {}),
@@ -155,8 +164,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
   }
 }
 
-// `--dir x check`: x is a flag value, not the command.
+// `--dir x check`, `--theme x check`: x is a flag value, not the command.
 function isFlagValue(argv: string[], a: string): boolean {
   const i = argv.indexOf(a);
-  return i > 0 && argv[i - 1] === '--dir';
+  return i > 0 && (argv[i - 1] === '--dir' || argv[i - 1] === '--theme');
 }
