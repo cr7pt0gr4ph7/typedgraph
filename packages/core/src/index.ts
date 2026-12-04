@@ -44,6 +44,8 @@ export {
   schemaSetFromNotes,
   schemasFromGraph,
   subtypesOf,
+  BUILTIN_TYPES,
+  isKnownType,
   templatePath,
   TGS_NAMESPACE,
   TGS_FORMER_NAMESPACES,
