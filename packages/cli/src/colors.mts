@@ -145,7 +145,7 @@ export const BASE_STYLE_OPTIONS: StyleOptions = {
   diffRemoved: 'error',
 };
 
-const STANDARD_STYLE_OPTIONS: StyleOptions = {
+export const DEFAULT_STYLE_OPTIONS: StyleOptions = {
   ...BASE_STYLE_OPTIONS,
   instructions: ['white'],
   number: ['blue'],
@@ -219,7 +219,17 @@ const MONOCHROME_STYLE_OPTIONS: StyleOptions = {
   diffHunk: ['cyan'],
 };
 
-export const DEFAULT_STYLE_OPTIONS: StyleOptions = MONOCHROME_STYLE_OPTIONS;
+const DEFAULT_THEMES = {
+  default: DEFAULT_STYLE_OPTIONS,
+  monochrome: MONOCHROME_STYLE_OPTIONS,
+} satisfies Record<string, StyleOptions>;
+
+export function resolveTheme(theme: string): StyleOptions {
+  if (Object.hasOwn(DEFAULT_THEMES, theme)) {
+    return DEFAULT_THEMES[theme as keyof typeof DEFAULT_THEMES];
+  }
+  throw new Error(`Unknown theme: ${theme}`);
+}
 
 export function resolveStyleOption(styleOptions: StyleOptions, key: StyleKey): TextStyle[] {
   const recursionLimit = 10;
