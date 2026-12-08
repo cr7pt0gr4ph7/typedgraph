@@ -4,7 +4,7 @@ import type { Diagnostic } from '../edges/parse.js';
 import { EmbedIndex } from '../embeds/embeds.js';
 import { Graph, type NoteInput } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
-import { DEFAULT_SCHEMA_FOLDER, isSchemaPath, readSchemaNote, schemaSetFromNotes, schemasFromGraph, validateSchemas, type SchemaSet } from '../schema/schema.js';
+import { DEFAULT_SCHEMA_FOLDER, isSchemaPath, normalizeFolder, readSchemaNote, schemaSetFromNotes, schemasFromGraph, validateSchemas, type SchemaSet } from '../schema/schema.js';
 import { styleSourcesFromSchemas, type IconCheck } from '../style/style.js';
 import { noteDocumentDiagnostics } from '../elements/validate.js';
 
@@ -23,8 +23,8 @@ export interface VaultFinding {
   messageParts?: MessagePart[];
 }
 
-/** Declaration problems make the schema unusable; everything else is advisory. */
-const ERROR_CODES = new Set(['invalid-declaration', 'unsupported-version', 'duplicate-declaration', 'unknown-base-type', 'inheritance-cycle', 'property-conflict', 'abstract-type', 'inverse-conflict']);
+/** Declaration problems and a missing ontology make the schema unusable; everything else is advisory. */
+const ERROR_CODES = new Set(['invalid-declaration', 'unsupported-version', 'duplicate-declaration', 'unknown-base-type', 'inheritance-cycle', 'property-conflict', 'abstract-type', 'inverse-conflict', 'missing-ontology']);
 
 /** Codes whose line always points into the note body, even line 0. */
 const LINE_CODES = new Set(['edge-syntax', 'embed', 'annotation', 'lat-link', 'ambiguous-link', 'adoc-include', 'adoc-visible-edge', 'too-many-elements', 'missing-attribute', 'attribute-value-not-allowed', 'unclosed-element']);
@@ -47,6 +47,27 @@ export function toFindings(diagnostics: readonly Diagnostic[]): VaultFinding[] {
       (a, b) =>
         (a.path ?? '').localeCompare(b.path ?? '') || (a.line ?? 0) - (b.line ?? 0) || a.code.localeCompare(b.code) || a.message.localeCompare(b.message),
     );
+}
+
+/** Finding code when the schema folder gives no schema notes, so there is no ontology to validate against. */
+export const MISSING_ONTOLOGY = 'missing-ontology';
+
+/** The "No ontology declared" message of `tg ontology` for a schema folder without schema notes. */
+export function noOntologyMessage(folder: string): string {
+  const name = normalizeFolder(folder) || './';
+  return `No ontology declared: ${name} has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to ${name}.`;
+}
+
+/**
+ * The `missing-ontology` error on the schema folder when no note lies directly
+ * in it as a markdown schema note (the folder is missing, is not a directory
+ * or holds none); null when there is at least one.
+ */
+// @tg: implements:: [[openspec:tg-validate#Missing ontology]]
+// @tg: implements:: [[cli#Code ontology#Schema folder required]] {since: "2026-12-08"}
+function missingOntologyFinding(notes: readonly NoteInput[], folder: string): VaultFinding | null {
+  if (notes.some((n) => isSchemaPath(n.path, folder))) return null;
+  return { code: MISSING_ONTOLOGY, severity: severityOf(MISSING_ONTOLOGY), path: normalizeFolder(folder).replace(/\/$/, '') || '.', line: null, message: noOntologyMessage(folder) };
 }
 
 export interface DiagnosticSources {
@@ -80,11 +101,21 @@ export interface ValidateOptions {
   parseYaml?: YamlParser;
 }
 
-/** Validate parsed vault notes against their schema notes; never changes them. */
+/**
+ * Validate parsed vault notes against their schema notes; never changes them.
+ * Without schema notes the first finding is a `missing-ontology` error on the
+ * schema folder, also with `schemaOnly`.
+ */
 // @tg: implements:: [[openspec:tg-validate#Validate a vault]]
 // @tg: implements:: [[openspec:tg-validate#Selecting findings]]
+// @tg: implements:: [[openspec:tg-validate#Missing ontology]]
 export function validateVault(notes: readonly NoteInput[], options: ValidateOptions = {}): VaultFinding[] {
   const folder = options.schemaFolder ?? DEFAULT_SCHEMA_FOLDER;
+  const missing = missingOntologyFinding(notes, folder);
+  return missing ? [missing, ...vaultFindings(notes, folder, options)] : vaultFindings(notes, folder, options);
+}
+
+function vaultFindings(notes: readonly NoteInput[], folder: string, options: ValidateOptions): VaultFinding[] {
   if (options.schemaOnly) {
     const schemaNotes = notes.filter((n) => isSchemaPath(n.path, folder)).map((n) => readSchemaNote(n.path, n.frontmatter));
     return toFindings(schemaSetFromNotes(schemaNotes).diagnostics);
