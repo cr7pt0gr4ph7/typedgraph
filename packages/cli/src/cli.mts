@@ -35,6 +35,7 @@ export const GLOBAL_FLAGS = flags({
   json: { kind: 'bool', description: 'machine-readable output' },
   color: { kind: 'optional-bool', description: 'color output, over NO_COLOR and FORCE_COLOR (default: only at a terminal)' },
   theme: { kind: 'string', placeholder: 'name', default: 'default', description: `color theme: ${THEME_NAMES.join(', ')} (default: default), or the path of a theme file (./my-theme.json)` },
+  interactive: { kind: 'optional-bool', description: 'ask questions in the terminal (default: when stdin and stdout are a terminal)' },
   verbose: { kind: 'bool', description: 'extra diagnostics' },
   version: VERSION_FLAG,
   V: VERSION_FLAG,
@@ -111,16 +112,21 @@ export async function run(argv: string[], io: Io): Promise<number> {
       return EXIT_ERROR;
     }
     const color = shouldColorize(parsed.flags.get('color'), io.isTTY === true, io.env);
+    // Prompts reach a command only when it is interactive: --[no-]interactive, else the host's guess.
+    const interactive = parsed.flags.get('interactive') ?? io.interactive;
+    const { ask, choose, select, ...rest } = io;
     const ctx: Ctx = {
-      ...io,
+      ...rest,
+      interactive,
       root: root ?? resolve(io.cwd),
       json: parsed.flags.get('json'),
       verbose: parsed.flags.get('verbose'),
       color,
       fmt: createFormatter(styles, color),
+      ...(interactive && ask ? { ask } : {}),
       // Pickers draw their own styling, so they get the same color decision as the command's output.
-      ...(io.choose ? { choose: (title, items) => io.choose!(title, items, { color }) } : {}),
-      ...(io.select ? { select: (title, items) => io.select!(title, items, { color }) } : {}),
+      ...(interactive && choose ? { choose: (title, items) => choose(title, items, { color }) } : {}),
+      ...(interactive && select ? { select: (title, items) => select(title, items, { color }) } : {}),
     };
     return await command.run(ctx, parsed.positionals.slice(runs + 1), parsed.flags);
   } catch (e) {
