@@ -33,7 +33,7 @@ const VERSION_FLAG = flag({ kind: 'bool', description: 'print the version' });
 export const GLOBAL_FLAGS = flags({
   dir: { kind: 'string', placeholder: 'path', description: 'project root (default: nearest lat.md/, tg.md/ or .tg/ above the cwd)' },
   json: { kind: 'bool', description: 'machine-readable output' },
-  'no-color': { kind: 'bool', description: 'disable color' },
+  color: { kind: 'optional-bool', description: 'color output, over NO_COLOR and FORCE_COLOR (default: only at a terminal)' },
   theme: { kind: 'string', placeholder: 'name', default: 'default', description: `color theme: ${THEME_NAMES.join(', ')} (default: default), or the path of a theme file (./my-theme.json)` },
   verbose: { kind: 'bool', description: 'extra diagnostics' },
   version: VERSION_FLAG,
@@ -110,7 +110,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       io.err(`unknown theme ${named}; choose one of: ${THEME_NAMES.join(', ')}, or give a theme file as a path starting with ./, ../ or / (such as ./${file})\n`);
       return EXIT_ERROR;
     }
-    const color = shouldColorize(parsed.flags.has('no-color'), io.isTTY === true, io.env);
+    const color = shouldColorize(parsed.flags.get('color'), io.isTTY === true, io.env);
     const ctx: Ctx = {
       ...io,
       root: root ?? resolve(io.cwd),

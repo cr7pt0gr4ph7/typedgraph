@@ -3,6 +3,9 @@
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
 ## Unreleased
+### Changed
+- **`--[no-]color` replaces `--no-color`.** `--color` turns color on where it would otherwise be off, such as output piped to a file or with `NO_COLOR` or `FORCE_COLOR=0` set; `--no-color` still turns it off. With both, the last one written wins. Without either, `NO_COLOR`, `FORCE_COLOR` and the terminal check decide as before.
+
 ### Docs
 - New article, *The change loop*: `tg context`, `impact`, `drift`, `record`, `link`, `review` and the GitHub Action, with real output, why each exists and how to use it.
 
