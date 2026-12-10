@@ -25,9 +25,11 @@ function repeats(info: FlagInfo): string {
 /**
  * A string or choice option's value in help and usage: `placeholderRaw` as is, else `<placeholder>`, else `choice|choice`, else its default as is,
  * else `<value>`, followed by `[,...]` when it has a separator; nothing for a bool. The value of an option is
- * always required once the option is given, so choices are never bracketed.
+ * always required once the option is given, so choices are never bracketed, except for a choice-bool, whose value
+ * is optional and follows an `=` in brackets (`--json[=pretty|compact|minify]`).
  */
 function optionValue(info: FlagInfo): string {
+  if (info.kind === 'choice-bool') return `[=${info.placeholderRaw ?? (info.placeholder !== undefined ? `<${info.placeholder}>` : info.choices!.join('|'))}]`;
   if (info.kind !== 'string' && info.kind !== 'choice') return '';
   const value = info.placeholderRaw ?? (info.placeholder !== undefined ? `<${info.placeholder}>` : info.choices ? info.choices.join('|') : (info.default ?? '<value>'));
   return ` ${value}${repeats(info)}`;
