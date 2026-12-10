@@ -1,5 +1,5 @@
 import { qualifiedGroup, specEntries, traceRequirements, type RequirementTrace, type TraceLink } from '@typedgraph/core';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson } from '../cli.mjs';
 import { type Formatter, type StyleOptions } from '../colors.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 
@@ -62,7 +62,7 @@ export const trace = command({
     const exit = flags.get('strict') && failing ? EXIT_FINDINGS : EXIT_OK;
 
     if (ctx.json) {
-      ctx.out(`${JSON.stringify(rows.map((r) => ({ ...r, requirement: { ...r.requirement, scenarios: undefined } })), null, 2)}\n`);
+      ctx.out(`${toJson(rows.map((r) => ({ ...r, requirement: { ...r.requirement, scenarios: undefined } })))}\n`);
       return exit;
     }
     // Colors only wrap pieces of each line, so without them the text is unchanged.

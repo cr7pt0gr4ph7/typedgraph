@@ -1,4 +1,4 @@
-import { command, EXIT_ERROR, EXIT_OK, register } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_OK, register, toJson } from '../cli.mjs';
 import { computeContext, contextMarkdown, ContextInputError, type Context } from '../context.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 
@@ -44,7 +44,7 @@ export const context = command({
       throw e;
     }
     const json = ctx.json || flags.get('format') === 'json';
-    ctx.out(json ? `${JSON.stringify(c, null, 2)}\n` : contextMarkdown(c, c.targets));
+    ctx.out(json ? `${toJson(c)}\n` : contextMarkdown(c, c.targets));
     return EXIT_OK;
   },
 });
