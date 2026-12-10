@@ -48,11 +48,15 @@ A command that reports findings exits 1, distinct from exit 2 for usage and inte
 
 Under `--json`, `section`, `refs`, `locate`, `expand`, `search` and `edges` print exactly one JSON document when nothing matches or a ref fails, and still exit 1.
 
-Under `--json=minify` each of them prints the same document on one line.
+These commands minify by default, so each document is one line; under `--json=pretty` each prints the same document indented.
 
 ### JSON formats
 
 `--json`, `--json=pretty` and `--json=true` indent the document, `--json=minify` and `--json=compact` print it on one line, `--json=off` turns JSON off, and `--json=yaml` exits 2.
+
+### Minified by default
+
+A command that declares `json: jsonFlag('minify')` reads `--json` alone, and no `--json`, as `minify`, still indents under `--json=pretty`, and lists `--json` among its own options.
 
 ## Help
 

@@ -1,3 +1,5 @@
+import { flag } from './args.mjs';
+
 /** How `--json` output is laid out: `pretty` indents, `minify` has no whitespace, `compact` is `minify` for now. */
 export type JsonFormat = 'pretty' | 'compact' | 'minify';
 
@@ -13,3 +15,17 @@ export const JSON_FORMATS = ['pretty', 'compact', 'minify'] as const satisfies r
 // @tg: implements:: [[openspec:tg-cli#Output and exit codes]]
 export const toJson = (value: unknown, format: JsonFormat = 'pretty'): string =>
   JSON.stringify(value, (key, v: unknown) => (key === 'messageParts' ? undefined : v), format === 'pretty' ? 2 : undefined);
+
+/**
+ * The `--json` option, `--json` alone meaning `defaultChoice`. The global one means `pretty`; a command whose output
+ * scripts and agents read line by line declares its own with `minify` (`tg locate`, `tg search`, `tg cypher`).
+ */
+// @tg: implements:: [[cli#JSON output]]
+export const jsonFlag = <const D extends JsonFormat>(defaultChoice: D) =>
+  flag({
+    kind: 'choice-bool',
+    choices: JSON_FORMATS,
+    defaultChoice,
+    placeholder: 'format',
+    description: `machine-readable output: ${defaultChoice} (the default), ${JSON_FORMATS.filter((f) => f !== defaultChoice).join(' or ')}`,
+  });

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { buildSearchDocs, exactMatches, LexicalIndex, rankSections, vectorRank, type RankedHit } from '@typedgraph/core';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { embedConfig, VectorCache, type EmbedConfig } from '../embed.mjs';
 import { NoLatDir, Project } from '../project.mjs';
@@ -25,6 +25,7 @@ export const search = command({
   summary: 'Search sections: lexical by default, hybrid when embeddings are configured',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'what to search for (words are joined)' }],
   flags: {
+    json: jsonFlag('minify'),
     limit: { kind: 'int', placeholder: 'N', description: 'number of results' },
     lexical: { kind: 'bool', description: 'skip embeddings and rank lexically only' },
   },

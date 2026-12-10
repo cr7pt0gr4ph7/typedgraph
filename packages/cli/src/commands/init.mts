@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { CONFIG_FILE, configFolder, DEFAULT_TEMPLATES_FOLDER, folderClash, readConfig, resolveSchemaFolder, resolveTemplatesFolder, TG_GITIGNORE, withConfig, SCHEMA_FOLDER_FLAG, TEMPLATES_FOLDER_FLAG } from '../config.mjs';
 import { walkProject } from '../walk.mjs';
-import { command, EXIT_ERROR, EXIT_OK, flags, register, type Ctx, type ParsedFlags, toJson } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_OK, flags, register, type Ctx, type ParsedFlags, toJson, jsonFlag } from '../cli.mjs';
 import { unifiedDiff } from '../diff.mjs';
 import { DOCS_DIRS, existingDocsDir, type DocsDir } from '../root.mjs';
 import { DEFAULT_SCHEMA_FOLDER, parseMarkdown, type SpecFrameworkId } from '@typedgraph/core';
@@ -594,6 +594,7 @@ async function chooseDocs(ctx: Ctx, root: string, flag: string | undefined, ask:
 }
 
 const INIT_FLAGS = flags({
+  json: jsonFlag('minify'),
   agent: { kind: 'choice', separator: ',', choices: AGENT_IDS, description: 'comma-separated agents to set up (default: detected)', errorMessage: (v, f) => `unknown agent "${v}"; expected one or more of ${f.choices?.join(', ')}` },
   only: { kind: 'choice', separator: ',', choices: PART_IDS, hiddenChoices: PART_ALIAS_IDS, description: 'set up only these comma-separated parts', errorMessage: (v) => `unknown part "${v}" for --only; expected ${PART_IDS.join(', ')}, comma-separated` },
   skip: { kind: 'choice', separator: ',', choices: PART_IDS, hiddenChoices: PART_ALIAS_IDS, description: 'set up every part except these comma-separated ones', errorMessage: (v) => `unknown part "${v}" for --skip; expected ${PART_IDS.join(', ')}, comma-separated`  },

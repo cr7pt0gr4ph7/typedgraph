@@ -32,7 +32,10 @@ export interface Ctx extends Io {
   root: string;
   /** Whether `--json` was given, in any of its formats. */
   json: boolean;
-  /** The format `--json=<format>` chose, `pretty` when `--json` came alone or not at all (`--format json` uses it too); pass it to `toJson`. */
+  /**
+   * The format `--json=<format>` chose; when `--json` came alone or not at all, the `defaultChoice` of the command's
+   * `json` option (`pretty` for the global one). `--format json` uses it too; pass it to `toJson`.
+   */
   jsonFormat: JsonFormat;
   verbose: boolean;
   color: boolean;

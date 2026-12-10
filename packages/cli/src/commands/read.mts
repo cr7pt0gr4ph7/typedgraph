@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { lookupSymbol, type FindMatch, type LatIndex, type Section } from '@typedgraph/core';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 
@@ -58,6 +58,7 @@ export const locate = command({
   name: 'locate',
   summary: 'Find sections by id, short id or fuzzy name',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section id, short id or name (words are joined)' }],
+  flags: { json: jsonFlag('minify') },
   run(ctx, args) {
     const project = open(ctx);
     if (!project) return EXIT_ERROR;
@@ -89,6 +90,7 @@ export const section = command({
   name: 'section',
   summary: 'Show a section with its content, outgoing references and incoming references',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section id, short id or name (words are joined)' }],
+  flags: { json: jsonFlag('minify') },
   run(ctx, args) {
     const project = open(ctx);
     if (!project) return EXIT_ERROR;
@@ -146,6 +148,7 @@ export const refs = command({
   summary: 'Find sections and code that reference a section',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section whose references to find (words are joined)' }],
   flags: {
+    json: jsonFlag('minify'),
     scope: { kind: 'choice', choices: ['md', 'code', 'md+code'], description: 'where to look for references (default: md+code)' },
   },
   run(ctx, args, flags) {
@@ -189,6 +192,7 @@ export const expand = command({
   summary: 'Expand [[refs]] in text to section locations',
   args: [{ name: 'text', kind: 'string', variadic: true, description: 'text with [[refs]] to expand (words are joined; or --stdin)' }],
   flags: {
+    json: jsonFlag('minify'),
     stdin: { kind: 'bool', description: 'read the text from standard input' },
   },
   run(ctx, args, flags) {

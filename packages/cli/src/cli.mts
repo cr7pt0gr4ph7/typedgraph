@@ -5,13 +5,13 @@ import { findRoot, hasProject } from './root.mjs';
 import { createFormatter, isThemePath, loadThemeFile, resolveTheme, shouldColorize, THEME_NAMES, type StyleOptions } from './colors.mjs';
 import { globalRegistry } from './cli/registry.mjs';
 import { Ctx, Io } from './cli/context.mjs';
-import { JSON_FORMATS } from './cli/json.mjs';
+import { jsonFlag } from './cli/json.mjs';
 import { Command } from './cli/command.mjs';
 
 export { flag, flags, type ArgInfo, type FlagInfo, type ParsedFlags, type ParsedArgs } from './cli/args.mjs';
 export { command, type Command } from './cli/command.mjs';
 export type { Ctx, Io } from './cli/context.mjs';
-export { JSON_FORMATS, toJson, type JsonFormat } from './cli/json.mjs';
+export { JSON_FORMATS, jsonFlag, toJson, type JsonFormat } from './cli/json.mjs';
 export { commands, register } from './cli/registry.mjs';
 
 declare const __TG_VERSION__: string;
@@ -28,7 +28,7 @@ const VERSION_FLAG = flag({ kind: 'bool', description: 'print the version' });
 
 export const GLOBAL_FLAGS = flags({
   dir: { kind: 'string', placeholder: 'path', description: 'project root (default: nearest lat.md/, tg.md/ or .tg/ above the cwd)' },
-  json: { kind: 'choice-bool', choices: JSON_FORMATS, defaultChoice: 'pretty', placeholder: 'format', description: 'machine-readable output: pretty (the default), compact or minify' },
+  json: jsonFlag('pretty'),
   'no-color': { kind: 'bool', description: 'disable color' },
   theme: { kind: 'string', placeholder: 'name', default: 'default', description: `color theme: ${THEME_NAMES.join(', ')} (default: default), or the path of a theme file (./my-theme.json)` },
   verbose: { kind: 'bool', description: 'extra diagnostics' },
@@ -48,7 +48,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
     // The nearest command on the path that runs; its options are the ones parsed.
     let runs = path.length - 1;
     while (runs >= 0 && !path[runs]!.run) runs--;
-    const parsed = parseArgs(argv, { ...GLOBAL_FLAGS, ...(path[runs === -1 ? path.length - 1 : runs]?.flags ?? {}) });
+    const spec = { ...GLOBAL_FLAGS, ...(path[runs === -1 ? path.length - 1 : runs]?.flags ?? {}) };
+    const parsed = parseArgs(argv, spec);
     if (parsed.flags.get('version') || parsed.flags.get('V')) {
       io.out(`${VERSION}\n`);
       return EXIT_OK;
@@ -111,7 +112,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
       ...io,
       root: root ?? resolve(io.cwd),
       json: parsed.flags.get('json') !== undefined,
-      jsonFormat: parsed.flags.get('json') ?? 'pretty',
+      // Not given, the format is what `--json` alone would mean for this command (`--format json` uses it).
+      jsonFormat: parsed.flags.get('json') ?? spec.json.defaultChoice ?? 'pretty',
       verbose: parsed.flags.get('verbose'),
       color,
       fmt: createFormatter(styles, color),

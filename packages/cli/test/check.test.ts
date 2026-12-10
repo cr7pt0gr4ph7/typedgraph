@@ -87,11 +87,11 @@ it('prints exactly one JSON document and exits 1 when nothing matches under --js
     const r = await tg(SEEDED, ...args, '--json');
     expect(r.code, args.join(' ')).toBe(1);
     expect(() => JSON.parse(r.out), args.join(' ')).not.toThrow();
-    // Pretty by default; minified, the one document is one line.
-    const minified = await tg(SEEDED, ...args, '--json=minify');
-    expect(minified.code, args.join(' ')).toBe(1);
-    expect(JSON.parse(minified.out), args.join(' ')).toEqual(JSON.parse(r.out));
-    expect(minified.out.trim().split('\n'), args.join(' ')).toHaveLength(1);
+    // These commands minify by default, so the one document is one line; --json=pretty indents the same document.
+    expect(r.out.trim().split('\n'), args.join(' ')).toHaveLength(1);
+    const pretty = await tg(SEEDED, ...args, '--json=pretty');
+    expect(pretty.code, args.join(' ')).toBe(1);
+    expect(pretty.out, args.join(' ')).toBe(`${JSON.stringify(JSON.parse(r.out), null, 2)}\n`);
   }
   const section = JSON.parse((await tg(SEEDED, 'section', 'no-such#Section', '--json')).out);
   expect(section).toMatchObject({ query: 'no-such#Section', found: false });

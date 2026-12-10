@@ -26,6 +26,7 @@ export interface Command {
   run?(ctx: Ctx, args: string[], flags: Map<string, string | true>): Promise<number> | number;
 }
 
+/** A command's own declaration of a global option replaces the global one, in parsing and in the types of `run`'s flags. */
 export function command<
   const A extends ArgInfo[],
   const F extends Record<string, FlagInfo>,
@@ -33,7 +34,7 @@ export function command<
   command: Omit<Command, "args" | "flags" | "run"> & {
     args?: A;
     flags?: F;
-    run?(ctx: Ctx, args: string[], flags: NoInfer<ParsedFlags<F & typeof GLOBAL_FLAGS>>): Promise<number> | number;
+    run?(ctx: Ctx, args: string[], flags: NoInfer<ParsedFlags<F & Omit<typeof GLOBAL_FLAGS, keyof F>>>): Promise<number> | number;
   }
 ): (Omit<Command, "args" | "flags"> & { args: A; flags: F; }) {
   return {

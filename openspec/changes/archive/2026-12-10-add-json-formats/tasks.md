@@ -2,6 +2,7 @@
 
 - [x] 1.1 Declare the global `--json` as a choice-bool over `pretty`, `compact` and `minify`; pass `Ctx.jsonFormat`
 - [x] 1.2 Print every command's JSON through `toJson(value, ctx.jsonFormat)`; run MCP tools with `--json=compact`
+- [x] 1.3 Keep one-line output for the commands that printed it, with their own `json: jsonFlag('minify')`
 
 ## 2. Tests and docs
 
