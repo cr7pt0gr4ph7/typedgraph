@@ -229,7 +229,7 @@ export const upgrade = command({
     if (update.relaunched !== null) return update.relaunched;
     const setup = detectSetup(root, schema.folder, templates.folder);
     if (!setup.parts.length) {
-      if (ctx.json) ctx.out(`${toJson({ root, version: ctx.version ?? VERSION, latest: update.latest, setup: null, changes: [], notes: update.notes }, 'minify')}\n`);
+      if (ctx.json) ctx.out(`${toJson({ root, version: ctx.version ?? VERSION, latest: update.latest, setup: null, changes: [], notes: update.notes }, ctx.jsonFormat)}\n`);
       else ctx.out(`${basename(root)} has no tg setup to upgrade; run tg init.\n`);
       return EXIT_OK;
     }
@@ -239,7 +239,7 @@ export const upgrade = command({
     let write = !dryRun;
     if (ctx.json) {
       ctx.out(
-        `${toJson({ root, version: ctx.version ?? VERSION, latest: update.latest, write, setup: { agents: setup.agents.map((a) => a.id), parts: setup.parts, docs: setup.docs, specs: setup.specs, schemaFolder: setup.schemaFolder, templatesFolder: setup.templatesFolder }, changes: plan.changes.map((c) => ({ path: c.path, created: c.before === null })), ontology: plan.ontology, notes }, 'minify')}\n`,
+        `${toJson({ root, version: ctx.version ?? VERSION, latest: update.latest, write, setup: { agents: setup.agents.map((a) => a.id), parts: setup.parts, docs: setup.docs, specs: setup.specs, schemaFolder: setup.schemaFolder, templatesFolder: setup.templatesFolder }, changes: plan.changes.map((c) => ({ path: c.path, created: c.before === null })), ontology: plan.ontology, notes }, ctx.jsonFormat)}\n`,
       );
     } else if (!plan.changes.length) {
       for (const n of notes) ctx.out(`Note: ${n}\n`);

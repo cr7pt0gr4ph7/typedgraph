@@ -67,7 +67,7 @@ export const search = command({
     }
     if (ctx.json) {
       const out = hits.map((h) => ({ id: h.id, score: h.score, file: h.doc.file, startLine: h.doc.startLine, endLine: h.doc.endLine, summary: h.doc.summary, tier: h.tier, ranks: h.ranks, ...(h.similarity === undefined ? {} : { similarity: h.similarity }) }));
-      ctx.out(`${toJson({ mode, notice, query, hits: out }, 'minify')}\n`);
+      ctx.out(`${toJson({ mode, notice, query, hits: out }, ctx.jsonFormat)}\n`);
       return hits.length ? EXIT_OK : EXIT_FINDINGS;
     }
     if (!hits.length) {

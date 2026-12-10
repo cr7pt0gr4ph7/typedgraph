@@ -661,7 +661,7 @@ export const init = command({
     const write = !flags.get('dry-run');
     const files = `${changes.length} file${changes.length === 1 ? '' : 's'}`;
     if (ctx.json) {
-      ctx.out(`${toJson({ root, write, agents: agents.map((a) => a.id), parts, integrations, docs: docs.dir, schemaFolder: schema.folder, templatesFolder: templates.folder, specs, installed: install.installed, changes: changes.map((c) => ({ path: c.path, created: c.before === null })), notes }, 'minify')}\n`);
+      ctx.out(`${toJson({ root, write, agents: agents.map((a) => a.id), parts, integrations, docs: docs.dir, schemaFolder: schema.folder, templatesFolder: templates.folder, specs, installed: install.installed, changes: changes.map((c) => ({ path: c.path, created: c.before === null })), notes }, ctx.jsonFormat)}\n`);
     } else if (!changes.length) {
       ctx.out(`${basename(root)} is already set up; nothing to change.\n`);
     } else if (!write) {

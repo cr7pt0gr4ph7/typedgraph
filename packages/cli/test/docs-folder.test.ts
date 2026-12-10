@@ -55,7 +55,7 @@ it('finds the root of a tg.md project from a subdirectory', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Docs folder#tg.md sections]]
 it('reads sections, ids, index and annotations from tg.md', async () => {
   const dir = project({ ...TG_DOCS, 'src/login.ts': `// ${LAT} [[auth#Login]]\nexport function login() {}\n` });
-  const section = await tg(dir, ['section', 'auth#Login', '--json']);
+  const section = await tg(dir, ['section', 'auth#Login', '--json=minify']);
   expect(section.out).toContain('"id":"tg.md/auth#Auth#Login"');
   const check = await tg(dir, ['check']);
   expect(check.out).toContain('All checks passed');

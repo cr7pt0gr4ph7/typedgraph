@@ -65,7 +65,7 @@ export const cypher = command({
       throw e;
     }
     if (ctx.json) {
-      ctx.out(`${toJson(resultToJson(result), 'minify')}\n`);
+      ctx.out(`${toJson(resultToJson(result), ctx.jsonFormat)}\n`);
       return EXIT_OK;
     }
     const cols = result.columns.map((c) => c.name);
@@ -119,7 +119,7 @@ export const edges = command({
     );
     const out = rows.filter((r) => (typeof type !== 'string' || r.type === type) && (typeof to !== 'string' || r.target.toLowerCase().includes(to.toLowerCase())) && (typeof file !== 'string' || r.source.startsWith(file)));
     if (ctx.json) {
-      ctx.out(`${toJson(out, 'minify')}\n`);
+      ctx.out(`${toJson(out, ctx.jsonFormat)}\n`);
       return out.length ? EXIT_OK : EXIT_FINDINGS;
     }
     if (!out.length) {

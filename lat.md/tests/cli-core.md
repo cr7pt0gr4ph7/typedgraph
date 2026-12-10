@@ -48,6 +48,12 @@ A command that reports findings exits 1, distinct from exit 2 for usage and inte
 
 Under `--json`, `section`, `refs`, `locate`, `expand`, `search` and `edges` print exactly one JSON document when nothing matches or a ref fails, and still exit 1.
 
+Under `--json=minify` each of them prints the same document on one line.
+
+### JSON formats
+
+`--json`, `--json=pretty` and `--json=true` indent the document, `--json=minify` and `--json=compact` print it on one line, `--json=off` turns JSON off, and `--json=yaml` exits 2.
+
 ## Help
 
 `tg --help`, `tg <command> --help` and `tg help <command>` describe the commands and their options, as [[cli#Help]] says.
