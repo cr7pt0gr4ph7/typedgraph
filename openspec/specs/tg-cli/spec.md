@@ -460,6 +460,17 @@ A typed edge line in a section of the docs folder, of the form `type:: [[target]
 - **WHEN** `tg ontology` runs in a project without a `Types/` folder
 - **THEN** it reports that no ontology is declared, names `tg init` to install one, and exits 0
 
+### Requirement: Ontology schema files
+`tg ontology files` (also `tg ontology file`) `[--schema-folder Types] [--json]` SHALL print only the schema notes directly in the schema folder, one per line in file name order, each as its path followed by how many types and edge types it declares, in the form `Types/core-types.md (0 types, 3 edge types)`. `--json` SHALL give `{folder, files}` with the same list as `tg ontology --json`. With no schema notes it SHALL say so and exit 0. It SHALL NOT need a `lat.md/` folder.
+
+#### Scenario: Schema files printed
+- **WHEN** `tg ontology files` runs with three schema notes in `Types/`, one of which declares only an edge type
+- **THEN** it prints exactly three lines, such as `Types/links.md (0 types, 1 edge type)`, with no header, and exits 0
+
+#### Scenario: No schema notes
+- **WHEN** `tg ontology files` runs in a project without a `Types/` folder
+- **THEN** it reports that there are no schema notes and exits 0
+
 ### Requirement: Ontology check
 `tg ontology check [--schema-folder Types] [--json]` SHALL report every typed edge in docs and in code annotations whose type the ontology does not declare, with the closest declared name as a suggestion; every edge whose source or target carries types and none of them is allowed by the edge type's `from` or `to`; every edge property the edge type does not declare or whose value is outside its allowed values; every `unknown-type` in the schema notes; and every doc file typed with a type the ontology does not declare, once per file and type, with the closest declared name as a suggestion. `references`, `contains` and edges written by `@lat:` comments SHALL NOT be reported. It SHALL exit 0 without findings and 1 with findings, and SHALL report nothing when the project declares no ontology.
 

@@ -43,6 +43,14 @@ Without schema notes the listing says no ontology is declared, points at `tg ini
 
 A type's aliases appear in the text and JSON listings, and a doc file typed with an alias is checked and queried as the primary type.
 
+## Ontology schema files
+
+`tg ontology files` prints the schema notes alone.
+
+### Schema files printed
+
+One line per schema note with its type and edge type counts and nothing else, under `files` and its alias `file`, the JSON form giving `folder` and `files`; without schema notes it says so and exits 0.
+
 ## Ontology check
 
 `tg ontology check` compares written typed edges with the ontology.

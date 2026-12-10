@@ -32,6 +32,12 @@ function load(ctx: Ctx, flags: TypedMap<{'schema-folder'?: string}>): { set: Sch
   return { set: schemaSetFromNotes(notes.map((n) => readSchemaNote(n.path, n.frontmatter))), folder, files: notes.map((n) => n.path) };
 }
 
+/** `n things`, with the count styled as a number. */
+const counted = (fmt: Formatter<StyleOptions>, n: number, what: string) => `${fmt.number(n.toString())} ${what}${n === 1 ? '' : 's'}`;
+
+/** A schema note as `tg ontology` and `tg ontology files` list it: its path, then its counts. */
+const schemaFileLine = (fmt: Formatter<StyleOptions>, f: SchemaFile) => `${fmt.location(f.path)} (${counted(fmt, f.types, 'type')}, ${counted(fmt, f.edgeTypes, 'edge type')})`;
+
 /** Every schema note read, in folder order, with the types and edge types the set took from it. */
 // @tg: implements:: [[openspec:tg-cli#Ontology listing]]
 export function schemaFiles(set: SchemaSet, paths: string[]): SchemaFile[] {
@@ -196,10 +202,9 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string, paths: string[]): num
   const { fmt } = ctx;
   const out: string[] = [];
   const files = schemaFiles(set, paths);
-  const counted = (n: number, what: string) => `${fmt.number(n.toString())} ${what}${n === 1 ? '' : 's'}`;
-  out.push(`Ontology from ${fmt.location(folder)}: ${counted(files.length, 'schema file')}, ${counted(set.schemas.size, 'type')}, ${counted(set.edgeTypes.size, 'edge type')}`);
+  out.push(`Ontology from ${fmt.location(folder)}: ${counted(fmt, files.length, 'schema file')}, ${counted(fmt, set.schemas.size, 'type')}, ${counted(fmt, set.edgeTypes.size, 'edge type')}`);
   out.push('', fmt.header('Schema files'));
-  for (const f of files) out.push(`  ${fmt.location(f.path)} (${counted(f.types, 'type')}, ${counted(f.edgeTypes, 'edge type')})`);
+  for (const f of files) out.push(`  ${schemaFileLine(fmt, f)}`);
   out.push('', fmt.nodeTypeHeading('Types'));
   let documents = false;
   for (const t of set.schemas.values()) {
@@ -240,6 +245,28 @@ function runList(ctx: Ctx, set: SchemaSet, folder: string, paths: string[]): num
   ctx.out(`${out.join('\n')}\n`);
   return EXIT_OK;
 }
+
+/** `tg ontology files`: each schema note on its own line with its counts, and nothing else. */
+// @tg: implements:: [[openspec:tg-cli#Ontology schema files]]
+function runFiles(ctx: Ctx, set: SchemaSet, folder: string, paths: string[]): number {
+  const files = schemaFiles(set, paths);
+  if (ctx.json) ctx.out(`${JSON.stringify({ folder, files }, null, 2)}\n`);
+  else if (!files.length) ctx.out(`No schema notes in ${folder}. Run tg init to install the code ontology, or add schema notes to ${folder}.\n`);
+  else ctx.out(files.map((f) => `${schemaFileLine(ctx.fmt, f)}\n`).join(''));
+  return EXIT_OK;
+}
+
+const filesCommand = command({
+  name: 'files',
+  aliases: ['file'],
+  summary: 'List the schema notes of the ontology, each with how many types and edge types it declares',
+  flags: { 'schema-folder': SCHEMA_FOLDER_FLAG },
+  exitCodes: {
+    [EXIT_OK]: 'schema files listed',
+    [EXIT_ERROR]: 'usage error or the schema folder cannot be loaded',
+  },
+  run: withOntology(runFiles),
+});
 
 export interface OntologyFinding {
   kind: 'abstract-type' | 'unknown-type' | 'unknown-edge' | 'inverse-mismatch' | 'wrong-source' | 'wrong-target' | 'undeclared-property' | 'value-not-allowed' | 'missing-element' | 'too-many-elements' | 'missing-attribute' | 'attribute-value-not-allowed' | 'unclosed-element' | 'missing-section';
@@ -395,7 +422,7 @@ function runCheck(ctx: Ctx, set: SchemaSet, folder: string): number {
 
 export const ontology = command({
   name: 'ontology',
-  summary: st`List the types and edge types of the project ontology (${st.loc('Types/')} or the configured schema folder), or check written typed edges against it`,
+  summary: st`List the types and edge types of the project ontology (${st.loc('Types/')} or the configured schema folder), list its schema files, or check written typed edges against it`,
   group: 'Ontology and schema',
   subCommands: {
     '': command({
@@ -426,6 +453,7 @@ export const ontology = command({
       },
       run: withOntology(runCheck),
     }),
+    files: filesCommand,
   },
   noProject: true,
 });

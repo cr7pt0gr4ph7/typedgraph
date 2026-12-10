@@ -126,6 +126,30 @@ it('lists each schema file with the types and edge types it declares', async () 
   ]);
 });
 
+// @tg: verifies:: [[tests/tg-ontology#Ontology schema files#Schema files printed]] {since: "2026-12-10", level: unit}
+// @lat: [[tests/tg-ontology#Ontology schema files#Schema files printed]]
+// @tg: verifies:: [[openspec:tg-cli#Ontology schema files#Schema files printed]]
+// @tg: verifies:: [[openspec:tg-cli#Ontology schema files#No schema notes]]
+it('prints only the schema files with tg ontology files', async () => {
+  const dir = project({ ...ONTOLOGY, 'Types/extra.md': '---\nschemas:\n  Risk: {}\n---\n# Extra\n\nOne more type.\n', 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
+  for (const alias of ['files', 'file']) {
+    const text = await tg(dir, ['ontology', alias]);
+    expect(text.code).toBe(0);
+    expect(text.out).toBe('Types/code-types.md (3 types, 2 edge types)\nTypes/extra.md (1 type, 0 edge types)\nTypes/links.md (0 types, 1 edge type)\n');
+  }
+  // An alias is listed in its command's own help, not as a sub-command of its own.
+  const help = await tg(dir, ['ontology', '--help']);
+  expect(help.out).toContain('ontology files ');
+  expect(help.out).not.toMatch(/ontology file\b/);
+  expect((await tg(dir, ['ontology', 'file', '--help'])).out).toContain('Aliases: file\n');
+  const o = JSON.parse((await tg(dir, ['ontology', 'files', '--json'])).out) as { folder: string; files: unknown[] };
+  expect(o.folder).toBe('Types/');
+  expect(o.files).toHaveLength(3);
+  const none = await tg(project({}), ['ontology', 'files']);
+  expect(none.code).toBe(0);
+  expect(none.out).toContain('No schema notes in Types/');
+});
+
 // @tg: verifies:: [[tests/tg-ontology#Ontology listing#No ontology]] {since: "2026-10-14", level: unit}
 // @lat: [[tests/tg-ontology#Ontology listing#No ontology]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology listing#No ontology]]
