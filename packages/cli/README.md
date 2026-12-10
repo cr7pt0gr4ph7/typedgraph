@@ -109,7 +109,7 @@ tg review --since main --approvers alice --format markdown   # the pull request 
 | Folder format, section ids, wiki links, `@lat:` comments | ✓ | Same |
 | `check` verdicts | Reference | Same findings, checked by a parity suite in CI |
 | Typed, signed links with properties | — | From code (`@tg: implements:: [[…]] {since: 2}`) and between doc sections (`- motivated_by:: [[…]]`) |
-| Ontology | — | `tg ontology` lists types and edge types; `tg ontology files` lists the schema files; `tg ontology check` validates written edges |
+| Ontology | — | `tg ontology` lists types and edge types; `tg ontology files` lists the schema files (`--plain` for scripts); `tg ontology check` validates written edges |
 | Query language | Locate, refs, search | All of those, plus openCypher over docs and code |
 | OpenSpec requirement tracing | — | `tg trace`, gap reports, OpenSpec rules and skill patches |
 | Agent setup | Claude Code, Cursor, Pi, OpenCode | Nine agents, chosen in a setup checklist |
