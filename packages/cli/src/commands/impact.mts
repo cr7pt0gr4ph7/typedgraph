@@ -49,8 +49,8 @@ export function impactText(fmt: Formatter<StyleOptions>, r: Impact): string {
   return `${lines.join('\n')}\n`;
 }
 
-// @tg: implements:: [[openspec:tg-impact#Impact command]]
-// @tg: implements:: [[openspec:tg-impact#Stable JSON output]]
+// @tg: implements:: [[openspec:tg-impact#Impact command]] {reviewed: "fp:37393a4dd3be"}
+// @tg: implements:: [[openspec:tg-impact#Stable JSON output]] {reviewed: "fp:37393a4dd3be"}
 export const impact = command({
   name: 'impact',
   summary: 'Show the requirements, decisions, constraints, tests and docs that code or a diff touches, and the coverage a diff removes',

@@ -4,8 +4,8 @@ import { NoLatDir, Project } from '../project.mjs';
 import { computeReview, ReviewInputError, type Review } from '../review.mjs';
 import { DEFAULT_MAX_BYTES, MIN_MAX_BYTES, reviewMarkdown, reviewText } from '../review-format.mjs';
 
-// @tg: implements:: [[openspec:tg-review#Review command]]
-// @tg: implements:: [[openspec:tg-review#Review exit codes]]
+// @tg: implements:: [[openspec:tg-review#Review command]] {reviewed: "fp:c8211f1305dd"}
+// @tg: implements:: [[openspec:tg-review#Review exit codes]] {reviewed: "fp:c8211f1305dd"}
 export const review = command({
   name: 'review',
   summary: 'Summarize a diff for its pull request: intent touched, binding constraints, lost coverage, tests to run, doc edges, drift, trace gaps and unapproved decisions',

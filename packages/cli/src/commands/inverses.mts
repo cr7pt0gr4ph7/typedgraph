@@ -22,7 +22,7 @@ import { VAULT_FLAG } from '../config.mjs';
  * and with `--write` add the missing ends, fix mismatches and, unless `--deletion-winner` is `keep`, remove ends
  * left over from deleted edges. A dry run by default; exit 1 when a dry run finds something to do.
  */
-// @tg: implements:: [[openspec:schema-notes#Maintain inverse edges]]
+// @tg: implements:: [[openspec:schema-notes#Maintain inverse edges]] {reviewed: "fp:cee7fe07bb69"}
 // @lat: [[cli#Inverse edges]]
 async function runInverses(ctx: Ctx, flags: ParsedFlags<typeof INVERSES_FLAGS>): Promise<number> {
   const placement: InversePlacement | null = flags.get('placement');

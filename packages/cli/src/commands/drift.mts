@@ -25,7 +25,7 @@ export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
   return `${lines.join('\n')}\n`;
 }
 
-// @tg: implements:: [[openspec:tg-drift#Drift command]]
+// @tg: implements:: [[openspec:tg-drift#Drift command]] {reviewed: "fp:faa9d3a57887"}
 export const drift = command({
   name: 'drift',
   summary: 'Find typed relations that may no longer hold: code newer than its intent, symbols newer than their docs, expired contradictions, code on superseded decisions',

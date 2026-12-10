@@ -19,7 +19,7 @@ function open(ctx: Ctx): Project | null {
   }
 }
 
-// @tg: implements:: [[openspec:tg-search#Hybrid ranking]]
+// @tg: implements:: [[openspec:tg-search#Hybrid ranking]] {reviewed: "fp:ec3d1bf14d78"}
 export const search = command({
   name: 'search',
   summary: 'Search sections: lexical by default, hybrid when embeddings are configured',

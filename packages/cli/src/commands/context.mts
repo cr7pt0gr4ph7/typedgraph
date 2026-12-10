@@ -2,7 +2,7 @@ import { command, EXIT_ERROR, EXIT_OK, register, toJson } from '../cli.mjs';
 import { computeContext, contextMarkdown, ContextInputError, type Context } from '../context.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 
-// @tg: implements:: [[openspec:tg-context#Context command]]
+// @tg: implements:: [[openspec:tg-context#Context command]] {reviewed: "fp:98090216108a"}
 export const context = command({
   name: 'context',
   summary: 'Show the intent that binds code: requirements, decisions, constraints, debt, tests and owners, ranked, cited and cut to a token budget',

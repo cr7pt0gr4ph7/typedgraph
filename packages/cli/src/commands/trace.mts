@@ -15,11 +15,11 @@ function gaps(r: RequirementTrace): string[] {
   return out;
 }
 
-// @tg: implements:: [[cli#Requirement trace]] {since: "2026-10-08"}
+// @tg: implements:: [[cli#Requirement trace]] {since: "2026-10-08", reviewed: "fp:11ad94aa587a"}
 // @lat: [[cli#Requirement trace]]
-// @tg: implements:: [[openspec:tg-trace#Trace command]]
-// @tg: implements:: [[openspec:spec-frameworks#Trace across frameworks]]
-// @tg: implements:: [[openspec:tg-trace#Colored trace output]]
+// @tg: implements:: [[openspec:tg-trace#Trace command]] {reviewed: "fp:11ad94aa587a"}
+// @tg: implements:: [[openspec:spec-frameworks#Trace across frameworks]] {reviewed: "fp:11ad94aa587a"}
+// @tg: implements:: [[openspec:tg-trace#Colored trace output]] {reviewed: "fp:11ad94aa587a"}
 export const trace = command({
   name: 'trace',
   summary: 'Show which code implements, which tests verify and which lat.md files explain each requirement of the project\'s spec frameworks (OpenSpec, Spec Kit, Kiro, BMAD, GSD, OpenFlow, ADRs)',

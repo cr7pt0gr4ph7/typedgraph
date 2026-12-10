@@ -463,10 +463,10 @@ function summary(plan: MigrationPlan): string[] {
   ];
 }
 
-// @tg: implements:: [[openspec:tg-migrate#Migrate command]]
-// @tg: implements:: [[openspec:tg-migrate#Migration safety]]
-// @tg: implements:: [[openspec:tg-migrate#Migration report]]
-// @tg: implements:: [[openspec:tg-migrate#Setup swap]]
+// @tg: implements:: [[openspec:tg-migrate#Migrate command]] {reviewed: "fp:286b8c8250a5"}
+// @tg: implements:: [[openspec:tg-migrate#Migration safety]] {reviewed: "fp:286b8c8250a5"}
+// @tg: implements:: [[openspec:tg-migrate#Migration report]] {reviewed: "fp:286b8c8250a5"}
+// @tg: implements:: [[openspec:tg-migrate#Setup swap]] {reviewed: "fp:286b8c8250a5"}
 export const migrate = command({
   name: 'migrate',
   summary: 'Migrate a lat.md project to an ontology-aware tg project: type files, turn links into typed edges with metadata, upgrade @lat comments, swap the agent setup',

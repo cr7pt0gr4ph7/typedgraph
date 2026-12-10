@@ -6,9 +6,9 @@ import { countByExt, NoLatDir, Project } from '../project.mjs';
 
 const SCOPES: Record<string, CheckScope> = { md: 'md', 'code-refs': 'code-refs', index: 'index', sections: 'sections' };
 
-// @tg: implements:: [[openspec:tg-annotations#Annotation validation]]
-// @tg: implements:: [[openspec:tg-check#Check]]
-// @tg: implements:: [[openspec:tg-check#Colored check output]]
+// @tg: implements:: [[openspec:tg-annotations#Annotation validation]] {reviewed: "fp:878784e5813f"}
+// @tg: implements:: [[openspec:tg-check#Check]] {reviewed: "fp:878784e5813f"}
+// @tg: implements:: [[openspec:tg-check#Colored check output]] {reviewed: "fp:878784e5813f"}
 export const check = command({
   name: 'check',
   summary: 'Validate links, code references, index files and section structure',
