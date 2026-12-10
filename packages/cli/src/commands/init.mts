@@ -613,10 +613,10 @@ const INIT_FLAGS = flags({
   'no-update-check': { kind: 'bool', description: 'do not check the npm registry for a newer tg' },
 });
 
-// @tg: implements:: [[openspec:tg-agent-integration#Safe init]]
+// @tg: implements:: [[openspec:tg-agent-integration#Safe init]] {reviewed: "fp:208c7918b61a"}
 // @tg: implements:: [[openspec:tg-agent-integration#Interactive setup]]
-// @tg: implements:: [[openspec:tg-agent-integration#Migration from lat]]
-// @tg: implements:: [[openspec:spec-frameworks#Framework choice]]
+// @tg: implements:: [[openspec:tg-agent-integration#Migration from lat]] {reviewed: "fp:208c7918b61a"}
+// @tg: implements:: [[openspec:spec-frameworks#Framework choice]] {reviewed: "fp:208c7918b61a"}
 export const init = command({
   name: 'init',
   summary: 'Set up the docs folder (lat.md/ or tg.md/), the code ontology, agent instructions, hooks, MCP, skills and your spec framework (OpenSpec, Spec Kit, Kiro, BMAD, GSD, OpenFlow, ADRs) for your coding agents (asks in a terminal; --dry-run only prints the diff)',
