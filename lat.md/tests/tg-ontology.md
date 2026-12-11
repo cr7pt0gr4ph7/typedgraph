@@ -41,7 +41,9 @@ Without schema notes the listing says no ontology is declared, points at `tg ini
 
 ### Schema alias
 
-`tg schema`, `tg schema check` and `tg schema export` give what `tg ontology`, `tg ontology check` and `tg ontology export` give, its help lists `ontology export` and `ontology import` under `Import and export:`, and `tg help aliases` lists `schema` for `tg ontology`.
+`tg schema`, `tg schema check` and `tg schema export` give what `tg ontology`, `tg ontology check` and `tg ontology export` give, and `tg help aliases` lists `schema` for `tg ontology`.
+
+Its help lists `ontology export` and `ontology import` under `Import and export:`.
 
 ### Type aliases listed and resolved
 
