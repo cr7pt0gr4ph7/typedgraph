@@ -2,7 +2,7 @@ import { buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemant
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { NoLatDir, Project } from '../project.mjs';
-import { readSchemaNotes } from './schema.mjs';
+import { exportCommand, importCommand, readSchemaNotes } from './schema.mjs';
 import { resolveSchemaFolder, SCHEMA_FOLDER_FLAG } from '../config.mjs';
 import { TypedMap } from '../cli/args.mjs';
 import { Formatter, formatFinding, StyleOptions } from '../colors.mjs';
@@ -374,9 +374,13 @@ function runCheck(ctx: Ctx, set: SchemaSet, folder: string): number {
   return findings.length ? EXIT_FINDINGS : EXIT_OK;
 }
 
+// "Ontology" and "schema" mean the same thing here, so `tg schema` is an alias of `tg ontology`.
+// @tg: implements:: [[openspec:tg-cli#Schema is an alias of ontology]] {since: "2026-12-11"}
+// @lat: [[cli#Code ontology#Ontology command#Schema is ontology]]
 export const ontology = command({
   name: 'ontology',
-  summary: st`List the types and edge types of the project ontology (${st.loc('Types/')} or the configured schema folder), or check written typed edges against it`,
+  aliases: ['schema'],
+  summary: st`List the types and edge types of the project ontology (${st.loc('Types/')} or the configured schema folder), check written typed edges against it, or exchange it with RDF tools as SHACL`,
   group: 'Ontology and schema',
   subCommands: {
     '': command({
@@ -407,6 +411,8 @@ export const ontology = command({
       },
       run: withOntology(runCheck),
     }),
+    export: exportCommand,
+    import: importCommand,
   },
   noProject: true,
 });

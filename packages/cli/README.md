@@ -96,7 +96,7 @@ tg review --since main --approvers alice --format markdown   # the pull request 
 
 **Search that needs nothing.** `tg search "how are tokens refreshed"` ranks sections lexically with no model to download and no key. Point it at Ollama or an OpenAI-compatible endpoint and it becomes hybrid lexical plus vector search.
 
-**An ontology agents can read.** `tg init` installs a small code ontology (Decision, Requirement, Scenario, Constraint, Concept, Change, and edge types such as `implements`, `motivated_by` and `constrains`, each with its properties) as a schema in `Types/`, with a template per type in `Templates/`. `tg ontology` prints it, including any types your project adds, so agents use your names instead of inventing synonyms; `tg ontology check` flags edges with an unknown name (and suggests the right one), a wrong direction or an undeclared property. The instructions, skills and OpenSpec rules `tg init` installs teach agents this loop. It exports to W3C SHACL with `tg schema export`.
+**An ontology agents can read.** `tg init` installs a small code ontology (Decision, Requirement, Scenario, Constraint, Concept, Change, and edge types such as `implements`, `motivated_by` and `constrains`, each with its properties) as a schema in `Types/`, with a template per type in `Templates/`. `tg ontology` prints it, including any types your project adds, so agents use your names instead of inventing synonyms; `tg ontology check` flags edges with an unknown name (and suggests the right one), a wrong direction or an undeclared property. The instructions, skills and OpenSpec rules `tg init` installs teach agents this loop. It exports to W3C SHACL with `tg ontology export` and imports SHACL with `tg ontology import`; `tg schema` is an alias of `tg ontology`.
 
 **Your choice of folder.** Keep docs in `lat.md/` to stay compatible with the `lat` command, or in `tg.md/` if lat.md means nothing to your team. An existing `lat.md/` always wins.
 
@@ -161,7 +161,7 @@ The relations come from your ontology, the cue words from the sentence (`because
 | `tg record <Type>` / `tg link` | Add a typed section or one typed edge line to the docs: validated, a diff first, written with `--write` |
 | `tg trace [<capability...>] --gaps` | Which code implements, which tests verify and which docs explain each OpenSpec requirement |
 | `tg validate` | Check a notes vault against its schema notes, with JSON or SARIF for CI |
-| `tg schema export` / `import` | Exchange schemas with RDF tools as SHACL |
+| `tg ontology export` / `import` | Exchange the ontology with RDF tools as SHACL (`tg schema` is an alias of `tg ontology`) |
 | `tg export` / `import` | Move notes between an Obsidian vault and a `lat.md/` folder or an OKF bundle |
 | `tg mcp` | MCP server over stdio for any agent |
 | `tg hook` | Agent hook handler (installed by `tg init`) |
