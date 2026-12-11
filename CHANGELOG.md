@@ -21,6 +21,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ### Changed
 
+- **`tg schema` is `tg ontology`.** SHACL export and import moved to `tg ontology export` and `tg ontology import`, and `tg schema` is now an alias of `tg ontology`, since the ontology and the schema are the same declarations: `tg schema export` and `tg schema import` keep working, and `tg schema` and `tg schema check` list and check the ontology.
 - **`tg inverses` is now `tg sync`.** The command that writes the missing end of inverse and symmetric edges is renamed `tg sync`, with the same options, output and exit codes. `tg inverses` keeps working as an alias.
 - **Colored names in `tg validate`.** The messages of `tg validate` color the names they mention, as `tg ontology check` does. The plain text and `--json` output are unchanged.
 - **Improve `tg help` output.** The layout and output of `tg help` and `tg help <command>` has been improved in multiple aspects:

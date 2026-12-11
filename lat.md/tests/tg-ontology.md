@@ -39,6 +39,10 @@ The text listing counts the schema files in its header and lists each under `Sch
 
 Without schema notes the listing says no ontology is declared, points at `tg init` and exits 0.
 
+### Schema alias
+
+`tg schema`, `tg schema check` and `tg schema export` give what `tg ontology`, `tg ontology check` and `tg ontology export` give, and `tg help aliases` lists `schema` for `tg ontology`.
+
 ### Type aliases listed and resolved
 
 A type's aliases appear in the text and JSON listings, and a doc file typed with an alias is checked and queried as the primary type.
