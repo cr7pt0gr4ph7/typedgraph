@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { command, flags, register, run, type Command, type Io } from '../src/cli.mjs';
+import { command, flags, jsonFlag, register, run, toJson, type Command, type Io } from '../src/cli.mjs';
 import { parseArgs, type ParsedFlags } from '../src/cli/args.mjs';
 import { findRoot } from '../src/root.mjs';
 import { help } from '../src/commands/help.mjs';
@@ -29,6 +29,26 @@ const probe: Command = {
   },
 };
 register(probe);
+
+const jsonProbe: Command = {
+  name: 'json-probe',
+  summary: 'prints a JSON document',
+  run: (ctx) => {
+    ctx.out(`${toJson({ json: ctx.json, format: ctx.jsonFormat, list: [1, 2], messageParts: ['dropped'] }, ctx.jsonFormat)}\n`);
+    return 0;
+  },
+};
+const minifyProbe = command({
+  name: 'minify-probe',
+  summary: 'prints a JSON document, minified by default',
+  flags: { json: jsonFlag('minify') },
+  run: (ctx, _args, flags) => {
+    const given: 'pretty' | 'compact' | 'minify' | undefined = flags.get('json');
+    ctx.out(`${toJson({ json: ctx.json, format: ctx.jsonFormat, given: given ?? null }, ctx.jsonFormat)}\n`);
+    return 0;
+  },
+});
+register(jsonProbe, minifyProbe);
 
 const flagged: Command = {
   name: 'flagged',
@@ -134,6 +154,47 @@ it('--json prints one JSON document and nothing else', async () => {
   expect(JSON.parse(h.outs[0]!)).toEqual({ root: dir, args: ['x'] });
 });
 
+// @lat: [[tests/cli-core#Output and exit codes#JSON formats]]
+// @tg: verifies:: [[openspec:tg-cli#Output and exit codes#JSON formats]] {level: unit}
+it('pretty-prints --json and --json=pretty, and prints --json=compact and --json=minify on one line without whitespace', async () => {
+  const dir = project();
+  const out = async (...argv: string[]) => {
+    const h = io(dir);
+    const code = await run(['json-probe', ...argv], h);
+    return { code, out: h.outs.join(''), err: h.errs.join('') };
+  };
+  const pretty = '{\n  "json": true,\n  "format": "pretty",\n  "list": [\n    1,\n    2\n  ]\n}\n';
+  expect(await out('--json')).toEqual({ code: 0, out: pretty, err: '' });
+  expect(await out('--json=pretty')).toEqual({ code: 0, out: pretty, err: '' });
+  expect(await out('--json=true')).toEqual({ code: 0, out: pretty, err: '' });
+  expect(await out('--json=minify')).toEqual({ code: 0, out: '{"json":true,"format":"minify","list":[1,2]}\n', err: '' });
+  // Compact is minified for now.
+  expect(await out('--json=compact')).toEqual({ code: 0, out: '{"json":true,"format":"compact","list":[1,2]}\n', err: '' });
+  // Without --json, or with --json=false, it is off and the format is the default.
+  expect((await out()).out).toBe('{\n  "json": false,\n  "format": "pretty",\n  "list": [\n    1,\n    2\n  ]\n}\n');
+  expect((await out('--json', '--json=off')).out).toContain('"json": false');
+  // `--json` alone never takes the next word, and an unknown format is a usage error.
+  expect(await out('--json', 'minify')).toMatchObject({ code: 0, out: pretty });
+  expect(await out('--json=yaml')).toEqual({ code: 2, out: '', err: 'invalid value "yaml" for --json; expected one of pretty, compact, minify\n' });
+});
+
+// @lat: [[tests/cli-core#Output and exit codes#Minified by default]]
+// @tg: verifies:: [[openspec:tg-cli#Output and exit codes#Minified by default]] {level: unit}
+it('reads --json alone as minify for a command that declares jsonFlag(\'minify\'), and lists it among its options', async () => {
+  const dir = project();
+  const out = async (...argv: string[]) => {
+    const h = io(dir);
+    expect(await run(['minify-probe', ...argv], h)).toBe(0);
+    return h.outs.join('');
+  };
+  expect(await out('--json')).toBe('{"json":true,"format":"minify","given":"minify"}\n');
+  expect(await out()).toBe('{"json":false,"format":"minify","given":null}\n');
+  expect(await out('--json=pretty')).toBe('{\n  "json": true,\n  "format": "pretty",\n  "given": "pretty"\n}\n');
+  const help = await out('--help');
+  expect(help).toContain('Options:\n   --json[=<format>]   machine-readable output: minify (the default), pretty or\n');
+  expect(help.split('Global options:')[1]).not.toContain('--json');
+});
+
 // @tg: verifies:: [[tests/cli-core#Single bundled package#Clean install]] {since: "2026-10-04", level: unit}
 // @lat: [[tests/cli-core#Single bundled package#Clean install]]
 // @tg: verifies:: [[openspec:tg-cli#Single bundled package#Clean install]]
@@ -172,7 +233,8 @@ it('prints a command\'s options and the global options for --help and tg help', 
       'Global options:',
       '   --dir <path>        project root (default: nearest lat.md/, tg.md/ or .tg/',
       '                       above the cwd)',
-      '   --json              machine-readable output',
+      '   --json[=<format>]   machine-readable output: pretty (the default), compact or',
+      '                       minify',
       '   --[no-]color        color output, over NO_COLOR and FORCE_COLOR (default:',
       '                       only at a terminal)',
       '   --theme <name>      color theme: default, monochrome, bright, nocturne,',
@@ -523,12 +585,46 @@ it('accepts only the declared and hidden choices, and names only the declared on
   expect(await parse('--format', 'xml')).toEqual({ code: 2, got: undefined, err: 'invalid value "xml" for --format; expected one of json, yaml\n' });
 });
 
+// @lat: [[tests/cli-core#Option parsing#Choice-bool values]]
+// @tg: verifies:: [[openspec:tg-cli#Option parsing#Choice-bool option]] {level: unit}
+it('reads a choice-bool as its default choice alone, a choice or bool word after =, and not given otherwise', () => {
+  const spec = flags({ json: { kind: 'choice-bool', choices: ['pretty', 'minify'], hiddenChoices: ['min'], defaultChoice: 'pretty' } });
+  const got = (...argv: string[]) => {
+    const p = parseArgs(argv, spec);
+    const f = p.flags as unknown as ParsedFlags<typeof spec>;
+    const value: 'pretty' | 'minify' | 'min' | undefined = f.get('json');
+    // @ts-expect-error a choice-bool without a default may be undefined
+    const always: string = f.get('json');
+    void always;
+    return { value, has: f.has('json'), errors: p.errors, positionals: p.positionals };
+  };
+  expect(got()).toEqual({ value: undefined, has: false, errors: [], positionals: [] });
+  expect(got('--json', 'minify')).toEqual({ value: 'pretty', has: true, errors: [], positionals: ['minify'] });
+  expect(got('--json=minify')).toEqual({ value: 'minify', has: true, errors: [], positionals: [] });
+  expect(got('--json=min')).toEqual({ value: 'min', has: true, errors: [], positionals: [] });
+  for (const word of ['true', 'on', 'yes', '1']) expect(got(`--json=${word}`), word).toEqual({ value: 'pretty', has: true, errors: [], positionals: [] });
+  for (const word of ['false', 'off', 'no', '0']) expect(got('--json=minify', `--json=${word}`), word).toEqual({ value: undefined, has: false, errors: [], positionals: [] });
+  expect(got('--json=yaml').errors).toEqual(['invalid value "yaml" for --json; expected one of pretty, minify']);
+  // A choice wins over a bool word of the same spelling.
+  const onOff = flags({ mode: { kind: 'choice-bool', choices: ['on', 'off', 'auto'], defaultChoice: 'auto' } });
+  expect([parseArgs(['--mode=off'], onOff).flags.get('mode'), parseArgs(['--mode'], onOff).flags.get('mode')]).toEqual(['off', 'auto']);
+  // A default applies when not given, and a false word turns it off.
+  const withDefault = flags({ json: { kind: 'choice-bool', choices: ['pretty', 'minify'], defaultChoice: 'pretty', default: 'minify' } });
+  const value: 'pretty' | 'minify' = (parseArgs([], withDefault).flags as unknown as ParsedFlags<typeof withDefault>).get('json');
+  expect([value, parseArgs(['--json=false'], withDefault).flags.get('json')]).toEqual(['minify', undefined]);
+});
+
 // @lat: [[tests/cli-core#Option parsing#Choice declarations]]
 it('refuses a choice option without choices, and choices on any other kind', () => {
+  expect(() => parseArgs([], { json: { kind: 'choice-bool', defaultChoice: 'a' } })).toThrow("--json: kind 'choice-bool' needs choices");
+  expect(() => parseArgs([], { json: { kind: 'choice-bool', choices: ['a'] } })).toThrow("--json: kind 'choice-bool' needs a defaultChoice");
+  expect(() => parseArgs([], { json: { kind: 'choice-bool', choices: ['a'], defaultChoice: 'b' } })).toThrow('--json: defaultChoice "b" is not one of the choices');
+  expect(() => parseArgs([], { json: { kind: 'choice-bool', choices: ['a'], defaultChoice: 'a', separator: ',' } })).toThrow("--json: kind 'choice-bool' takes no separator");
+  expect(() => parseArgs([], { mode: { kind: 'choice', choices: ['a'], defaultChoice: 'a' } })).toThrow("--mode: defaultChoice needs kind 'choice-bool', not 'choice'");
   expect(() => parseArgs([], { mode: { kind: 'choice' } })).toThrow("--mode: kind 'choice' needs choices");
   expect(() => parseArgs([], { mode: { kind: 'choice', choices: [] } })).toThrow("--mode: kind 'choice' needs choices");
-  expect(() => parseArgs([], { mode: { kind: 'string', choices: ['a'] } })).toThrow("--mode: choices need kind 'choice', not 'string'");
-  expect(() => parseArgs([], { mode: { kind: 'int', hiddenChoices: ['a'] } })).toThrow("--mode: choices need kind 'choice', not 'int'");
+  expect(() => parseArgs([], { mode: { kind: 'string', choices: ['a'] } })).toThrow("--mode: choices need kind 'choice' or 'choice-bool', not 'string'");
+  expect(() => parseArgs([], { mode: { kind: 'int', hiddenChoices: ['a'] } })).toThrow("--mode: choices need kind 'choice' or 'choice-bool', not 'int'");
 });
 
 // @lat: [[tests/cli-core#Option parsing#Separated values]]

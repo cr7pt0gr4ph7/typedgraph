@@ -1,5 +1,5 @@
 import { qualifiedGroup, specEntries, traceRequirements, type RequirementTrace, type TraceLink } from '@typedgraph/core';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
 import { type Formatter, type StyleOptions } from '../colors.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { st } from '../cli/styling.mjs';
@@ -16,11 +16,11 @@ function gaps(r: RequirementTrace): string[] {
   return out;
 }
 
-// @tg: implements:: [[cli#Requirement trace]] {since: "2026-10-08"}
+// @tg: implements:: [[cli#Requirement trace]] {since: "2026-10-08", reviewed: "fp:11ad94aa587a"}
 // @lat: [[cli#Requirement trace]]
-// @tg: implements:: [[openspec:tg-trace#Trace command]]
-// @tg: implements:: [[openspec:spec-frameworks#Trace across frameworks]]
-// @tg: implements:: [[openspec:tg-trace#Colored trace output]]
+// @tg: implements:: [[openspec:tg-trace#Trace command]] {reviewed: "fp:11ad94aa587a"}
+// @tg: implements:: [[openspec:spec-frameworks#Trace across frameworks]] {reviewed: "fp:11ad94aa587a"}
+// @tg: implements:: [[openspec:tg-trace#Colored trace output]] {reviewed: "fp:11ad94aa587a"}
 export const trace = command({
   name: 'trace',
   group: TRACEABILITY_GROUP,
@@ -69,7 +69,7 @@ export const trace = command({
     const exit = flags.get('strict') && failing ? EXIT_FINDINGS : EXIT_OK;
 
     if (ctx.json) {
-      ctx.out(`${JSON.stringify(rows.map((r) => ({ ...r, requirement: { ...r.requirement, scenarios: undefined } })), null, 2)}\n`);
+      ctx.out(`${toJson(rows.map((r) => ({ ...r, requirement: { ...r.requirement, scenarios: undefined } })), ctx.jsonFormat)}\n`);
       return exit;
     }
     // Colors only wrap pieces of each line, so without them the text is unchanged.

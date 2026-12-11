@@ -7,9 +7,9 @@ import { st } from '../cli/styling.mjs';
 
 const SCOPES: Record<string, CheckScope> = { md: 'md', 'code-refs': 'code-refs', index: 'index', sections: 'sections' };
 
-// @tg: implements:: [[openspec:tg-annotations#Annotation validation]]
-// @tg: implements:: [[openspec:tg-check#Check]]
-// @tg: implements:: [[openspec:tg-check#Colored check output]]
+// @tg: implements:: [[openspec:tg-annotations#Annotation validation]] {reviewed: "fp:878784e5813f"}
+// @tg: implements:: [[openspec:tg-check#Check]] {reviewed: "fp:878784e5813f"}
+// @tg: implements:: [[openspec:tg-check#Colored check output]] {reviewed: "fp:878784e5813f"}
 export const check = command({
   name: 'check',
   group: VALIDATION_GROUP,
@@ -68,7 +68,7 @@ export const check = command({
     const elapsed = Date.now() - started;
     const warnings = [...annotations.diagnostics, ...notes.warnings];
     if (ctx.json) {
-      ctx.out(`${toJson({ ok: findings.length === 0, findings, warnings, files, elapsedMs: elapsed })}\n`);
+      ctx.out(`${toJson({ ok: findings.length === 0, findings, warnings, files, elapsedMs: elapsed }, ctx.jsonFormat)}\n`);
       return findings.length ? EXIT_FINDINGS : EXIT_OK;
     }
     // Colors only wrap pieces of the lat-style lines, so the text without them is unchanged (see the parity suite).

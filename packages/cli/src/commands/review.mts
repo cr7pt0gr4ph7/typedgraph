@@ -1,12 +1,12 @@
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
 import { DriftInputError } from '../drift.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { computeReview, ReviewInputError, type Review } from '../review.mjs';
 import { DEFAULT_MAX_BYTES, MIN_MAX_BYTES, reviewMarkdown, reviewText } from '../review-format.mjs';
 import { st } from '../cli/styling.mjs';
 
-// @tg: implements:: [[openspec:tg-review#Review command]]
-// @tg: implements:: [[openspec:tg-review#Review exit codes]]
+// @tg: implements:: [[openspec:tg-review#Review command]] {reviewed: "fp:c8211f1305dd"}
+// @tg: implements:: [[openspec:tg-review#Review exit codes]] {reviewed: "fp:c8211f1305dd"}
 export const review = command({
   name: 'review',
   group: TRACEABILITY_GROUP,
@@ -71,7 +71,7 @@ export const review = command({
       throw e;
     }
     const format = flags.get('format') ?? (ctx.json ? 'json' : 'text');
-    if (format === 'json') ctx.out(`${JSON.stringify(r, null, 2)}\n`);
+    if (format === 'json') ctx.out(`${toJson(r, ctx.jsonFormat)}\n`);
     else if (format === 'markdown') ctx.out(reviewMarkdown(r, { since, repoUrl, maxBytes }));
     else ctx.out(reviewText(ctx.fmt, r));
     return r.blocking || (flags.get('strict') && r.counts.warning) ? EXIT_FINDINGS : EXIT_OK;
