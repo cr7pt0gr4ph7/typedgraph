@@ -8,6 +8,7 @@ import { codeFilter, IGNORE_FLAG, IGNORE_MISSING_ONTOLOGY_FLAG, ONLY_FLAG } from
 import { MISSING_ONTOLOGY } from '../schema-folder.mjs';
 import { TypedMap } from '../cli/args.mjs';
 import { Formatter, formatFinding, StyleOptions } from '../colors.mjs';
+import { st } from '../cli/styling.mjs';
 
 // Split so tg check does not read the help text as an annotation.
 const TG = '@' + 'tg:';
@@ -407,29 +408,39 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
 
 export const ontology = command({
   name: 'ontology',
-  summary: 'List the types and edge types of the project ontology (Types/ or the configured schema folder), or check written typed edges against it',
-  flags: {
-    'schema-folder': SCHEMA_FOLDER_FLAG,
-    ignore: IGNORE_MISSING_ONTOLOGY_FLAG,
-  },
-  runsAlone: true,
+  summary: st`List the types and edge types of the project ontology (${st.loc('Types/')} or the configured schema folder), or check written typed edges against it`,
+  group: 'Ontology and schema',
   subCommands: {
+    '': command({
+      name: '',
+      summary: st`List the types and edge types of the project ontology (${st.loc('Types/')} or the configured schema folder)`,
+      flags: { 'schema-folder': SCHEMA_FOLDER_FLAG, ignore: IGNORE_MISSING_ONTOLOGY_FLAG },
+      exitCodes: {
+        [EXIT_OK]: 'ontology listed',
+        [EXIT_ERROR]: st`usage error, or the schema folder cannot be loaded or holds no schema notes (unless ${st.flag('--ignore')} ${st.value('missing-ontology')})`,
+      },
+      run(ctx, args, flags) {
+        // Words that name no sub-command end up here.
+        if (args.length) {
+          ctx.err(`usage: ${usageText(ontology)}\n`);
+          return EXIT_ERROR;
+        }
+        return withOntology(runList)(ctx, args, flags);
+      },
+    }),
     check: command({
       name: 'check',
       summary: 'Check the typed edges written in docs and code against the ontology',
       flags: { 'schema-folder': SCHEMA_FOLDER_FLAG, only: ONLY_FLAG, ignore: IGNORE_FLAG },
+      exitCodes: {
+        [EXIT_OK]: 'every typed edge agrees with the ontology',
+        [EXIT_FINDINGS]: 'typed edges the ontology does not allow, or no schema notes',
+        [EXIT_ERROR]: 'usage error or the schema folder cannot be loaded',
+      },
       run: withOntology(runCheck),
     }),
   },
   noProject: true,
-  run(ctx, args, flags) {
-    // Words that name no sub-command end up here.
-    if (args.length) {
-      ctx.err(`usage: ${usageText(ontology)}\n`);
-      return EXIT_ERROR;
-    }
-    return withOntology(runList)(ctx, args, flags);
-  },
 });
 
 /** Load the ontology from the schema folder the options name, then run `task` on it with the options. */

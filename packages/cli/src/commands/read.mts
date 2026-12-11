@@ -3,6 +3,7 @@ import { lookupSymbol, type FindMatch, type LatIndex, type Section } from '@type
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { NoLatDir, Project } from '../project.mjs';
+import { st } from '../cli/styling.mjs';
 
 function open(ctx: Ctx): Project | null {
   try {
@@ -57,7 +58,13 @@ function around(project: Project, file: string, line: number): string[] {
 export const locate = command({
   name: 'locate',
   summary: 'Find sections by id, short id or fuzzy name',
+  group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section id, short id or name (words are joined)' }],
+  exitCodes: {
+    [EXIT_OK]: 'sections found',
+    [EXIT_FINDINGS]: 'no section matches',
+    [EXIT_ERROR]: 'usage error',
+  },
   run(ctx, args) {
     const project = open(ctx);
     if (!project) return EXIT_ERROR;
@@ -88,7 +95,13 @@ function refsOfSection(index: LatIndex, s: Section) {
 export const section = command({
   name: 'section',
   summary: 'Show a section with its content, outgoing references and incoming references',
+  group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section id, short id or name (words are joined)' }],
+  exitCodes: {
+    [EXIT_OK]: 'section printed',
+    [EXIT_FINDINGS]: 'no section matches',
+    [EXIT_ERROR]: 'usage error',
+  },
   run(ctx, args) {
     const project = open(ctx);
     if (!project) return EXIT_ERROR;
@@ -144,9 +157,15 @@ export const section = command({
 export const refs = command({
   name: 'refs',
   summary: 'Find sections and code that reference a section',
+  group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section whose references to find (words are joined)' }],
   flags: {
-    scope: { kind: 'choice', choices: ['md', 'code', 'md+code'], description: 'where to look for references (default: md+code)' },
+    scope: { kind: 'choice', choices: ['md', 'code', 'md+code'], description: st`where to look for references (default: ${st.default('md+code')})` },
+  },
+  exitCodes: {
+    [EXIT_OK]: 'references listed',
+    [EXIT_FINDINGS]: 'no section matches',
+    [EXIT_ERROR]: 'usage error or unknown scope',
   },
   run(ctx, args, flags) {
     const project = open(ctx);
@@ -186,10 +205,16 @@ export const refs = command({
 // @tg: implements:: [[openspec:tg-check#Refs and expand]]
 export const expand = command({
   name: 'expand',
-  summary: 'Expand [[refs]] in text to section locations',
-  args: [{ name: 'text', kind: 'string', variadic: true, description: 'text with [[refs]] to expand (words are joined; or --stdin)' }],
+  summary: st`Expand ${st.link('[[refs]]')} in text to section locations`,
+  group: 'Search and read',
+  args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.link('[[refs]]')} to expand (words are joined; or ${st.flag('--stdin')})` }],
   flags: {
     stdin: { kind: 'bool', description: 'read the text from standard input' },
+  },
+  exitCodes: {
+    [EXIT_OK]: st`every ${st.link('[[ref]]')} resolved`,
+    [EXIT_FINDINGS]: st`some ${st.link('[[refs]]')} do not resolve`,
+    [EXIT_ERROR]: 'usage error',
   },
   run(ctx, args, flags) {
     const project = open(ctx);

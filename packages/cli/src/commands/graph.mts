@@ -1,11 +1,12 @@
 import { BuiltinEngine, buildLatGraph, CypherError, isSpecTarget, resultToJson, type CodeMode, type QueryResult, type Value } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, QUERY_GROUP, register } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { resolveSchemaFolder, SCHEMA_FOLDER_FLAG } from '../config.mjs';
 import { MISSING_ONTOLOGY, missingOntology } from '../schema-folder.mjs';
 import { IGNORE_MISSING_ONTOLOGY_FLAG } from '../finding-flags.mjs';
+import { st } from '../cli/styling.mjs';
 
 // @tg: implements:: [[openspec:code-layer#Code mode setting]]
 function codeMode(flag: string | true | undefined, env: string | undefined): CodeMode {
@@ -26,12 +27,17 @@ function cell(v: Value): string {
 
 export const cypher = command({
   name: 'cypher',
+  group: QUERY_GROUP,
   summary: 'Run a read-only openCypher query over the section graph',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'read-only openCypher query (words are joined)' }],
   flags: {
-    code: { kind: 'choice', choices: ['off', 'annotated', 'all'], description: 'code nodes to add to the graph (default: TG_CODE, else annotated)' },
+    code: { kind: 'choice', choices: ['off', 'annotated', 'all'], description: st`code nodes to add to the graph (default: ${st.value('TG_CODE')}, else ${st.default('annotated')})` },
     'schema-folder': SCHEMA_FOLDER_FLAG,
     ignore: IGNORE_MISSING_ONTOLOGY_FLAG,
+  },
+  exitCodes: {
+    [EXIT_OK]: 'query ran',
+    [EXIT_ERROR]: st`usage error, query syntax error, a query the engine cannot run, or no schema notes (unless ${st.flag('--ignore')} ${st.value('missing-ontology')})`,
   },
   run(ctx, args, flags) {
     const query = args.join(' ').trim();
@@ -87,11 +93,17 @@ export const cypher = command({
 
 export const edges = command({
   name: 'edges',
+  group: QUERY_GROUP,
   summary: 'List @lat and @tg annotation edges (code to section or requirement) with type, sign and properties',
   flags: {
     type: { kind: 'string', placeholder: 'type', description: 'only edges of this type' },
     to: { kind: 'string', placeholder: 'section', description: 'only edges whose target contains this text' },
     file: { kind: 'string', placeholder: 'path', description: 'only edges written in files under this path' },
+  },
+  exitCodes: {
+    [EXIT_OK]: 'edges listed',
+    [EXIT_FINDINGS]: 'no edge matches',
+    [EXIT_ERROR]: 'usage error',
   },
   run(ctx, _args, flags) {
     let project: Project;

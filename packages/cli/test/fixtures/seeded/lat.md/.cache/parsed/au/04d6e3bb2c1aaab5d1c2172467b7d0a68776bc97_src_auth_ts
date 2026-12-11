@@ -1,0 +1,2 @@
+v6:5d7bd33d19d381cd8d2c70cc47f8ecee96b97b34
+{"path":"src/auth.ts","symbols":[{"name":"login","kind":"function","startLine":2,"endLine":2,"signature":"function login() {}"},{"name":"other","kind":"function","startLine":5,"endLine":5,"signature":"function other() {}"}],"timings":{"readMs":0.09598700000003646,"hashMs":0.03268099999996821,"cacheReadMs":0.04608400000000756,"cacheStatus":"miss","cacheWriteMs":0,"parseMs":46.99817900000005}}

@@ -1,29 +1,61 @@
 import type { ArgInfo, FlagInfo, ParsedArgs, ParsedFlags } from './args.mjs';
 import type { Ctx } from './context.mjs';
+import type { Formatter, StyleOptions } from '../colors.mjs';
 import type { GLOBAL_FLAGS } from '../cli.mjs';
+import type { StyledText } from './styling.mjs';
 
 export interface Command {
   name: string;
-  summary: string;
+  /**
+   * Other names the command can be invoked by (`tg ls` for `tg locate`), wherever its name is accepted: at the top
+   * level, as a sub-command and in `tg help`. Help lists them under `Aliases:` and names the command by `name`.
+   */
+  aliases?: string[];
+  /** One line on what the command does, in help and command lists; styled pieces follow the conventions of `st`. */
+  summary: StyledText;
+  /**
+   * Help section that lists this command (`Search and read`); a command without one is listed under `Commands:`
+   * (`Subcommands:` in its parent's help), and each group gets a section of its own after it, headed by the group's
+   * summary and in the order of `ALL_GROUPS`; a group missing there is headed by its name and comes first.
+   */
+  group?: string;
   /** Options of this command. Keys that share one `FlagInfo` object are aliases (`-h, --help`). */
   flags?: Record<string, FlagInfo>;
   /** Positional arguments, in order. */
   args?: ArgInfo[];
   /**
    * Sub-commands selected by the words after the command (`tg schema export`, `tg hook claude Stop`). `run()`
-   * dispatches to the deepest one the words name and parses only that one's `flags`.
+   * dispatches to the deepest one the words name and parses only that one's `flags`. The key `''` holds the main
+   * command (`{ name: '', run }`), which runs when the words select no other sub-command (`tg ontology`); help
+   * lists it first, under the parent's own path, and shows its arguments and options as the parent's.
    */
   subCommands?: Record<string, Command>;
-  /** Whether a command with sub-commands also runs without one (`tg ontology`); it then gets a usage line of its own. */
-  runsAlone?: boolean;
+  /**
+   * Exit codes of the command and what each means (`{ [EXIT_OK]: 'all checks passed' }`); help lists them under
+   * `Exit codes:`, in ascending order, after every other section. A command with a main command (`subCommands['']`)
+   * shows the main command's, else its own.
+   */
+  exitCodes?: Record<number, StyledText>;
   /** Commands that work without a project (init, gen); a sub-command works without one when any command on its path does. */
   noProject?: boolean;
   /**
-   * Runs the command with the arguments after its path. A command without `run` only groups sub-commands; when
-   * the words name none of them, the nearest command on the path that has a `run` gets the remaining words, and
+   * Runs the command with the arguments after its path. A command has either `run` or `subCommands`, never both:
+   * a command with sub-commands runs through its main command, `subCommands['']`. When the words name no
+   * sub-command, the main command of the nearest command on the path that has one gets the remaining words, and
    * with none the usage lines are a usage error (exit 2).
    */
   run?(ctx: Ctx, args: string[], flags: Map<string, string | true>): Promise<number> | number;
+  /**
+   * Makes the command a help topic rather than one that runs: the text `tg help <name>` prints, styled with `fmt`
+   * when it is given. A topic is declared as a sub-command of `help`, has neither `run` nor `subCommands`, gets no
+   * usage line, and `tg help` lists it under `Additional help topics:`.
+   */
+  help?(fmt?: Formatter<StyleOptions>): string;
+}
+
+/** Whether a command is a help topic (`Command.help`) rather than one that runs. */
+export function isHelpTopic(cmd: Command): boolean {
+  return cmd.help !== undefined;
 }
 
 export function command<
@@ -36,6 +68,12 @@ export function command<
     run?(ctx: Ctx, args: string[], flags: NoInfer<ParsedFlags<F & typeof GLOBAL_FLAGS>>): Promise<number> | number;
   }
 ): (Omit<Command, "args" | "flags"> & { args: A; flags: F; }) {
+  if (command.run && command.subCommands) {
+    throw new Error(`command "${command.name}" declares both run and subCommands; declare its main command as subCommands['']`);
+  }
+  if (command.help && (command.run || command.subCommands)) {
+    throw new Error(`help topic "${command.name}" declares help together with run or subCommands; a topic only prints its help`);
+  }
   return {
     ...command,
     args: command.args ?? [] as unknown as A,

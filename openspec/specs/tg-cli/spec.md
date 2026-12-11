@@ -73,15 +73,19 @@ The system SHALL ship as one npm package `@typedgraph/cli` exposing the `tg` bin
 - **THEN** no edge is listed and the exit code is 1
 
 ### Requirement: Help, version and usage errors
-The CLI SHALL print its version with `--version` or `-V`, general usage with `--help` or `-h`, a command's usage and options with `tg <command> --help` or `tg help <command>`, and SHALL exit 2 naming the problem for an unknown command, an unknown option or an option missing its value. In help, an option SHALL be labeled `--name` when it takes no value, and an optional bool option `--[no-]name`; a string or choice option SHALL add its raw placeholder as is when it declares one, else its placeholder in angle brackets when it declares one, else its choices joined with `|` without brackets, else its default as is, else `<value>`, followed by `[,...]` (with its separator) when several values may be given in one; names that share one declaration SHALL share a line, single-letter names first as `-x`; and a command's own declaration of a global option SHALL replace the global one in its help. Descriptions, and the command summaries of the general usage, SHALL wrap at 80 columns, continuing under the description column, and a label wider than 30 characters SHALL stand on its own line with its description below. In the general usage the global options and the commands SHALL share one description column. A command's help SHALL list its sub-commands and its positional arguments before its options, an argument labeled `<name>` when required, else `[name]`, with its placeholder in place of the name, an argument with a raw placeholder labeled by it as is, an argument with choices and no placeholder labeled by its choices joined with `|`, bare when required, else in square brackets, `...` after a variadic one and its default added to the description; `tg help` and `--help` SHALL follow sub-command names to the sub-command's help. An option declared deprecated SHALL still be accepted, SHALL be listed under `Deprecated options:` after the command's options, or under `Deprecated global options:` after the global options when it is a global one, and SHALL be left out of usage lines. A command's usage lines SHALL be generated from its declarations: one for the command when it has no sub-commands or also runs without one, then one per sub-command, each giving the path, the argument labels and every option of the command, in brackets unless required, aliases joined with `|`; usage errors SHALL print the same lines.
+The CLI SHALL print its version with `--version` or `-V`, general usage with `--help` or `-h`, a command's usage and options with `tg <command> --help` or `tg help <command>`, and SHALL exit 2 naming the problem for an unknown command, an unknown option or an option missing its value. An unknown command SHALL be reported on stderr as `tg: unknown command "<words>"; run tg --help`, followed, when some commands are similar to the last word, by a blank line, `The most similar command is` or `The most similar commands are`, and each of them on its own line, indented by three spaces and named by its path; a command SHALL be similar when the word is a prefix of its name or of one of its aliases, else when it is near by a weighted edit distance as git measures it, only the most similar ones being listed, each once by its name, sorted by name. In help, an option SHALL be labeled `--name` when it takes no value, and an optional bool option `--[no-]name`; a string or choice option SHALL add its raw placeholder as is when it declares one, else its placeholder in angle brackets when it declares one, else its choices joined with `|` without brackets, else its default as is, else `<value>`, followed by `[,...]` (with its separator) when several values may be given in one; names that share one declaration SHALL share a line, single-letter names first as `-x`; and a command's own declaration of a global option SHALL replace the global one in its help. Descriptions, and the command summaries of the general usage, SHALL wrap at 80 columns, continuing under the description column, and a label wider than 22 characters SHALL stand on its own line with its description below. Each row of a help section, an option, command, sub-command, argument or exit code, SHALL be indented by three spaces. In the general usage the global options and the commands SHALL share one description column, the commands sorted by name, those that declare no group under `Commands:` and then a section per group; a group the CLI's list of command groups defines SHALL be headed by its summary and come in the order of that list, after any group the list does not define, which SHALL be headed by its name and sorted by name; a command's help SHALL split its sub-commands into sections the same way, those without a group under `Subcommands:`, the sub-commands keeping their declared order. The general usage and a command's help SHALL start with the `Usage:` lines, followed by the summary, without the command's path before it, wrapped at 80 columns at word boundaries. A command's help SHALL list its sub-commands under `Subcommands:`, each by its path after `tg` (`ontology check`), and its positional arguments before its options, an argument labeled `<name>` when required, else `[<name>]`, with its placeholder in place of the name, an argument with a raw placeholder labeled by it as is, an argument with choices and no placeholder labeled by its choices joined with `|`, bare when required, else in square brackets, `...` after a variadic one and its default added to the description; `tg help` and `--help` SHALL follow sub-command names to the sub-command's help. An option that is not deprecated and declares a group SHALL be listed after the options without a group, under a section named after its group, the groups sorted by name, and before the deprecated options; the global options in a command's help SHALL all stand under `Global options:`, whatever their group. An option declared deprecated SHALL still be accepted, SHALL be listed under `Deprecated options:` after the command's options, or under `Deprecated global options:` after the global options when it is a global one, and SHALL be left out of usage lines. A command that declares aliases SHALL list them in its help on an `Aliases:` line right after the `Usage:` lines, separated by `, `; a line wider than 80 columns SHALL wrap between aliases, the `,` staying at the end of the line, each continuation line starting under the first alias. A command that declares exit codes SHALL list them in its help under `Exit codes:`, after every other section, in ascending order, each with what it means; a command with a main command SHALL show the main command's exit codes, else its own. Every command that runs SHALL declare the exit codes it can return, `0` and `2` among them, each with a short summary of when it is returned. A command's usage lines SHALL be generated from its declarations: one for the command when it has no sub-commands or also runs without one, then one per sub-command, each giving the path, the argument labels and every option of the command, in brackets unless required, aliases joined with `|`; usage errors SHALL print the same lines. A usage line wider than 80 columns after its `Usage: ` or `usage: ` prefix SHALL wrap between its arguments and options, never inside one, each continuation line starting under the first argument or option after the command's path.
 
 #### Scenario: Unknown command
 - **WHEN** `tg frobnicate` runs
-- **THEN** stderr names the unknown command and suggests `tg --help`, and the exit code is 2
+- **THEN** stderr reads `tg: unknown command "frobnicate"; run tg --help` and lists no similar command, and the exit code is 2
+
+#### Scenario: Similar commands
+- **WHEN** `tg chek`, `tg s` or `tg help ontology chek` runs
+- **THEN** stderr follows the unknown command with `The most similar command is` and `   check`, with `The most similar commands are` and `   schema`, `   search`, `   section`, or with `   ontology check`, and the exit code is 2
 
 #### Scenario: Command options
 - **WHEN** `tg search --help` or `tg help search` runs
-- **THEN** stdout shows the command's summary and usage, each of its options with a description, then the global options, in the layout of `tg --help`, and the exit code is 0
+- **THEN** stdout shows the command's usage, then its summary, then each of its options with a description, then the global options, in the layout of `tg --help`, and the exit code is 0
 
 #### Scenario: Unknown command help
 - **WHEN** `tg help frobnicate` or `tg frobnicate --help` runs
@@ -107,25 +111,57 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 - **WHEN** the general usage lists global options whose widest label is `--dir <path>` and a command named `reindexing-all`
 - **THEN** the option descriptions and the command summaries start in the same column, after the wider label `reindexing-all`
 
+#### Scenario: Command groups in help
+- **WHEN** the general usage lists the commands `trace` and `impact` in the group `Traceability`, `search` and `refs` in the group `Search and read`, and `init` and `help` without a group
+- **THEN** it lists `help` and `init` under `Commands:`, then `refs` and `search` under `Search and read the graph:`, then `impact` and `trace` under `Trace between code and requirements:`, the summaries of those groups in the CLI's list of command groups, all in one description column, and a command's help splits its sub-commands into sections the same way, the ungrouped ones under `Subcommands:`, in their declared order
+
+#### Scenario: Unlisted command group
+- **WHEN** the general usage lists `init` without a group, `trace` in the group `Traceability`, `zap` in the group `Zeta` and `cut` in the group `Alpha`, and the CLI's list of command groups defines `Traceability` but neither `Zeta` nor `Alpha`
+- **THEN** it lists `init` under `Commands:`, then `cut` under `Alpha:`, then `zap` under `Zeta:`, then `trace` under `Trace between code and requirements:`
+
 #### Scenario: Wrapped command summaries
 - **WHEN** a command's summary would run past 80 columns in the general usage
 - **THEN** it wraps at word boundaries, each continuation line indented to the summary column, and no line is wider than 80 columns
 
+#### Scenario: Wrapped summary below the usage
+- **WHEN** a command's summary would run past 80 columns in its help
+- **THEN** the summary below its usage lines wraps at word boundaries, each line starting in the first column, and no line is wider than 80 columns
+
 #### Scenario: Wrapped option help
-- **WHEN** an option's label is wider than 30 characters, or its description would run past 80 columns
+- **WHEN** an option's label is wider than 22 characters, or its description would run past 80 columns
 - **THEN** the label stands on a line of its own with its description starting on the next line under the description column, descriptions wrap at word boundaries under that column, and the column is as wide as the widest label that fits
 
 #### Scenario: Argument labels in help
 - **WHEN** a command declares a required variadic argument `query`, an optional argument `dir` with default `.`, a required argument `out` with placeholder `out.ttl`, an optional argument `scope` with choices `md` and `index`, a required argument `format` with choices `json` and `yaml`, a required argument `path` with raw placeholder `a/b`, an optional argument `where` with raw placeholder `.`, and an optional variadic argument `capability`
-- **THEN** its help lists under `Arguments:` the labels `<query...>`, `[dir]` with `(default: .)` after its description, `<out.ttl>`, `[md|index]`, `json|yaml`, `a/b`, `[.]` and `[capability...]`
+- **THEN** its help lists under `Arguments:` the labels `<query...>`, `[<dir>]` with `(default: .)` after its description, `<out.ttl>`, `[md|index]`, `json|yaml`, `a/b`, `[.]` and `[<capability...>]`
 
 #### Scenario: Sub-command help
 - **WHEN** `tg help schema export` or `tg schema export --help` runs
-- **THEN** stdout shows `tg schema export`, its usage, its `<out.ttl>` argument and only the options of `schema export`, while `tg help schema` lists `export` and `import` under `Commands:`
+- **THEN** stdout shows `tg schema export`, its usage, its `<out.ttl>` argument and only the options of `schema export`, while `tg help schema` lists `schema export` and `schema import` under `Subcommands:`
 
 #### Scenario: Deprecated options in help
 - **WHEN** `init` declares the option `dry-run` and the deprecated options `write` and `no-ontology`, and the global option `legacy` is deprecated
 - **THEN** its help lists `--dry-run` under `Options:`, `--write` and `--no-ontology` under `Deprecated options:` between `Options:` and `Global options:`, and `--legacy` under `Deprecated global options:` after `Global options:`, and its usage line names only `--dry-run`
+
+#### Scenario: Aliases in help
+- **WHEN** `locate` declares the aliases `ls` and `find-a-section-by-its-name`
+- **THEN** `tg help locate` shows `Aliases: ls, find-a-section-by-its-name` on the line after the `Usage:` line, before the summary, and a command without aliases has no such line
+
+#### Scenario: Aliases wrap
+- **WHEN** a command declares aliases that, joined with `, ` after `Aliases: `, are wider than 80 columns
+- **THEN** the aliases wrap between aliases, each line but the last ending with `,`, and each continuation line starts under the first alias; an alias too wide for a line overflows it alone
+
+#### Scenario: Exit codes in help
+- **WHEN** `check` declares the exit codes `2` for a usage error, `0` for all checks passed and `1` for findings
+- **THEN** `tg help check` ends with an `Exit codes:` section listing `0`, `1` and `2` in that order, each with its meaning, in the column of the options, and a command that declares no exit codes has no such section
+
+#### Scenario: Every command declares its exit codes
+- **WHEN** `tg help <command>` runs for any command or sub-command that runs
+- **THEN** its help ends with an `Exit codes:` section that lists at least `0` and `2`, and `1` when the command reports findings or no match
+
+#### Scenario: Option groups in help
+- **WHEN** `search` declares the option `query` without a group, `limit` and `lexical` in the group `Ranking`, `out` in the group `Output` and the deprecated option `old` in the group `Ranking`, and the global option `json` is in the group `Output`
+- **THEN** its help lists `--query` under `Options:`, then `--out` under `Output:`, then `--limit` and `--lexical` under `Ranking:`, then `--old` under `Deprecated options:`, then `--json` under `Global options:`, and `tg --help` lists a grouped global option under its group between `Options:` and `Deprecated options:`
 
 #### Scenario: Optional bool in help
 - **WHEN** a command declares the optional bool option `my-flag`, and the optional bool option `color` with the alias `c`
@@ -133,11 +169,50 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 
 #### Scenario: Usage from declarations
 - **WHEN** `search` declares the required variadic argument `query`, the option `limit` with default `5` and the bool option `lexical`
-- **THEN** its help shows `Usage: tg search <query...> [--limit 5] [--lexical]`, and `tg help ontology`, which also runs alone, shows a line for `tg ontology` and one per sub-command
+- **THEN** its help shows `Usage: tg search <query...> [--limit 5] [--lexical]`, and `tg help ontology`, whose main command lists the ontology, shows a line for `tg ontology` and one per sub-command
+
+#### Scenario: Wrapped usage lines
+- **WHEN** `tg help validate` runs and the usage line of `validate` with all its options is wider than 80 columns
+- **THEN** it shows `Usage: tg validate` and as many options as fit in 80 columns, then the rest on lines that start under `[--vault <dir>]`, no option split across lines and no line wider than 80 columns
 
 #### Scenario: Unknown sub-command help
 - **WHEN** `tg help schema frobnicate` runs
 - **THEN** stderr names `schema frobnicate` as an unknown command and the exit code is 2, while `tg search frobnicate --help` shows the help of `search`
+
+### Requirement: Help topics
+The CLI SHALL offer help topics, texts about something other than one command, as `tg help <topic>`. A help topic SHALL be declared as a sub-command of `help` that has a help text instead of something to run, and its aliases SHALL be accepted like its name. `tg help <topic>` SHALL print `Topic: <name>`, a blank line and the topic's text on stdout and exit 0; a command of the same name SHALL win over a topic, and words after a topic SHALL be a usage error. `tg help` SHALL list the topics, sorted by name, each with its summary, under `Additional help topics:` after the commands and the line about a command's options, in the commands' description column, and SHALL end with `Run tg help <topic> to show one of the additional help topics.`; without topics it SHALL show neither. `tg help help` SHALL list the topics under `Additional help topics:` instead of `Subcommands:`, and a topic SHALL have no usage line. An unknown word after `tg help` SHALL be matched against the commands and the topics for similar ones. `tg help topics` SHALL list the topics as `tg help` does, under `Additional help topics:` and followed by the same closing line. `tg help commands` SHALL list every command and sub-command under `Commands:` in one flat list, sorted by its path after `tg` (`ontology check`), each once with its summary, a main command under its parent's path, without aliases and without help topics. `tg help aliases`, also `tg help alias`, SHALL list every alias of a command or sub-command under `Command aliases:`, by its path with the alias in place of the name and with the path it stands for, and every alias of a help topic under `Help topic aliases:` with the topic it shows, each list sorted; with no command alias it SHALL say `No command declares aliases.` `tg help diagnostics`, also `tg help diagnostic`, SHALL list the finding codes of every command that reports findings (`tg check`, `tg ontology check`, `tg okf check`, `tg validate`, `tg drift`, `tg review`, `tg record` and `tg link`) in a section per command, each code with what it means, saying how each command shows its codes; every code those commands can report SHALL be listed. `tg help config-file`, also `tg help .tg/config.json` and `tg help config.json`, SHALL describe the config file: where it lives, that every key is optional, how a missing or broken file is handled and that command-line options win, then each key it supports with what it means and its default, and an example.
+
+#### Scenario: Topic text
+- **WHEN** a topic `guide` with the alias `guides` is declared and `tg help guide` or `tg help guides` runs
+- **THEN** stdout shows `Topic: guide`, a blank line and the topic's text, and the exit code is 0, while `tg help guide extra` names `guide extra` as an unknown command and exits 2
+
+#### Scenario: Topics in the overview
+- **WHEN** `tg help` runs with topics declared
+- **THEN** after the command sections and `Run tg help <command> or tg <command> --help for its options.` it lists each topic with its summary under `Additional help topics:`, and its last line is `Run tg help <topic> to show one of the additional help topics.`
+
+#### Scenario: Topics in the help of help
+- **WHEN** `tg help help` runs
+- **THEN** it lists the topics under `Additional help topics:`, not under `Subcommands:`, and its usage line is `tg help [<command...>]` only
+
+#### Scenario: Topics topic
+- **WHEN** `tg help topics` runs
+- **THEN** it lists every topic, `topics` among them, sorted by name with its summary under `Additional help topics:`, and ends with `Run tg help <topic> to show one of the additional help topics.`
+
+#### Scenario: Commands topic
+- **WHEN** `tg help commands` runs
+- **THEN** it lists `check`, `ontology`, `ontology check` and every other command and sub-command once, sorted by path, with its summary, and no alias, main command key or help topic
+
+#### Scenario: Aliases topic
+- **WHEN** the sub-command `ontology check` has the alias `chk` and `tg help aliases` or `tg help alias` runs
+- **THEN** it lists `ontology chk` for `tg ontology check` under `Command aliases:` and `alias` for `tg help aliases` under `Help topic aliases:`
+
+#### Scenario: Diagnostics topic
+- **WHEN** `tg help diagnostics` or `tg help diagnostic` runs
+- **THEN** it lists, among others, `link` under `tg check`, `unknown-edge` under `tg ontology check`, `missing-edge` under `tg validate` and `stale-intent` under `tg drift`, each with what it means, and every kind of the finding types of those commands
+
+#### Scenario: Config file topic
+- **WHEN** `tg help config-file`, `tg help .tg/config.json` or `tg help config.json` runs
+- **THEN** it names `.tg/config.json` and lists the keys `notes`, `schemaFolder` and `templatesFolder` under `Keys:`, each with what it means and its default, followed by an example
 
 ### Requirement: Option parsing
 
@@ -185,7 +260,15 @@ The CLI SHALL read a command's options, and the global options, from the declara
 
 ### Requirement: Sub-command dispatch
 
-The CLI SHALL select a command's sub-commands from the words that follow it, nested while they match, and SHALL run the deepest selected one with only its own options and the arguments after its name. When the words select no sub-command, the nearest enclosing command that runs on its own SHALL receive them; when there is none, the CLI SHALL print the usage lines and exit 2.
+The CLI SHALL select a command's sub-commands from the words that follow it, nested while they match, and SHALL run the deepest selected one with only its own options and the arguments after its name. A command SHALL either run or have sub-commands, never both; a command with sub-commands that also runs on its own SHALL declare that main command as the sub-command named by the empty string, which no word selects. When the words select no sub-command, the main command of the nearest enclosing command that has one SHALL receive them; when there is none, the CLI SHALL print the usage lines and exit 2. A command's help SHALL list its main command first among its sub-commands, under the command's own path, and show the main command's arguments and options as the command's own. A command or sub-command SHALL also be selected by any of its declared aliases, wherever its name is accepted, `tg help` included, and help and usage errors SHALL name it by its name, not the alias typed. No two commands, and no two sub-commands of one command, SHALL claim the same name or alias.
+
+#### Scenario: Command aliases
+- **WHEN** a command `aliased` declares the aliases `al` and `a2`, and its sub-command `leaf` the alias `lf`
+- **THEN** `tg al lf x` runs `leaf` with the argument `x`, `tg help a2` and `tg al lf --help` show the help of `tg aliased` and `tg aliased leaf`, and `tg al` without a sub-command prints the usage of `tg aliased`
+
+#### Scenario: Unique names and aliases
+- **WHEN** the commands of the CLI are registered
+- **THEN** no name or alias is claimed twice among the top-level commands, nor among the sub-commands of any one command
 
 #### Scenario: Sub-command selected
 - **WHEN** a user runs `tg schema --vault v export out.ttl`
@@ -198,6 +281,10 @@ The CLI SHALL select a command's sub-commands from the words that follow it, nes
 #### Scenario: No sub-command selected
 - **WHEN** a user runs `tg schema frobnicate`, and `schema` does not run on its own
 - **THEN** the CLI prints the usage lines of `schema export` and `schema import` and exits 2
+
+#### Scenario: Main command
+- **WHEN** a command declares a main command with an option and another sub-command, and a user runs it without a sub-command, or with an empty word, or asks for its help
+- **THEN** the main command runs, taking the empty word as an argument; its help lists the main command first under the command's own path, then the other sub-command, and shows the main command's option under `Options:`; and declaring a command with both a `run` and sub-commands fails
 
 ### Requirement: Color opt-out
 Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present, whatever its value, the empty string included, and `FORCE_COLOR` is not. `--no-color` SHALL win over `FORCE_COLOR`; `FORCE_COLOR` SHALL win over `NO_COLOR`, as in Node's `styleText`.
@@ -300,6 +387,37 @@ When color is on (see Color opt-out and Color by default), the diffs that `tg in
 #### Scenario: Dry runs
 - **WHEN** `tg init --dry-run` and `tg migrate --dry-run` run in a terminal that shows color
 - **THEN** their diffs are colored that way, and the text without escape sequences equals the same command with `--no-color`
+
+### Requirement: Colored help
+When color is on (see Color opt-out and Color by default), `tg --help`, `tg <command> --help` and `tg help [<command...>]` SHALL style their headings with `cliHeading` (which defaults to the theme's `header`), command names and the `tg ...` path with `cliCommand`, option names such as `--json` and `-h` with `cliFlag`, `<placeholder>`s and argument names with `cliPlaceholder`, the `...` after a variadic argument with `cliPlaceholder` inside `<` and `>` and with `cliModifier` otherwise, each choice of an option or argument (`auto|per-type|single`) with `cliEnum`, leaving the `|` between choices plain, the name of a help topic in the lists of `tg help` and `tg help topics` with `cliTopic`, a default shown as an option's value with `cliDefault`, a raw placeholder with the style keys its declaration gives its parts, plain where it gives none (`--schema-folder Types`, `Types` in `cliDefault`), the `[` and `]` brackets of optional arguments and options and the whole `[,...]` of a value that may repeat with a separator with `cliModifier`, and command summaries, option, argument and exit code descriptions and the texts of help topics with `cliDescription`, except for the pieces within them that name something with a style of its own: a `tg ...` command with `cliCommand`, an option with `cliFlag`, a file or folder (`lat.md/`, `.tg/config.json`) with `location`, a wiki link (`[[refs]]`) with `wikiLink`, a placeholder (`<ref>`) with `cliPlaceholder`, a literal value, choice or exit code (`json`, `none`, `1`) with `cliEnum`, a default value with `cliDefault`, an edge type (`decided_by`) with `edgeTypeRef`, a type with `nodeTypeRef` and a help topic with `cliTopic`; descriptions SHALL wrap between words like plain ones, each word keeping its style. With the escape sequences removed, the text SHALL be exactly the help printed without color, and usage errors SHALL stay plain.
+
+#### Scenario: Styled help pieces
+- **WHEN** each of those keys has a style of its own and the help of a command with sub-commands, a required and an optional argument and options with placeholders is formatted with color on
+- **THEN** each piece has its key's style, the brackets have the modifier style, and the text without escape sequences equals the plain help
+
+#### Scenario: Enum values
+- **WHEN** the help of a command with choice arguments, a choice option and an option whose default is shown as its value is formatted with color on
+- **THEN** each choice has the `cliEnum` style and the default the `cliDefault` style, the `|` between choices is plain, and the text without escape sequences equals the plain help
+
+#### Scenario: Styled raw placeholders
+- **WHEN** an option declares the raw placeholder `Types` in the `cliDefault` style, and another the raw placeholder `a/b` as a plain string, and the help is formatted with color on
+- **THEN** `Types` has the `cliDefault` style, `a/b` has no style, and the text without escape sequences equals the plain help
+
+#### Scenario: Variadic marks
+- **WHEN** the help of a command with the required variadic argument `capability` and the optional variadic argument `scope` with choices `md` and `index` is formatted with color on
+- **THEN** `<capability...>` has the `cliPlaceholder` style throughout, the `...` after `md|index` has the `cliModifier` style, and the text without escape sequences equals the plain help
+
+#### Scenario: Topic names
+- **WHEN** `cliTopic` has a style of its own and `tg help` with topics declared is formatted with color on
+- **THEN** each topic name under `Additional help topics:` and in a topic's `Topic:` line has the `cliTopic` style, `Topic:` the `cliHeading` style, and `<topic>` in the closing line the `cliPlaceholder` style
+
+#### Scenario: Styled descriptions
+- **WHEN** a command's summary names a folder and a command, an argument's description a command, an option's description an option and an exit code's description an option, and its help is formatted with color on
+- **THEN** each of those pieces has its own key's style, the rest of each text the `cliDescription` style, a description that wraps keeps each word's style, and the text without escape sequences equals the plain help
+
+#### Scenario: Colored help output
+- **WHEN** `tg --help`, `tg check --help` and `tg help ontology` run with color on
+- **THEN** their output is colored and the text without escape sequences equals the same command with `--no-color`
 
 ### Requirement: Docs folder
 The system SHALL read a project's documentation from `lat.md/` when that folder exists and from `tg.md/` otherwise, for every command, hook and MCP tool. Section ids SHALL start with the folder's name, the root index file SHALL be named after the folder (`lat.md/lat.md` or `tg.md/tg.md`), files under the docs folder SHALL NOT be scanned as source code, and messages SHALL name the folder in use.
