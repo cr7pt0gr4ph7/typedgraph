@@ -3,7 +3,7 @@ import { flag, flags, parseArgs, type FlagInfo } from './cli/args.mjs';
 import { commandHelpText, helpText, topicHelpText, usageText } from './cli/help.mjs';
 import { findRoot, hasProject } from './root.mjs';
 import { createFormatter, isThemePath, loadThemeFile, resolveTheme, shouldColorize, THEME_NAMES, type Formatter, type StyleOptions } from './colors.mjs';
-import { globalAliasPaths, globalRegistry } from './cli/registry.mjs';
+import { globalRegistry } from './cli/registry.mjs';
 import { unknownCommandMessage, type Candidate } from './cli/suggest.mjs';
 import { Ctx, Io } from './cli/context.mjs';
 import { Command, isHelpTopic } from './cli/command.mjs';
@@ -194,7 +194,7 @@ export function helpTopics(): Command[] {
 
 /** The top-level words as suggestion candidates: each command with its aliases, then each global alias. */
 function topLevelWords(): Candidate[] {
-  return [...commandWords(globalRegistry.commands()), ...globalAliasPaths(globalRegistry.commands()).map(([alias]) => alias)];
+  return [...commandWords(globalRegistry.commands()), ...globalRegistry.globalAliasPaths().map(([alias]) => alias)];
 }
 
 /**
