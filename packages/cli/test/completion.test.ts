@@ -67,11 +67,11 @@ describe('completionModel', () => {
 
   // @lat: [[tests/cli-core#Shell completion#Argument values]]
   // @tg: verifies:: [[openspec:tg-cli#Shell completion#Argument values]] {level: unit}
-  it('completes arguments by their declaration: files, folders, section ids and command names', () => {
+  it('completes arguments by their declaration: files, folders, section ids and command names with their aliases', () => {
     expect(node('schema export').args).toEqual([{ values: [], kinds: ['file'], separator: '' }]);
     expect(node('init').args).toEqual([{ values: [], kinds: ['dir'], separator: '' }]);
     expect(node('section')).toMatchObject({ args: [{ values: [], kinds: ['section'] }], variadic: true });
-    expect(node('help').args).toEqual([{ values: ['schema', 'init', 'section', 'help'], kinds: [], separator: '' }]);
+    expect(node('help').args).toEqual([{ values: ['schema', 'init', 'section', 'sec', 'help'], kinds: [], separator: '' }]);
   });
 });
 
@@ -190,7 +190,7 @@ describe('completion scripts in their shells', () => {
   // @tg: verifies:: [[openspec:tg-cli#Shell completion#Option values]] {level: integration}
   it.skipIf(!has('bash'))('bash completes commands, sub-commands, options, values and section ids', () => {
     expect(bash(['tg', 'sch'])).toEqual(['schema']);
-    expect(bash(['tg', 'schema', ''])).toEqual(['export', 'import']);
+    expect(bash(['tg', 'schema', ''])).toEqual(['check', 'files', 'file', 'types', 'type', 'nodes', 'edgeTypes', 'edge', 'edgeType', 'edgetype', 'edge-type', 'edgetypes', 'edge-types', 'edges', 'export', 'import']);
     expect(bash(['tg', '--dir', '/tmp', 'schema', '--vault', 'v', 'ex'])).toEqual(['export']);
     expect(bash(['tg', 'refs', '--sc'])).toEqual(['--scope']);
     expect(bash(['tg', 'refs', '--scope', 'md'])).toEqual(['md', 'md+code']);
@@ -206,7 +206,7 @@ describe('completion scripts in their shells', () => {
     expect(bash(['tg', '--', 'sch'])).toEqual(['schema']);
     expect(bash(['tg', 'help', 'diag'])).toEqual(['diagnostics', 'diagnostic']);
     expect(bash(['tg', 'help', 'sch'])).toEqual(['schema']);
-    expect(bash(['tg', 'ontology', ''])).toEqual(['check', 'files', 'file', 'types', 'type', 'nodes', 'edgeTypes', 'edge', 'edgeType', 'edgetype', 'edge-type', 'edgetypes', 'edge-types', 'edges']);
+    expect(bash(['tg', 'ontology', ''])).toEqual(['check', 'files', 'file', 'types', 'type', 'nodes', 'edgeTypes', 'edge', 'edgeType', 'edgetype', 'edge-type', 'edgetypes', 'edge-types', 'edges', 'export', 'import']);
   });
 
   // @lat: [[tests/cli-core#Shell completion#Zsh script]]

@@ -42,6 +42,8 @@ A node shape with a target class is a type; a property shape with a datatype or 
 
 ## Commands
 
-`tg schema export <out.ttl>` and `tg schema import <file.ttl>` in `packages/cli/src/commands/schema.mts` and the plugin commands "Export schemas as SHACL" and "Import SHACL shapes" run the above.
+`tg ontology export <out.ttl>` and `tg ontology import <file.ttl>` in `packages/cli/src/commands/schema.mts` and the plugin commands "Export schemas as SHACL" and "Import SHACL shapes" run the above.
+
+Since `schema` is an alias of `ontology` ([[cli#Code ontology#Ontology command#Schema is ontology]]), `tg schema export` and `tg schema import` run them too.
 
 The CLI takes `--vault`, `--schema-folder` and `--base`; import adds `--layout auto|per-type|single`, `--into` and `--force`, prints the drop report and exits 1 only when a note was left unchanged. With no schema notes export stops with exit 2 and writes nothing, as [[cli#Code ontology#Schema folder required]] says, with no option to carry on, since there is nothing to export; import creates the folder. The plugin reads the base IRI from the Schema base IRI setting and shows the report in a dialog. The SHACL module is a separate entry point (`@typedgraph/core/src/shacl.ts`) so hosts that never use it do not load the Turtle parser, `n3`.

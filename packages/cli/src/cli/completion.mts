@@ -92,7 +92,8 @@ function runnerOf(path: readonly Command[]): { command: Command; depth: number }
  */
 // @tg: implements:: [[cli#Shell completion]] {reviewed: "fp:1e2a8004c14a"}
 export function completionModel(commands: readonly Command[], globalFlags: Record<string, FlagInfo>): CompletionModel {
-  const commandNames = commands.map((c) => c.name);
+  // Command names and their aliases, which `tg help` accepts as well (`tg help schema`).
+  const commandNames = commands.flatMap((c) => [c.name, ...(c.aliases ?? [])]);
   const options = (flags: Record<string, FlagInfo>): CompletionNode['options'] =>
     Object.entries(flags)
       .filter(([, info]) => !info.deprecated)
