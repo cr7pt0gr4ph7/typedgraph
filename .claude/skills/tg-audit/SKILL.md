@@ -1,6 +1,6 @@
 ---
 name: tg-audit
-description: Audit spec requirements (OpenSpec, Spec Kit, Kiro, BMAD, GSD) and decision records against the code that is supposed to implement them, classify every mismatch as a stale spec, a code bug or an open decision, and turn the findings into a spec change plus tg annotations. Use when asked to review, audit, align or clean up specs, when tg trace shows large gaps, or before adopting traceability in an existing project.
+description: Audit spec requirements (OpenSpec, Spec Kit, Kiro, BMAD, GSD) and decision records against the code that is supposed to implement them, classify every mismatch as a stale spec, a code bug or an open decision, and turn the findings into a spec change plus tg annotations. Use when asked to review, audit, align or clean up specs, when tg requirements trace shows large gaps, or before adopting traceability in an existing project.
 ---
 
 # Auditing specs against code
@@ -9,7 +9,7 @@ Specs drift. An audit reads every requirement next to the code and records what 
 
 ## 1. Scope
 
-- `tg trace --json` gives every requirement with its current links. Start with capabilities that have the most gaps or the most important behavior.
+- `tg requirements trace --json` gives every requirement with its current links. Start with capabilities that have the most gaps or the most important behavior.
 - For a large project, split the capabilities into groups and audit them in parallel (one sub-agent per group), each writing structured results.
 
 ## 2. Per requirement, read the code
@@ -85,9 +85,9 @@ From the recorded `code` and `scenarios`, add `// @tg: implements::` above each 
 tg check            # every new link resolves
 lat check           # lat.md's own validator passes too
 tg ontology check   # every typed edge fits the ontology
-tg trace --gaps     # what is left, honestly
+tg requirements trace --gaps     # what is left, honestly
 ```
 
 ## 6. Report
 
-Counts by status and verdict, each code bug in one line with its location, the open decisions with both options, the known debt as `contradicts` edges with tickets, and the remaining gaps from `tg trace`. Gaps are information, not failure.
+Counts by status and verdict, each code bug in one line with its location, the open decisions with both options, the known debt as `contradicts` edges with tickets, and the remaining gaps from `tg requirements trace`. Gaps are information, not failure.

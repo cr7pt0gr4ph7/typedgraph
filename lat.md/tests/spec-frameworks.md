@@ -125,7 +125,7 @@ The `specs:` frontmatter key.
 
 ### ADR documented
 
-A record named in `specs:` is documented in `tg trace`, and `tg check` passes.
+A record named in `specs:` is documented in `tg requirements trace`, and `tg check` passes.
 
 ### Unknown entry
 
@@ -133,7 +133,7 @@ A `specs:` entry that resolves to nothing fails `tg check`.
 
 ## Trace across frameworks
 
-`tg trace` over several frameworks.
+`tg requirements trace` over several frameworks.
 
 ### Superseded record is not a gap
 
@@ -141,11 +141,11 @@ A superseded record is listed as retired and is never a gap under `--gaps --stri
 
 ### Group argument
 
-`tg trace speckit:001-auth` lists only that feature; a bare OpenSpec capability still works.
+`tg requirements trace speckit:001-auth` lists only that feature; a bare OpenSpec capability still works.
 
 ### No framework
 
-Without a framework `tg trace` exits 2 and names the folders it looks for.
+Without a framework `tg requirements trace` exits 2 and names the folders it looks for.
 
 ## Framework choice
 
@@ -209,7 +209,7 @@ OpenCode's `speckit.tasks.md` command gains the tasks block.
 
 ### OpenFlow skill patched
 
-OpenFlow's quality-gate skill and feature command gain tg blocks with `openflow:` ids, `AGENTS.md` names OpenFlow, and `tg trace openflow:auth` finds the annotated code.
+OpenFlow's quality-gate skill and feature command gain tg blocks with `openflow:` ids, `AGENTS.md` names OpenFlow, and `tg requirements trace openflow:auth` finds the annotated code.
 
 ### Re-run is stable
 

@@ -7,14 +7,14 @@ Turns a diff into the pull request summary reviewers need: the intent it touches
 ## Requirements
 
 ### Requirement: Review command
-The system SHALL provide `tg review --since <ref> [--approvers <logins>] [--as-of <date>] [--format markdown|json|text] [--max-bytes <n>] [--repo-url <url>] [--head <sha>] [--strict]`, which compares the working tree with the merge base of `<ref>` and `HEAD`, reads git and files only and SHALL NOT modify any file. Without `--since` it SHALL exit 2.
+The system SHALL provide `tg requirements review --since <ref> [--approvers <logins>] [--as-of <date>] [--format markdown|json|text] [--max-bytes <n>] [--repo-url <url>] [--head <sha>] [--strict]`, which compares the working tree with the merge base of `<ref>` and `HEAD`, reads git and files only and SHALL NOT modify any file. Without `--since` it SHALL exit 2.
 
 #### Scenario: Review a branch
-- **WHEN** `tg review --since main` runs on a branch that changed one annotated function
+- **WHEN** `tg requirements review --since main` runs on a branch that changed one annotated function
 - **THEN** it prints the report for that diff and exits 0
 
 #### Scenario: Missing base
-- **WHEN** `tg review` runs without `--since`
+- **WHEN** `tg requirements review` runs without `--since`
 - **THEN** it reports that a base ref is needed and exits 2
 
 ### Requirement: Review parts
@@ -32,7 +32,7 @@ The report SHALL contain, for the diff: the requirements and decisions touched w
 The report SHALL list the typed edges the diff adds to and removes from lat.md and spec files, each with its section, found by parsing the base and the working version of each changed file.
 
 #### Scenario: Edge written by hand
-- **WHEN** the diff adds `- supersedes:: [[decisions#Long-lived sessions]]` to a section without `tg link`
+- **WHEN** the diff adds `- supersedes:: [[decisions#Long-lived sessions]]` to a section without `tg sections link`
 - **THEN** the report lists the added `supersedes` edge with its section and line
 
 ### Requirement: Decisions need an approver
@@ -54,7 +54,7 @@ A `decided_by` edge added in the diff SHALL be the error `decided-by-unapproved`
 With `--format markdown` the first line SHALL be `<!-- tg:review v1 -->`, followed by a one-line verdict, the blocking findings, and each other part in a collapsed `<details>` block. With `--repo-url` and `--head`, locations SHALL link to the file and line at that commit. The same input SHALL give the same bytes.
 
 #### Scenario: Comment marker and links
-- **WHEN** `tg review --since main --format markdown --repo-url https://github.com/o/r --head abc123` runs
+- **WHEN** `tg requirements review --since main --format markdown --repo-url https://github.com/o/r --head abc123` runs
 - **THEN** the output starts with the marker and links locations as `https://github.com/o/r/blob/abc123/<path>#L<line>`
 
 ### Requirement: Size limit
@@ -65,7 +65,7 @@ The Markdown SHALL NOT exceed `--max-bytes` (default 60000). When it would, the 
 - **THEN** the output is at most 60000 bytes, keeps the verdict and blocking findings, and names the collapsed parts
 
 ### Requirement: Review exit codes
-`tg review` SHALL exit 1 when the report has an error (`contradiction-expired`, `decided-by-unapproved`, or lost coverage that leaves a requirement unimplemented), or any warning with `--strict`; 0 otherwise; 2 on bad input. The JSON SHALL carry `version: 1` and a `blocking` flag.
+`tg requirements review` SHALL exit 1 when the report has an error (`contradiction-expired`, `decided-by-unapproved`, or lost coverage that leaves a requirement unimplemented), or any warning with `--strict`; 0 otherwise; 2 on bad input. The JSON SHALL carry `version: 1` and a `blocking` flag.
 
 #### Scenario: Coverage lost
 - **WHEN** the diff deletes the only function implementing a requirement

@@ -5,7 +5,7 @@ lat:
 ---
 # TG Trace Tests
 
-Test specifications for OpenSpec traceability: the requirement index, `openspec:` targets and frontmatter, test-call attachment and `tg trace`. See [[cli#Requirement trace]].
+Test specifications for OpenSpec traceability: the requirement index, `openspec:` targets and frontmatter, test-call attachment and `tg requirements trace`. See [[cli#Requirement trace]].
 
 ## OpenSpec reader
 
@@ -21,7 +21,7 @@ ADDED and MODIFIED requirements of an unarchived change resolve as `pending` wit
 
 ### No openspec folder
 
-A project without `openspec/` gets no index, `tg check` stays green, and `tg trace` exits 2 with a message.
+A project without `openspec/` gets no index, `tg check` stays green, and `tg requirements trace` exits 2 with a message.
 
 ## Requirement ids
 
@@ -49,7 +49,7 @@ How lat.md files name the requirements they explain.
 
 ### Capability entry
 
-`openspec: [cap, "cap#Req"]` in a lattice file's frontmatter makes its root section reference those requirements, and `tg trace` lists the file as documentation.
+`openspec: [cap, "cap#Req"]` in a lattice file's frontmatter makes its root section reference those requirements, and `tg requirements trace` lists the file as documentation.
 
 ## Check
 
@@ -73,7 +73,7 @@ A requirement with no annotations at all is not a `tg check` finding.
 
 ## Trace command
 
-What `tg trace` reports.
+What `tg requirements trace` reports.
 
 ### Full trace
 

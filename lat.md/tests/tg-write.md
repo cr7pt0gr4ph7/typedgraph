@@ -6,7 +6,7 @@ lat:
 ---
 # TG Write Tests
 
-Test specifications for `tg record`, `tg link` and the `tg_record` and `tg_link` MCP tools, in `packages/cli/test/write.test.ts`, on a fixture with the code, core and team ontologies. See [[cli#Agent writes]].
+Test specifications for `tg sections add`, `tg sections link` and the `tg_record` and `tg_link` MCP tools, in `packages/cli/test/write.test.ts`, on a fixture with the code, core and team ontologies. See [[cli#Agent writes]].
 
 ## Record command
 

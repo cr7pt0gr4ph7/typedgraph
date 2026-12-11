@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 /**
- * The one git helper of Phase A (`tg impact`, `tg context --since`, `tg drift`). Every call passes an argument
+ * The one git helper of Phase A (`tg requirements impact`, `tg requirements context --since`, `tg requirements drift`). Every call passes an argument
  * array to `execFileSync`, never a shell string, so a ref such as `main; rm -rf /` reaches git as one argument and
  * git rejects it.
  */
@@ -135,7 +135,7 @@ export function diffChanges(root: string, opts: { base: string } | { staged: tru
   return changes.sort((x, y) => (x.path < y.path ? -1 : x.path > y.path ? 1 : 0));
 }
 
-// ---- history for tg drift -------------------------------------------------------------------------------------------
+// ---- history for tg requirements drift -------------------------------------------------------------------------------------------
 
 /** Commits a shallow clone cut its history at; empty for a full clone. */
 export function shallowCommits(root: string): Set<string> {

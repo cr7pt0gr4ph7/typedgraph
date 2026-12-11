@@ -2,7 +2,7 @@ import { parseAsciidoc } from '../asciidoc/parse.js';
 import type { Section } from './markdown.js';
 
 /**
- * The sections of an AsciiDoc note as lattice sections, so `tg locate`, `section` and `search` reach them:
+ * The sections of an AsciiDoc note as lattice sections, so `tg sections locate`, `section` and `search` reach them:
  * ids are heading paths under the file path with its extension (`book/ch03.adoc#Metagraphs#Definition`),
  * `==` headings are the roots, lines are 1-based.
  */

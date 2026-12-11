@@ -298,7 +298,7 @@ An `.adoc` file in `lat.md/` builds no sections and `tg check` warns, in line wi
 
 ### CLI locate and search
 
-`tg locate`, `section` and `search` find sections of notes matched by the globs.
+`tg sections locate`, `section` and `search` find sections of notes matched by the globs.
 
 ### CLI config error
 

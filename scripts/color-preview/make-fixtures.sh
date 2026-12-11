@@ -73,7 +73,7 @@ printf -- '---\nokf_version: "0.2"\n---\n# Bundle\n\n* [Orders](tables/orders.md
 printf -- '---\ntype: BigQuery Table\n---\n# Orders\n\nJoined with [customers](/tables/customers.md).\n' > tables/orders.md
 printf '# No frontmatter\n' > tables/notes.md
 
-# 4. Traced project for tg trace: an OpenSpec spec, a pending change, ADRs and annotated code and tests.
+# 4. Traced project for tg requirements trace: an OpenSpec spec, a pending change, ADRs and annotated code and tests.
 A='@''tg:'
 mkdir -p "$F/trace" && cd "$F/trace"
 mkdir -p lat.md openspec/specs/auth openspec/changes/add-2fa/specs/auth src test docs/adr

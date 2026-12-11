@@ -9,7 +9,7 @@ Defines section search that works with no configuration and improves when an emb
 The system SHALL rank sections by lexical relevance over title, leading paragraph and body when no embedding provider is configured, without network access.
 
 #### Scenario: No configuration
-- **WHEN** `tg search "typed edges"` runs with no keys set
+- **WHEN** `tg sections search "typed edges"` runs with no keys set
 - **THEN** it returns ranked sections and does not contact any network service
 
 #### Scenario: Title outranks body
@@ -39,17 +39,17 @@ The system SHALL read `LAT_LLM_KEY`, `LAT_LLM_KEY_FILE` and `LAT_LLM_KEY_HELPER`
 - **THEN** no file in `.tg/` contains the key
 
 ### Requirement: Derived cache
-The system SHALL keep search state only in a rebuildable cache under `.tg/` and SHALL rebuild it with `tg reindex`.
+The system SHALL keep search state only in a rebuildable cache under `.tg/` and SHALL rebuild it with `tg sections reindex`.
 
 #### Scenario: Cache deleted
 - **WHEN** `.tg/` is removed
 - **THEN** the next search works and recreates it
 
 ### Requirement: Provider selection
-The system SHALL select the embedding provider for `tg search` from `TG_EMBED_PROVIDER` (`ollama`, `openai` or `none`), with `TG_EMBED_URL` and `TG_EMBED_MODEL` overrides; with no provider set and a key present it SHALL use an OpenAI-compatible provider, choosing the Vercel AI Gateway defaults for a `vck_` key; with neither set it SHALL search lexically and touch no network.
+The system SHALL select the embedding provider for `tg sections search` from `TG_EMBED_PROVIDER` (`ollama`, `openai` or `none`), with `TG_EMBED_URL` and `TG_EMBED_MODEL` overrides; with no provider set and a key present it SHALL use an OpenAI-compatible provider, choosing the Vercel AI Gateway defaults for a `vck_` key; with neither set it SHALL search lexically and touch no network.
 
 #### Scenario: Nothing configured
-- **WHEN** no `TG_EMBED_*` or `LAT_LLM_KEY*` variable is set and `tg search login` runs
+- **WHEN** no `TG_EMBED_*` or `LAT_LLM_KEY*` variable is set and `tg sections search login` runs
 - **THEN** results are lexical and no network request is made
 
 #### Scenario: Disabled explicitly
@@ -57,8 +57,8 @@ The system SHALL select the embedding provider for `tg search` from `TG_EMBED_PR
 - **THEN** search is lexical only
 
 ### Requirement: Search output
-`tg search <query> [--limit N] [--lexical]` SHALL return at most N hits (default 5), SHALL skip embeddings with `--lexical`, and with `--json` SHALL print one JSON document holding `mode` (`lexical` or `hybrid`), any notice, the query and ranked hits with section id, score, file and line range.
+`tg sections search <query> [--limit N] [--lexical]` SHALL return at most N hits (default 5), SHALL skip embeddings with `--lexical`, and with `--json` SHALL print one JSON document holding `mode` (`lexical` or `hybrid`), any notice, the query and ranked hits with section id, score, file and line range.
 
 #### Scenario: JSON output
-- **WHEN** `tg search login --json --lexical` runs
+- **WHEN** `tg sections search login --json --lexical` runs
 - **THEN** stdout is one JSON document with `mode` `lexical` and up to five hits each giving id, score, file and line range

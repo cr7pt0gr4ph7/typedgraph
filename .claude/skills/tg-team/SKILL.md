@@ -45,7 +45,7 @@ Facts go on edges, because a section has no properties of its own. Its first sen
 
 ## 2. When someone asks "why"
 
-1. Find the decision: `tg search`, or follow `implements` from the code you started at.
+1. Find the decision: `tg sections search`, or follow `implements` from the code you started at.
 2. Answer with what the decision says and its `motivated_by` reasons, quoted, not paraphrased.
 3. Name who decided it and who knows it:
 
@@ -110,7 +110,7 @@ RETURN x.title, who
 MATCH (p:Member {title: 'Alice Moreau'})-[r]->(x) RETURN type(r), x.title
 ```
 
-`tg refs "people#Alice Moreau"` lists the sections that point at a person. Renaming a person's heading breaks every link to it, and `tg check` lists them all, so the map can't drift silently.
+`tg sections refs "people#Alice Moreau"` lists the sections that point at a person. Renaming a person's heading breaks every link to it, and `tg check` lists them all, so the map can't drift silently.
 
 ## Limits
 

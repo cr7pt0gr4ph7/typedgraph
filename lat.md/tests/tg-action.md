@@ -14,7 +14,7 @@ Test specifications for the GitHub Action in `action/check/`, in `packages/cli/t
 
 ## Merge base available
 
-A depth-1 clone gets its whole history by default, so `tg drift` skips nothing; `fetch: merge-base` deepens only until git finds the merge base.
+A depth-1 clone gets its whole history by default, so `tg requirements drift` skips nothing; `fetch: merge-base` deepens only until git finds the merge base.
 
 ## Checks run
 

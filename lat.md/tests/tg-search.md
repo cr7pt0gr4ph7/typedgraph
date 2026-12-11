@@ -5,7 +5,7 @@ lat:
 ---
 # TG Search Tests
 
-Test specifications for `tg search` and `tg reindex`: lexical ranking, optional hybrid ranking, key handling and the derived cache. See [[cli#Search]].
+Test specifications for `tg sections search` and `tg sections reindex`: lexical ranking, optional hybrid ranking, key handling and the derived cache. See [[cli#Search]].
 
 ## Lexical default
 
@@ -13,7 +13,7 @@ Search with nothing configured.
 
 ### No configuration
 
-With no environment settings `tg search` returns ranked sections without calling the network, which the test enforces with a fetch that throws.
+With no environment settings `tg sections search` returns ranked sections without calling the network, which the test enforces with a fetch that throws.
 
 ### Title outranks body
 

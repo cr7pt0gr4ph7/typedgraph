@@ -1,5 +1,5 @@
 /**
- * Text edits for `tg record` and `tg link`. They only ever insert lines: a new section at the end of a file, or one
+ * Text edits for `tg sections add` and `tg sections link`. They only ever insert lines: a new section at the end of a file, or one
  * edge line inside a section. Nothing that is already there moves or changes, so a diff is a review of exactly what
  * was added.
  */

@@ -4,7 +4,7 @@
 
 ## proposal
 
-- Run `tg ontology` and use its type and edge names throughout. Under Impact, list the lat.md sections this change touches (find them with `tg search`), the decisions and constraints that bind the area (`tg cypher` over `motivated_by`, `constrains` and `contradicts` edges), and the requirements it adds or modifies as `[[openspec:<capability>#<Requirement>]]`.
+- Run `tg ontology` and use its type and edge names throughout. Under Impact, list the lat.md sections this change touches (find them with `tg sections search`), the decisions and constraints that bind the area (`tg cypher` over `motivated_by`, `constrains` and `contradicts` edges), and the requirements it adds or modifies as `[[openspec:<capability>#<Requirement>]]`.
 
 ## specs
 
@@ -22,6 +22,6 @@
 - For each scenario, include a task to annotate the test that proves it with a comment `@tg: verifies:: [[openspec:<capability>#<Requirement>#<Scenario>]]` directly above the test call.
 - Include a task to record the design's decisions and constraints in lat.md as typed sections (`type: Decision`, `type: Constraint`) with typed edge lines such as `- motivated_by:: [[constraints#<Constraint>]]` and `- constrains:: [[openspec:<capability>#<Requirement>]] {strength: must}`, using only edge names `tg ontology` lists.
 - Include a task to update the lat.md section that explains each capability and list the capability in that file's `openspec:` frontmatter.
-- End with a task to run `tg check`, {{if:lat-integration}}`lat check`, {{end}}`tg ontology check` and `tg trace <capability> --gaps` and close every gap they report.
+- End with a task to run `tg check`, {{if:lat-integration}}`lat check`, {{end}}`tg ontology check` and `tg requirements trace <capability> --gaps` and close every gap they report.
 
 <!-- Write annotation examples without a comment marker in front of the at-sign: tg check scans openspec/config.yaml as code and would read them as real annotations. -->

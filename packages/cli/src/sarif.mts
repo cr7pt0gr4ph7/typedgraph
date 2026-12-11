@@ -11,7 +11,7 @@ export interface SarifResult {
   fingerprint?: string;
 }
 
-/** SARIF 2.1.0 for GitHub code scanning, shared by `tg validate` and `tg drift`; rules are the codes in use. */
+/** SARIF 2.1.0 for GitHub code scanning, shared by `tg validate` and `tg requirements drift`; rules are the codes in use. */
 // @tg: implements:: [[openspec:tg-validate#Output formats]]
 // @tg: implements:: [[openspec:tg-drift#Drift command]]
 export function sarifLog(results: SarifResult[], rules: Record<string, string>): string {

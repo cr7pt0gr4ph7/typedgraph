@@ -6,7 +6,7 @@ lat:
 ---
 # TG Review Tests
 
-Test specifications for `tg review` and the `tg_review` MCP tool, in `packages/cli/test/review.test.ts`, on temporary git repositories with a `main` branch, a feature branch and `--as-of`. See [[cli#Pull request review]].
+Test specifications for `tg requirements review` and the `tg_review` MCP tool, in `packages/cli/test/review.test.ts`, on temporary git repositories with a `main` branch, a feature branch and `--as-of`. See [[cli#Pull request review]].
 
 ## Review command
 

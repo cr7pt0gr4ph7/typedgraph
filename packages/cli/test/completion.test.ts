@@ -192,17 +192,17 @@ describe('completion scripts in their shells', () => {
     expect(bash(['tg', 'sch'])).toEqual(['schema']);
     expect(bash(['tg', 'schema', ''])).toEqual(['export', 'import']);
     expect(bash(['tg', '--dir', '/tmp', 'schema', '--vault', 'v', 'ex'])).toEqual(['export']);
-    expect(bash(['tg', 'refs', '--sc'])).toEqual(['--scope']);
-    expect(bash(['tg', 'refs', '--scope', 'md'])).toEqual(['md', 'md+code']);
-    expect(bash(['tg', 'refs', '--scope', '=', 'md'])).toEqual(['md', 'md+code']);
-    expect(bash(['tg', 'refs', '--scope', '='])).toEqual(['md', 'code', 'md+code']);
+    expect(bash(['tg', 'sections', 'refs', '--sc'])).toEqual(['--scope']);
+    expect(bash(['tg', 'sections', 'refs', '--scope', 'md'])).toEqual(['md', 'md+code']);
+    expect(bash(['tg', 'sections', 'refs', '--scope', '=', 'md'])).toEqual(['md', 'md+code']);
+    expect(bash(['tg', 'sections', 'refs', '--scope', '='])).toEqual(['md', 'code', 'md+code']);
     expect(bash(['tg', 'init', '--agent', 'claude,cu'])).toEqual(['claude,cursor']);
     expect(bash(['tg', 'init', '--wri'])).toEqual([]);
-    expect(bash(['tg', 'section', 'cli#'])).toEqual(['cli#Help', 'cli#Test\\ specs']);
-    expect(bash(['tg', 'section', 'cli#Test\\ s'])).toEqual(['cli#Test\\ specs']);
+    expect(bash(['tg', 'sections', 'show', 'cli#'])).toEqual(['cli#Help', 'cli#Test\\ specs']);
+    expect(bash(['tg', 'sections', 'show', 'cli#Test\\ s'])).toEqual(['cli#Test\\ specs']);
     expect(bash(['tg', 'init', 'docs-'])).toEqual(['docs-folder']);
     expect(bash(['tg', 'schema', 'export', 'docs-']).sort()).toEqual(['docs-file.md', 'docs-folder']);
-    expect(bash(['tg', 'search', ''])).toEqual([]);
+    expect(bash(['tg', 'sections', 'search', ''])).toEqual([]);
     expect(bash(['tg', '--', 'sch'])).toEqual(['schema']);
     expect(bash(['tg', 'help', 'diag'])).toEqual(['diagnostics', 'diagnostic']);
     expect(bash(['tg', 'help', 'sch'])).toEqual(['schema']);
@@ -215,10 +215,10 @@ describe('completion scripts in their shells', () => {
     expect(zsh(['tg', ''])).toEqual(expect.arrayContaining(['check', 'schema', 'completion']));
     expect(zsh(['tg', 'schema', ''])).toEqual(['export', 'import']);
     expect(zsh(['tg', 'schema', '--vault', 'v', ''])).toEqual(['export', 'import']);
-    expect(zsh(['tg', 'refs', '--'])).toEqual(expect.arrayContaining(['--scope', '--json']));
-    expect(zsh(['tg', 'refs', '--scope', ''])).toEqual(['md', 'code', 'md+code']);
-    expect(zsh(['tg', 'refs', '--scope='])).toEqual(['md', 'code', 'md+code']);
-    expect(zsh(['tg', 'section', ''])).toEqual(['cli#Help', 'cli#Test specs', 'okf']);
+    expect(zsh(['tg', 'sections', 'refs', '--'])).toEqual(expect.arrayContaining(['--scope', '--json']));
+    expect(zsh(['tg', 'sections', 'refs', '--scope', ''])).toEqual(['md', 'code', 'md+code']);
+    expect(zsh(['tg', 'sections', 'refs', '--scope='])).toEqual(['md', 'code', 'md+code']);
+    expect(zsh(['tg', 'sections', 'show', ''])).toEqual(['cli#Help', 'cli#Test specs', 'okf']);
     expect(zsh(['tg', 'init', ''])).toEqual(['<files-/>']);
   });
 
@@ -227,11 +227,11 @@ describe('completion scripts in their shells', () => {
   it.skipIf(!has('fish'))('fish completes commands, sub-commands, options, values and section ids', () => {
     expect(fish('tg sch')).toEqual(['schema']);
     expect(fish('tg schema ')).toEqual(['export', 'import']);
-    expect(fish('tg refs --sc')).toEqual(['--scope']);
-    expect(fish('tg refs --scope=m')).toEqual(['--scope=md', '--scope=md+code']);
-    expect(fish('tg refs --scope m')).toEqual(['md', 'md+code']);
+    expect(fish('tg sections refs --sc')).toEqual(['--scope']);
+    expect(fish('tg sections refs --scope=m')).toEqual(['--scope=md', '--scope=md+code']);
+    expect(fish('tg sections refs --scope m')).toEqual(['md', 'md+code']);
     expect(fish('tg init --agent claude,cu')).toEqual(['claude,cursor']);
-    expect(fish('tg section cli#')).toEqual(['cli#Help', 'cli#Test specs']);
+    expect(fish('tg sections show cli#')).toEqual(['cli#Help', 'cli#Test specs']);
     expect(fish('tg init docs-')).toEqual(['docs-folder/']);
   });
 
@@ -244,6 +244,6 @@ describe('completion scripts in their shells', () => {
     };
     expect(complete('tg sch')).toEqual(['schema']);
     expect(complete('tg schema ')).toEqual(['export', 'import']);
-    expect(complete('tg refs --scope=m')).toEqual(['--scope=md', '--scope=md+code']);
+    expect(complete('tg sections refs --scope=m')).toEqual(['--scope=md', '--scope=md+code']);
   });
 });

@@ -10,7 +10,7 @@ description: Write and maintain the lat.md/ documentation folder as a typed grap
 ## Workflow
 
 1. **Learn the vocabulary.** `tg ontology` lists the types, the edge types with their endpoints, and the properties each edge takes, each with a description of what it means, plus the headings and XML elements a section of each type may hold. Read it once per session, and again whenever you need a relation you have not used yet. The project may have added its own types and edges to `Types/`: prefer a fitting domain type over a generic one.
-2. **Find what exists.** `tg search "<topic>"`, then `tg section "<id>"`. Extend a section instead of duplicating it. For relations, ask the graph: `tg cypher "MATCH (s {title: '<title>'})-[r]-(x) RETURN type(r), x.title, r"`.
+2. **Find what exists.** `tg sections search "<topic>"`, then `tg sections show "<id>"`. Extend a section instead of duplicating it. For relations, ask the graph: `tg cypher "MATCH (s {title: '<title>'})-[r]-(x) RETURN type(r), x.title, r"`.
 3. **Write typed.** Put new content in the file whose `type:` matches it (`decisions.md` for a Decision, `constraints.md` for a Constraint, ...); create the file with the right `type:` frontmatter if it does not exist, and list it in the index.
 4. **Name every relation** as a typed edge line after the section's leading paragraph, with the facts about the relation as properties.
 5. **Link the code**: `// @tg: implements:: [[...]]` above the declarations that realize the section or requirement.
@@ -99,7 +99,7 @@ Server sessions in Redis: one more stateful service to run.
 
 `// @tg: implements:: [[decisions#Short-lived access tokens]] {since: "2.3"}` makes a named edge from the next declaration. Use `-type::` for a negative edge. A bare `// @tg: [[x]]` or `// @lat: [[x]]` is a plain link; prefer a named one.
 
-Spec requirements are targets too (see the `tg-trace` skill for each framework's ids): `// @tg: implements:: [[openspec:auth#Login]] {confidence: partial}` on code, `// @tg: verifies:: [[openspec:auth#Login#Expired token]] {level: integration}` above a test call (it attaches to the test, with its name). `tg check` rejects a target that does not resolve and suggests the nearest one; `tg trace [capability] --gaps` lists requirements with no implementation or unverified scenarios.
+Spec requirements are targets too (see the `tg-trace` skill for each framework's ids): `// @tg: implements:: [[openspec:auth#Login]] {confidence: partial}` on code, `// @tg: verifies:: [[openspec:auth#Login#Expired token]] {level: integration}` above a test call (it attaches to the test, with its name). `tg check` rejects a target that does not resolve and suggests the nearest one; `tg requirements trace [capability] --gaps` lists requirements with no implementation or unverified scenarios.
 
 ## Test specs
 

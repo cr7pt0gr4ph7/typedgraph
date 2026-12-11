@@ -47,7 +47,7 @@ const lost = z.object({
   nowUncovered: z.boolean(),
 });
 
-/** The `--json` output of `tg impact`, version 1; the MCP tool publishes it as `outputSchema`. */
+/** The `--json` output of `tg requirements impact`, version 1; the MCP tool publishes it as `outputSchema`. */
 export const impactShape = {
   version: z.literal(1),
   base: z.string().nullable(),

@@ -7,21 +7,21 @@ Maps a code or docs change to everything in the typed graph that depends on it, 
 ## Requirements
 
 ### Requirement: Impact command
-The system SHALL provide `tg impact [target ...] [--since <ref>] [--staged] [--tests] [--json]`, where a target is a file path or `path#symbol`. It SHALL NOT modify any file, and SHALL exit 0 on success and 2 on a bad target or ref.
+The system SHALL provide `tg requirements impact [target ...] [--since <ref>] [--staged] [--tests] [--json]`, where a target is a file path or `path#symbol`. It SHALL NOT modify any file, and SHALL exit 0 on success and 2 on a bad target or ref.
 
 #### Scenario: Unknown ref
-- **WHEN** `tg impact --since no-such-ref` runs
+- **WHEN** `tg requirements impact --since no-such-ref` runs
 - **THEN** it reports that git cannot resolve the ref and exits 2
 
 #### Scenario: Unknown symbol
-- **WHEN** `tg impact src/auth/token.ts#nope` runs and the file declares no `nope`
+- **WHEN** `tg requirements impact src/auth/token.ts#nope` runs and the file declares no `nope`
 - **THEN** it reports the missing symbol and exits 2
 
 ### Requirement: Code to intent
 For each changed or named code symbol the system SHALL report the requirements and decisions it `implements`, their scenarios with the tests that `verifies` them, the `Constraint` sections whose `constrains` edges reach the symbol or those requirements, the `contradicts` edges touching the symbol with `ticket` and `until`, and the lat.md sections that reference those requirements.
 
 #### Scenario: Named symbol
-- **WHEN** `tg impact src/auth/token.ts#refresh` runs and `refresh` carries `@tg: implements:: [[openspec:auth#Token expiry]]`, whose scenario `Expired token` is verified by `test/token.test.ts`
+- **WHEN** `tg requirements impact src/auth/token.ts#refresh` runs and `refresh` carries `@tg: implements:: [[openspec:auth#Token expiry]]`, whose scenario `Expired token` is verified by `test/token.test.ts`
 - **THEN** the output lists `openspec:auth#Token expiry`, its scenario with `test/token.test.ts`, and the lat.md sections that reference the requirement
 
 #### Scenario: Binding constraint
@@ -32,7 +32,7 @@ For each changed or named code symbol the system SHALL report the requirements a
 For each changed lat.md section or spec requirement the system SHALL report the code that `implements` it and the tests that `verifies` it or its scenarios.
 
 #### Scenario: Changed docs section
-- **WHEN** `tg impact --since main` runs after the leading paragraph of `lat.md/auth.md#Tokens` changed and two functions carry `@tg: implements:: [[auth#Tokens]]`
+- **WHEN** `tg requirements impact --since main` runs after the leading paragraph of `lat.md/auth.md#Tokens` changed and two functions carry `@tg: implements:: [[auth#Tokens]]`
 - **THEN** the output lists `auth#Tokens` as changed with both functions as its dependents
 
 ### Requirement: Changed symbols from a diff
@@ -52,7 +52,7 @@ With `--since <ref>` the system SHALL diff the merge base of `<ref>` and `HEAD` 
 
 #### Scenario: Branch diff
 - **WHEN** a branch was cut from `main`, `main` has since gained a commit changing `src/billing.ts`, and the branch changed only `src/auth/token.ts`
-- **THEN** `tg impact --since main` reports `src/auth/token.ts` and not `src/billing.ts`
+- **THEN** `tg requirements impact --since main` reports `src/auth/token.ts` and not `src/billing.ts`
 
 ### Requirement: Files without reliable symbols
 A hunk in a file whose language the symbol provider does not read, or whose scan is reported as not reliable, SHALL count for the whole file, so that every annotation in it is used.
@@ -69,8 +69,8 @@ A hunk in a file whose language the symbol provider does not read, or whose scan
 Outside a git work tree, `--since` and `--staged` SHALL exit 2 with a message saying they need git, while explicit targets SHALL still work.
 
 #### Scenario: Not a repository
-- **WHEN** `tg impact --since main` runs outside a git work tree
-- **THEN** it exits 2 saying `--since` needs git, and `tg impact src/a.ts` in the same folder still succeeds
+- **WHEN** `tg requirements impact --since main` runs outside a git work tree
+- **THEN** it exits 2 saying `--since` needs git, and `tg requirements impact src/a.ts` in the same folder still succeeds
 
 ### Requirement: Lost coverage
 The system SHALL compare the annotations at the merge base with those in the working tree, reading only the files in the diff, and SHALL list as lost every `implements` or `verifies` edge the change removed, marking a requirement or scenario left with no implementer or no verifying test.
@@ -84,17 +84,17 @@ The system SHALL compare the annotations at the merge base with those in the wor
 - **THEN** the edge is listed as lost and the requirement is not marked unimplemented
 
 ### Requirement: Test selection
-`tg impact --tests` SHALL print only the distinct paths of test files that verify the scenarios reached by the change, one per line in sorted order, and nothing else.
+`tg requirements impact --tests` SHALL print only the distinct paths of test files that verify the scenarios reached by the change, one per line in sorted order, and nothing else.
 
 #### Scenario: Tests for a diff
-- **WHEN** `tg impact --since main --tests` runs and the change reaches scenarios verified by `test/a.test.ts` and `test/b.test.ts`
+- **WHEN** `tg requirements impact --since main --tests` runs and the change reaches scenarios verified by `test/a.test.ts` and `test/b.test.ts`
 - **THEN** the output is exactly those two paths, one per line
 
 ### Requirement: Stable JSON output
 `--json` output SHALL carry a top-level `version` of 1, follow a published JSON Schema and list items in a deterministic order. Adding a field SHALL keep the version; removing or renaming one SHALL raise it.
 
 #### Scenario: Versioned output
-- **WHEN** `tg impact src/auth/token.ts --json` runs
+- **WHEN** `tg requirements impact src/auth/token.ts --json` runs
 - **THEN** the output has `"version": 1` and validates against the published schema
 
 #### Scenario: Same input, same bytes

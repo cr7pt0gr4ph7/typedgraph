@@ -362,7 +362,7 @@ describe('tg review', () => {
       expect(Buffer.byteLength(cut.out)).toBeLessThanOrEqual(60_000);
       expect(cut.out.startsWith(`${REVIEW_MARKER}\n### Typed Graph review: ❌ 2 blocking findings`)).toBe(true);
       expect(cut.out.match(/`decided-by-unapproved`/g)).toHaveLength(2);
-      expect(cut.out).toMatch(/Cut to fit this comment: .*doc edges \(\d+\).*Run `tg review --since main` to see them\./);
+      expect(cut.out).toMatch(/Cut to fit this comment: .*doc edges \(\d+\).*Run `tg requirements review --since main` to see them\./);
     });
   });
 

@@ -22,7 +22,7 @@ site/assets/ontology-map.js
 # Bundled search evaluation
 eval/search/.out/
 
-# tg derived vector cache (tg search, npm run eval:search)
+# tg derived vector cache (tg sections search, npm run eval:search)
 /.tg/
 
 # Output of npm run cli-color-preview

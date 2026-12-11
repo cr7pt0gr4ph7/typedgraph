@@ -562,7 +562,7 @@ describe('see also', () => {
   // @lat: [[tests/cli-core#Help#See also diagnostics]]
   // @tg: verifies:: [[openspec:tg-cli#See also#Commands with findings link to the diagnostics]] {level: unit}
   it('links every command that reports finding codes to tg help diagnostics, and nothing links to tg help topics', () => {
-    const reporting = [['check'], ['ontology', 'check'], ['okf', 'check'], ['export'], ['validate'], ['drift'], ['review'], ['record'], ['link']];
+    const reporting = [['check'], ['ontology', 'check'], ['okf', 'check'], ['export'], ['validate'], ['requirements', 'drift'], ['requirements', 'review'], ['sections', 'add'], ['sections', 'link']];
     for (const path of reporting) expect(seeAlsoOf(find(...path)), path.join(' ')).toContain('tg help diagnostics');
     const all: Command[] = [...helpTopics()];
     const walk = (c: Command): void => {

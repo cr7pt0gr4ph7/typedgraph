@@ -10,7 +10,7 @@ import GITHUB_ACTION_WORKFLOW from '../templates/integrations/github-action.md';
 // @tg: implements:: [[openspec:tg-agent-integration#Integrations]] {reviewed: "fp:a611e4031470"}
 export const INTEGRATIONS = [
   { id: 'lat', name: 'lat.md CLI: also require `lat check` (lat.md\'s own validator) wherever `tg check` is required' },
-  { id: 'github-action', name: 'GitHub Action: a workflow that reviews every pull request with tg review, in .github/workflows/typed-graph.yml' },
+  { id: 'github-action', name: 'GitHub Action: a workflow that reviews every pull request with tg requirements review, in .github/workflows/typed-graph.yml' },
 ] as const;
 
 export type IntegrationId = (typeof INTEGRATIONS)[number]['id'];

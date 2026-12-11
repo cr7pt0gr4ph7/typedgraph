@@ -65,7 +65,7 @@ The system SHALL report, as lat.md does, a section that has no paragraph in its 
 The system SHALL locate sections for `locate`, `section`, `refs` and `expand` by trying, in order, an exact id, a file stem, trailing heading segments, a heading subsequence and then edit distance up to 40% of the query length, and SHALL report the reason for each match.
 
 #### Scenario: Section name match
-- **WHEN** `tg locate "Source of truth"` runs and `lat.md/architecture.md` has that heading
+- **WHEN** `tg sections locate "Source of truth"` runs and `lat.md/architecture.md` has that heading
 - **THEN** it returns that section with the reason `section name match`
 
 ### Requirement: File type labels

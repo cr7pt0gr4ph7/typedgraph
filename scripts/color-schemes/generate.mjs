@@ -49,7 +49,7 @@ try {
     ['check-clean', 'tg check (clean repository)', repo, 'check'],
     ['validate', 'tg validate', at('vault'), 'validate'],
     ['okf', 'tg okf check', at('okf'), 'okf', 'check'],
-    ['trace', 'tg trace', at('trace'), 'trace'],
+    ['trace', 'tg requirements trace', at('trace'), 'trace'],
     ['migrate', 'tg migrate --dry-run --no-setup', at('lat'), 'migrate', '--dry-run', '--no-setup'],
     ['upgrade', 'tg upgrade --dry-run', at('upgrade'), 'upgrade', '--dry-run'],
     ['init', 'tg init --agent claude --dry-run', at('fresh'), 'init', '--agent', 'claude', '--dry-run'],

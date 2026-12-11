@@ -6,29 +6,29 @@ Defines the read and validate commands and the rule that `tg check` agrees with 
 ## Requirements
 
 ### Requirement: Locate and section
-The system SHALL find sections by id or fuzzy name with `tg locate` and print a section with its content, outgoing and incoming references with `tg section`.
+The system SHALL find sections by id or fuzzy name with `tg sections locate` and print a section with its content, outgoing and incoming references with `tg sections show`.
 
 #### Scenario: Fuzzy locate
-- **WHEN** `tg locate "Edge Syntax"` runs and a section has that title
+- **WHEN** `tg sections locate "Edge Syntax"` runs and a section has that title
 - **THEN** it prints that section's id and file range
 
 #### Scenario: Incoming references
-- **WHEN** `tg section "graph-model#Nodes"` runs and another section links to it
+- **WHEN** `tg sections show "graph-model#Nodes"` runs and another section links to it
 - **THEN** the output lists that section under incoming references
 
 ### Requirement: Refs and expand
-The system SHALL list the sections and code locations referencing a section with `tg refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg expand [--stdin] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. When any ref cannot be located, `tg expand` SHALL name it, ask the user to correct it and exit 1.
+The system SHALL list the sections and code locations referencing a section with `tg sections refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg sections expand [--stdin] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. When any ref cannot be located, `tg sections expand` SHALL name it, ask the user to correct it and exit 1.
 
 #### Scenario: Code reference listed
 - **WHEN** a source file has `// @lat: [[tests#Login]]`
-- **THEN** `tg refs tests#Login` lists that file and line
+- **THEN** `tg sections refs tests#Login` lists that file and line
 
 #### Scenario: Expand text
-- **WHEN** `tg expand "see [[architecture#Source of truth]]"` runs
+- **WHEN** `tg sections expand "see [[architecture#Source of truth]]"` runs
 - **THEN** the link becomes `[[lat.md/architecture#Architecture#Source of truth]]` and a `<lat-context>` block lists `lat.md/architecture.md:<start>-<end>`
 
 #### Scenario: Unknown ref
-- **WHEN** `tg expand "[[zzz]]"` runs and no section name is close to `zzz`
+- **WHEN** `tg sections expand "[[zzz]]"` runs and no section name is close to `zzz`
 - **THEN** it names `zzz`, asks the user to correct the reference and exits 1
 
 ### Requirement: Check

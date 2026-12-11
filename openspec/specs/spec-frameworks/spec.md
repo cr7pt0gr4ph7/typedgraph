@@ -6,7 +6,7 @@ Lets `tg` read the requirements of the spec-driven development framework a proje
 ## Requirements
 
 ### Requirement: Framework ids
-The system SHALL resolve requirement ids of seven spec frameworks, each in its own scheme: `openspec:<capability>#<Requirement>[#<Scenario>]`, `speckit:<feature>#<id>[#<scenario>]`, `kiro:<spec>#Requirement <n>[#<n.m>]`, `bmad:<group>#<id>[#<criterion>]`, `gsd:requirements#<id>`, `openflow:<capability>#<id>` and `adr:<number>`. Matching SHALL ignore case and collapse whitespace, SHALL accept each requirement's aliases, SHALL treat a target without a scheme as OpenSpec, and SHALL report a miss with the nearest id. Every consumer of `openspec:` ids (annotations, typed doc edges, `tg check`, `tg edges`, `tg cypher`, `tg trace`) SHALL accept the other schemes the same way.
+The system SHALL resolve requirement ids of seven spec frameworks, each in its own scheme: `openspec:<capability>#<Requirement>[#<Scenario>]`, `speckit:<feature>#<id>[#<scenario>]`, `kiro:<spec>#Requirement <n>[#<n.m>]`, `bmad:<group>#<id>[#<criterion>]`, `gsd:requirements#<id>`, `openflow:<capability>#<id>` and `adr:<number>`. Matching SHALL ignore case and collapse whitespace, SHALL accept each requirement's aliases, SHALL treat a target without a scheme as OpenSpec, and SHALL report a miss with the nearest id. Every consumer of `openspec:` ids (annotations, typed doc edges, `tg check`, `tg edges`, `tg cypher`, `tg requirements trace`) SHALL accept the other schemes the same way.
 
 #### Scenario: Two frameworks side by side
 - **WHEN** a project has `openspec/specs/auth/spec.md` and an ADR `docs/adr/0003-use-postgres.md`, and code carries `@tg: implements:: [[openspec:auth#Login]]` and `@tg: implements:: [[adr:0003]]`
@@ -108,29 +108,29 @@ Each spec requirement SHALL become a graph node labelled `Requirement` (or `Deci
 - **THEN** no finding is reported, because the node is also a `Requirement`
 
 ### Requirement: Docs name any framework
-A lat.md file's frontmatter SHALL accept `specs:` with scheme-qualified ids of any framework (a group, a requirement or a record) beside `openspec:`. Both keys SHALL mark the named requirements as documented in `tg trace`, add `references` edges from the file's root section, and fail `tg check` for an entry that resolves to nothing.
+A lat.md file's frontmatter SHALL accept `specs:` with scheme-qualified ids of any framework (a group, a requirement or a record) beside `openspec:`. Both keys SHALL mark the named requirements as documented in `tg requirements trace`, add `references` edges from the file's root section, and fail `tg check` for an entry that resolves to nothing.
 
 #### Scenario: ADR documented
 - **WHEN** a lat.md file has `specs: ["adr:0003"]`
-- **THEN** `tg trace adr` shows `adr:0003` as documented by that file
+- **THEN** `tg requirements trace adr` shows `adr:0003` as documented by that file
 
 #### Scenario: Unknown entry
 - **WHEN** a lat.md file has `specs: ["speckit:009-missing"]`
 - **THEN** `tg check` reports the entry
 
 ### Requirement: Trace across frameworks
-`tg trace` SHALL report every framework's requirements, grouped as `<capability>` for OpenSpec, `<scheme><group>` for the others and `adr` for decision records. It SHALL accept any of these group names, or a bare OpenSpec capability, as arguments. Decision records SHALL count as verified. Retired requirements SHALL be listed but never counted as gaps by `--gaps` or `--strict`. Without any framework, it SHALL exit 2 and name the folders it looks for.
+`tg requirements trace` SHALL report every framework's requirements, grouped as `<capability>` for OpenSpec, `<scheme><group>` for the others and `adr` for decision records. It SHALL accept any of these group names, or a bare OpenSpec capability, as arguments. Decision records SHALL count as verified. Retired requirements SHALL be listed but never counted as gaps by `--gaps` or `--strict`. Without any framework, it SHALL exit 2 and name the folders it looks for.
 
 #### Scenario: Superseded record is not a gap
-- **WHEN** `adr:0002` is superseded and nothing implements it, and `tg trace adr --gaps --strict` runs
+- **WHEN** `adr:0002` is superseded and nothing implements it, and `tg requirements trace adr --gaps --strict` runs
 - **THEN** `adr:0002` is not listed and the exit code is 0 when every other record is implemented
 
 #### Scenario: Group argument
-- **WHEN** `tg trace speckit:001-auth` runs in a project that also uses OpenSpec
+- **WHEN** `tg requirements trace speckit:001-auth` runs in a project that also uses OpenSpec
 - **THEN** only that feature's requirements are listed
 
 #### Scenario: No framework
-- **WHEN** `tg trace` runs in a project with no spec framework
+- **WHEN** `tg requirements trace` runs in a project with no spec framework
 - **THEN** it exits 2 and the message names `openspec/`, `.kiro/specs/` and `docs/adr/`
 
 ### Requirement: Framework choice

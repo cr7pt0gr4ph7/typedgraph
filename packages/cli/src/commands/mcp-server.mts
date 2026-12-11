@@ -36,12 +36,12 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
       const r = await call(root, io, argv(args));
       return { content: [{ type: 'text' as const, text: r.text }], ...(r.isError ? { isError: true } : {}) };
     }) as never);
-  tool('tg_locate', 'Find sections by name (exact, fuzzy, subsequence matching)', { query: z.string().describe('Section name or id') }, (a) => ['locate', a.query]);
-  tool('tg_section', 'Show a section with its content, outgoing references and incoming references', { query: z.string().describe('Section id or name') }, (a) => ['section', a.query]);
-  tool('tg_search', 'Search sections: lexical by default, hybrid when embeddings are configured', { query: z.string(), limit: z.number().int().min(1).max(50).optional() }, (a) => ['search', ...(a.limit ? ['--limit', String(a.limit)] : []), a.query]);
-  tool('tg_expand', 'Expand [[refs]] in text to resolved section locations', { text: z.string().describe('Text containing [[refs]]') }, (a) => ['expand', a.text]);
+  tool('tg_locate', 'Find sections by name (exact, fuzzy, subsequence matching)', { query: z.string().describe('Section name or id') }, (a) => ['sections', 'locate', a.query]);
+  tool('tg_section', 'Show a section with its content, outgoing references and incoming references', { query: z.string().describe('Section id or name') }, (a) => ['sections', 'show', a.query]);
+  tool('tg_search', 'Search sections: lexical by default, hybrid when embeddings are configured', { query: z.string(), limit: z.number().int().min(1).max(50).optional() }, (a) => ['sections', 'search', ...(a.limit ? ['--limit', String(a.limit)] : []), a.query]);
+  tool('tg_expand', 'Expand [[refs]] in text to resolved section locations', { text: z.string().describe('Text containing [[refs]]') }, (a) => ['sections', 'expand', a.text]);
   tool('tg_check', 'Validate links, code references, annotations, indexes and section structure', { scope: z.enum(['md', 'code-refs', 'index', 'sections']).optional() }, (a) => ['check', ...(a.scope ? [a.scope] : [])]);
-  tool('tg_refs', 'Find sections and code that reference a section', { query: z.string(), scope: z.enum(['md', 'code', 'md+code']).optional() }, (a) => ['refs', ...(a.scope ? ['--scope', a.scope] : []), a.query]);
+  tool('tg_refs', 'Find sections and code that reference a section', { query: z.string(), scope: z.enum(['md', 'code', 'md+code']).optional() }, (a) => ['sections', 'refs', ...(a.scope ? ['--scope', a.scope] : []), a.query]);
   const sessionsOn = mayRead(sessionsSettings(root, io.env));
   tool(
     'tg_cypher',
@@ -51,7 +51,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
   );
   tool('tg_edges', 'List @lat and @tg annotation edges from code to sections, with type, sign and properties', { type: z.string().optional(), to: z.string().optional(), file: z.string().optional() }, (a) => ['edges', '--json', ...(a.type ? ['--type', a.type] : []), ...(a.to ? ['--to', a.to] : []), ...(a.file ? ['--file', a.file] : [])]);
   tool('tg_ontology', 'The project ontology from its schema folder (Types/, or schemaFolder in .tg/config.json): types with their descriptions, properties, allowed edges, and the headings and XML elements their documents hold, and edge types with endpoints and properties. check=true lists typed edges and document elements in docs and code that the ontology does not allow.', { check: z.boolean().optional() }, (a) => ['ontology', ...(a.check ? ['check'] : []), '--json']);
-  tool('tg_trace', 'OpenSpec traceability: for each requirement, the code that implements it, the tests that verify its scenarios and the lat.md files that explain it. gaps=true lists only incomplete requirements.', { capabilities: z.array(z.string()).optional(), gaps: z.boolean().optional() }, (a) => ['trace', '--json', ...(a.gaps ? ['--gaps'] : []), ...(a.capabilities ?? [])]);
+  tool('tg_trace', 'OpenSpec traceability: for each requirement, the code that implements it, the tests that verify its scenarios and the lat.md files that explain it. gaps=true lists only incomplete requirements.', { capabilities: z.array(z.string()).optional(), gaps: z.boolean().optional() }, (a) => ['requirements', 'trace', '--json', ...(a.gaps ? ['--gaps'] : []), ...(a.capabilities ?? [])]);
   // Tools with a published output schema return the command's JSON as structuredContent and as text.
   const structured = (name: string, description: string, schema: z.ZodRawShape, outputSchema: z.ZodRawShape, argv: (a: Args) => string[]) =>
     server.registerTool(name, { description, inputSchema: schema, outputSchema, annotations: READ_ONLY }, (async (args: Args) => {
@@ -70,7 +70,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
       staged: z.boolean().optional().describe('diff the index against HEAD'),
     },
     impactShape,
-    (a) => ['impact', ...(a.since ? ['--since', a.since] : []), ...(a.staged ? ['--staged'] : []), ...(a.targets ?? [])],
+    (a) => ['requirements', 'impact', ...(a.since ? ['--since', a.since] : []), ...(a.staged ? ['--staged'] : []), ...(a.targets ?? [])],
   );
   // @tg: implements:: [[openspec:tg-context#Context MCP tool]]
   structured(
@@ -83,7 +83,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
       episodes: z.number().int().min(0).max(10).optional().describe('cached agent episodes that edited the target to add last, when sessions are enabled (default 3)'),
     },
     contextShape,
-    (a) => ['context', '--format', 'json', ...(a.since ? ['--since', a.since] : []), ...(a.budget ? ['--budget', String(a.budget)] : []), ...(a.episodes !== undefined ? ['--episodes', String(a.episodes)] : []), ...(a.targets ?? [])],
+    (a) => ['requirements', 'context', '--format', 'json', ...(a.since ? ['--since', a.since] : []), ...(a.budget ? ['--budget', String(a.budget)] : []), ...(a.episodes !== undefined ? ['--episodes', String(a.episodes)] : []), ...(a.targets ?? [])],
   );
   // @tg: implements:: [[openspec:tg-drift#Drift MCP tool]]
   structured(
@@ -95,7 +95,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
       strict: z.boolean().optional().describe('treat warnings as failures'),
     },
     driftShape,
-    (a) => ['drift', ...(a.since ? ['--since', a.since] : []), ...(a.asOf ? ['--as-of', a.asOf] : []), ...(a.strict ? ['--strict'] : [])],
+    (a) => ['requirements', 'drift', ...(a.since ? ['--since', a.since] : []), ...(a.asOf ? ['--as-of', a.asOf] : []), ...(a.strict ? ['--strict'] : [])],
   );
   // @tg: implements:: [[openspec:tg-review#Review MCP tool]]
   structured(
@@ -107,7 +107,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
       asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('the date deadlines are checked against (default today, UTC)'),
     },
     reviewShape,
-    (a) => ['review', '--since', a.since, ...(a.approvers ? ['--approvers', (a.approvers as string[]).join(',')] : []), ...(a.asOf ? ['--as-of', a.asOf] : [])],
+    (a) => ['requirements', 'review', '--since', a.since, ...(a.approvers ? ['--approvers', (a.approvers as string[]).join(',')] : []), ...(a.asOf ? ['--as-of', a.asOf] : [])],
   );
   // Write tools: dry run unless `apply`, one write at a time, never `decided_by`, and `proposed_by` when the server
   // was started with --proposed-by.
@@ -147,7 +147,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
     },
     false,
     (a) => [
-      'record', a.type, '--title', a.title, '--summary', a.summary,
+      'sections', 'add', a.type, '--title', a.title, '--summary', a.summary,
       ...(a.body !== undefined ? ['--body', a.body] : []),
       ...((a.edges ?? []) as string[]).flatMap((e) => ['--edge', e]),
       ...(a.file ? ['--file', a.file] : []),
@@ -167,7 +167,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
       ...applyArgs,
     },
     true,
-    (a) => ['link', ...(a.props ? ['--props', JSON.stringify(a.props)] : []), ...(a.negative ? ['--negative'] : []), '--', a.section, a.edgeType, a.target],
+    (a) => ['sections', 'link', ...(a.props ? ['--props', JSON.stringify(a.props)] : []), ...(a.negative ? ['--negative'] : []), '--', a.section, a.edgeType, a.target],
   );
   if (sessionsOn) {
     // Listed only when sessions are enabled: transcripts are read only after the team opted in.

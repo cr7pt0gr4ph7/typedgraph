@@ -117,7 +117,7 @@ export function reviewMarkdown(r: Review, o: MarkdownOptions): string {
     }
     out.push('', `${plural(r.projectGaps, 'requirement')} with gaps in the whole project.`);
     const cut = parts.slice(kept).filter((p) => p.count);
-    if (cut.length) out.push('', `Cut to fit this comment: ${cut.map((p) => `${p.title.toLowerCase()} (${p.count})`).join(', ')}. Run ${code(`tg review --since ${o.since}`)} to see them.`);
+    if (cut.length) out.push('', `Cut to fit this comment: ${cut.map((p) => `${p.title.toLowerCase()} (${p.count})`).join(', ')}. Run ${code(`tg requirements review --since ${o.since}`)} to see them.`);
     if (r.skipped) out.push('', `${plural(r.skipped, 'edge')} skipped: the clone is shallow.`);
     return `${out.join('\n')}\n`;
   };

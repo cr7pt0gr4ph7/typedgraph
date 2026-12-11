@@ -39,7 +39,7 @@ const finding = z.object({
   supersededBy: z.array(z.string()),
 });
 
-/** The `--json` output of `tg drift`, version 1; the MCP tool publishes it as `outputSchema`. */
+/** The `--json` output of `tg requirements drift`, version 1; the MCP tool publishes it as `outputSchema`. */
 export const driftShape = {
   version: z.literal(1),
   asOf: z.string(),

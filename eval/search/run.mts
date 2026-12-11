@@ -1,4 +1,4 @@
-// `npm run eval:search [-- --record]`: ranking metrics for the previous and new `tg search` ranking.
+// `npm run eval:search [-- --record]`: ranking metrics for the previous and new `tg sections search` ranking.
 // Lexical always; hybrid when an embedding provider is configured (TG_EMBED_PROVIDER, TG_EMBED_KEY, ...);
 // lat.md's `lat search` when `lat` is on PATH and --lat is given. --record writes baseline.json, --verbose lists misses.
 import { execFileSync } from 'node:child_process';

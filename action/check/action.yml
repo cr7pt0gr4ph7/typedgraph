@@ -22,7 +22,7 @@ inputs:
     description: Keep one comment with the report on the pull request.
     default: 'true'
   sarif:
-    description: Upload tg drift and tg validate findings to code scanning (needs security-events write).
+    description: Upload tg requirements drift and tg validate findings to code scanning (needs security-events write).
     default: 'true'
   fetch:
     description: History to fetch in a shallow checkout - full (default, every edge can be dated) or merge-base (less history, older edges skipped).
@@ -41,7 +41,7 @@ outputs:
     description: Whether the report has a blocking finding.
     value: ${{ steps.run.outputs.blocking }}
   report:
-    description: Path to the JSON report of tg review.
+    description: Path to the JSON report of tg requirements review.
     value: ${{ steps.run.outputs.report }}
 
 runs:

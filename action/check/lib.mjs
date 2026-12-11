@@ -3,7 +3,7 @@
 
 import { execFileSync } from 'node:child_process';
 
-/** The first line of every comment `tg review --format markdown` writes. */
+/** The first line of every comment `tg requirements review --format markdown` writes. */
 export const MARKER = '<!-- tg:review v1 -->';
 
 /** Room left under GitHub's 65,536-character comment limit for what the action adds after the review. */
@@ -123,7 +123,7 @@ export const isBranchName = (name) => typeof name === 'string' && /^[A-Za-z0-9._
 
 /**
  * Make the merge base of `origin/<base>` and HEAD reachable. `full` fetches the whole history of a shallow clone, which
- * `tg drift` needs to date every edge; `merge-base` fetches the base branch and deepens step by step until git finds the
+ * `tg requirements drift` needs to date every edge; `merge-base` fetches the base branch and deepens step by step until git finds the
  * merge base, then falls back to the whole history. Returns the ref to pass as `--since`.
  */
 // @tg: implements:: [[openspec:tg-action#Merge base available]] {reviewed: "fp:e17e8d097632"}

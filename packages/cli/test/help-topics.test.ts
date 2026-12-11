@@ -113,7 +113,7 @@ describe('tg help diagnostics', () => {
     for (const name of ['diagnostics', 'diagnostic']) {
       const { code, out } = await tgHelp(name);
       expect(code).toBe(0);
-      for (const [section, code] of [['tg check', 'link'], ['tg ontology check', 'unknown-edge'], ['tg validate', 'missing-edge'], ['tg drift', 'stale-intent']] as const) {
+      for (const [section, code] of [['tg check', 'link'], ['tg ontology check', 'unknown-edge'], ['tg validate', 'missing-edge'], ['tg requirements drift', 'stale-intent']] as const) {
         expect(out).toMatch(new RegExp(`\\n${section}[^\\n]*:\\n(?: {3}.*\\n)* {3}${code} +\\S`));
       }
       for (const { title, codes } of DIAGNOSTICS) {

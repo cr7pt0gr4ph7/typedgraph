@@ -1,4 +1,4 @@
-// Ranking evaluation for `tg search` over this repository's lat.md/.
+// Ranking evaluation for `tg sections search` over this repository's lat.md/.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { exactMatches, fuseRanks, LexicalIndex, rankSections, vectorRank, type SearchDoc } from '@typedgraph/core';

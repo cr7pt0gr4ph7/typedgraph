@@ -2,7 +2,7 @@
 
 A GitHub Action that reviews every pull request against the project's typed graph ([Typed Graph](https://typedgraph.org/)). It puts one comment on the pull request, sends findings to code scanning, and fails the check only on findings that must block.
 
-The comment comes from `tg review`:
+The comment comes from `tg requirements review`:
 - the requirements and decisions the change touches, with their tests;
 - binding constraints, the coverage the change removes, and the tests to run;
 - the typed doc edges it adds or removes;
@@ -42,11 +42,11 @@ You don't need `fetch-depth: 0`: in a shallow checkout the action fetches the hi
 
 ## What it runs
 
-1. **History.** In a shallow checkout it fetches the whole history, so `tg drift` can date every edge. With `fetch: merge-base` it fetches only until git finds the merge base with the base branch.
+1. **History.** In a shallow checkout it fetches the whole history, so `tg requirements drift` can date every edge. With `fetch: merge-base` it fetches only until git finds the merge base with the base branch.
 2. **`tg check`.** Its errors block.
 3. **`tg validate`.** Only when the project has a schema folder (`Types/`, or `schemaFolder` in `.tg/config.json`). Its errors block.
-4. **`tg drift --since origin/<base>`.** Its SARIF is uploaded to code scanning under the category `tg-drift`; `tg validate`'s goes under `tg-validate`.
-5. **`tg review --since origin/<base> --approvers <logins>`.** The approvers are the users whose latest review approves the pull request. The Markdown becomes the comment, and the JSON is kept as the `typed-graph-report` artifact.
+4. **`tg requirements drift --since origin/<base>`.** Its SARIF is uploaded to code scanning under the category `tg-drift`; `tg validate`'s goes under `tg-validate`.
+5. **`tg requirements review --since origin/<base> --approvers <logins>`.** The approvers are the users whose latest review approves the pull request. The Markdown becomes the comment, and the JSON is kept as the `typed-graph-report` artifact.
 
 The comment starts with `<!-- tg:review v1 -->`. The action edits that comment on later pushes, and makes no write at all when the text is unchanged. For pull requests from forks the token cannot write, so the report goes to the job summary and the upload is skipped.
 
@@ -69,7 +69,7 @@ The comment starts with `<!-- tg:review v1 -->`. The action edits that comment o
 | Output | Meaning |
 | --- | --- |
 | `blocking` | `true` when a finding blocks: expired debt, an unapproved decision, a requirement left without code, `tg check` or `tg validate` errors |
-| `report` | path to the JSON report of `tg review` |
+| `report` | path to the JSON report of `tg requirements review` |
 
 ## Security
 

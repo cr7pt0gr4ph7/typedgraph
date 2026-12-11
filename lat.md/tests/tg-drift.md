@@ -6,7 +6,7 @@ lat:
 ---
 # TG Drift Tests
 
-Test specifications for `tg drift` and the `tg_drift` MCP tool, in `packages/cli/test/drift.test.ts`, on temporary git repositories with fixed commit dates and `--as-of`. See [[cli#Change drift]].
+Test specifications for `tg requirements drift` and the `tg_drift` MCP tool, in `packages/cli/test/drift.test.ts`, on temporary git repositories with fixed commit dates and `--as-of`. See [[cli#Change drift]].
 
 ## Drift command
 
