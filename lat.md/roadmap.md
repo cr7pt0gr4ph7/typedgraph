@@ -43,7 +43,7 @@ Shipped between Oct 6 and Oct 8, 2026, after the VS Code extension: the open sch
 - 0.7: Typed Graph Schema 0.1, edge types, templates and SHACL export and import ([[shacl]]).
 - 0.8: the code ontology in `tg init` and the ontology gallery.
 - 0.9: TGS 0.2 with id rules and template tokens, the new typed note menu and the Zettelkasten ontology. It broke the gallery ontology for existing users.
-- 0.10: `tg trace` from OpenSpec requirements to code, tests and docs.
+- 0.10: `tg requirements trace` from OpenSpec requirements to code, tests and docs.
 - 0.11: the `tg-trace`, `tg-impact` and `tg-audit` skills, and tg-aware OpenSpec skills.
 
 ## Releases 0.12 to 0.34
@@ -60,7 +60,7 @@ Shipped between Oct 11 and Dec 8, 2026, mostly in response to outside issues and
 
 The Oct 8 plan bet on a developer wedge (agent write tools, a GitHub Action, `tg init --infer`) and froze new formats. Users pulled elsewhere, and most of its Phase 1 and 2 did not ship.
 
-It found five gaps: breadth ahead of adoption, no write path for agent memory, too many audiences, setup cost before value, and housekeeping debt in the name. Of its features only `tg validate` shipped. The MCP write tools, the `typedgraph/check` Action, `tg impact --since`, `tg init --infer`, `tg trace --html` and the Cypher gaps did not. The freeze on new formats was broken on request by AsciiDoc.
+It found five gaps: breadth ahead of adoption, no write path for agent memory, too many audiences, setup cost before value, and housekeeping debt in the name. Of its features only `tg validate` shipped. The MCP write tools, the `typedgraph/check` Action, `tg requirements impact --since`, `tg init --infer`, `tg requirements trace --html` and the Cypher gaps did not. The freeze on new formats was broken on request by AsciiDoc.
 
 ## Assessment
 
@@ -72,7 +72,7 @@ As of Dec 8, 2026 the project has outside users and contributors, and they pull 
 | GitHub stars and forks | 5 and 0 | 29 and 7 | GitHub |
 | Issues opened by outside users | 0 | 7, all closed | GitHub |
 | Outside contributors | 0 | 6, one with 101 commits | git history |
-| Spec requirements traced | not measured | 520: 375 implemented, 354 verified | `tg trace` |
+| Spec requirements traced | not measured | 520: 375 implemented, 354 verified | `tg requirements trace` |
 
 The pull came from two groups. Ontology modellers asked for type inheritance (#21), inverse edges (#20) and large-vault performance (#11). Spec-driven AI coders asked to decouple from OpenSpec (#7), which became seven spec frameworks. Both need the same core: graph, schema and checks.
 
@@ -111,10 +111,10 @@ Status: all four changes shipped in 0.35.0 and are archived.
 
 | Change | What it adds | Depends on |
 | --- | --- | --- |
-| add-tg-impact | `tg impact` from a diff or symbol to requirements, decisions, constraints, tests and docs; lost coverage; `--tests`; `tg_impact` | none |
-| add-tg-context | `tg context`: the intent binding code, ranked, cited and cut to a token budget; `tg_context`; an edit hook for Claude Code | add-tg-impact |
-| add-tg-drift | `tg drift`: stale intent, a `reviewed` marker, expired `-contradicts` deadlines, code implementing superseded decisions; SARIF | add-tg-impact |
-| add-agent-write-tools | `tg record` and `tg link`: validated, dry-run first, append-only writes with `proposed_by`; `tg_record` and `tg_link`; agents never `decided_by` | none |
+| add-tg-impact | `tg requirements impact` from a diff or symbol to requirements, decisions, constraints, tests and docs; lost coverage; `--tests`; `tg_impact` | none |
+| add-tg-context | `tg requirements context`: the intent binding code, ranked, cited and cut to a token budget; `tg_context`; an edit hook for Claude Code | add-tg-impact |
+| add-tg-drift | `tg requirements drift`: stale intent, a `reviewed` marker, expired `-contradicts` deadlines, code implementing superseded decisions; SARIF | add-tg-impact |
+| add-agent-write-tools | `tg sections add` and `tg sections link`: validated, dry-run first, append-only writes with `proposed_by`; `tg_record` and `tg_link`; agents never `decided_by` | none |
 
 Gate: an agent records a decision through MCP that a person merges, and the edit hook gives context on this repository in under 500 ms.
 
@@ -124,11 +124,11 @@ Planned for 0.39 and 0.40. The results of Phase A appear where teams review: in 
 
 | Change | What it adds | Depends on |
 | --- | --- | --- |
-| add-tg-review | `tg review --since <ref>`: one report of intent touched, lost coverage, drift, expired debt, trace gaps and doc edges the diff adds; `decided_by` must point at an approver; a Markdown comment with a size cap; `tg_review` | add-tg-impact, add-tg-drift, add-agent-write-tools |
+| add-tg-review | `tg requirements review --since <ref>`: one report of intent touched, lost coverage, drift, expired debt, trace gaps and doc edges the diff adds; `decided_by` must point at an approver; a Markdown comment with a size cap; `tg_review` | add-tg-impact, add-tg-drift, add-agent-write-tools |
 | add-github-action | Composite action `action/check`: fetches the merge base, runs the checks, keeps one comment, uploads SARIF, passes approvers, fails only on blocking findings; dogfood workflow and `tg init --integrations github-action` | add-tg-review |
-| add-trace-html | `tg trace --html <dir>`: a static, script-free coverage site per capability, published with Pages | none |
+| add-trace-html | `tg requirements trace --html <dir>`: a static, script-free coverage site per capability, published with Pages | none |
 
-The comment logic lives in `tg review`, not in the Action, so it is tested like any command and works on any CI. The approver check turns the MCP refusal of `decided_by` from a guard rail into a gate.
+The comment logic lives in `tg requirements review`, not in the Action, so it is tested like any command and works on any CI. The approver check turns the MCP refusal of `decided_by` from a guard rail into a gate.
 
 Status: `add-tg-review` ships in 0.36.0 and is archived. `add-github-action` is implemented and runs on this repository's pull requests; the two outside projects of the gate are still to find. The HTML report is next.
 
@@ -138,10 +138,10 @@ Gate: the Action runs green on this repository and on two outside projects.
 
 Planned for 0.41 and later. It cuts the time from install to the first useful trace, still blocked by annotating code by hand.
 
-- **`tg infer`:** deterministic candidate `implements` edges from symbol and requirement names, reviewed by a skill and written with `{confidence: inferred}` through `tg link`.
+- **`tg infer`:** deterministic candidate `implements` edges from symbol and requirement names, reviewed by a skill and written with `{confidence: inferred}` through `tg sections link`.
 - **`tg lsp`:** one language server for VS Code, Cursor, Zed and Neovim, with completion of edge types and targets, ontology descriptions on hover and `tg validate` diagnostics.
 
-Gate: a new user gets a first useful `tg trace` on an existing repository in under 10 minutes, with three outside testers.
+Gate: a new user gets a first useful `tg requirements trace` on an existing repository in under 10 minutes, with three outside testers.
 
 ## Phase D grow the ontology platform
 
@@ -167,7 +167,7 @@ A hosted MCP endpoint for team repositories and vaults, a read-only graph, trace
 Every feature answers an outside request or moves a phase gate, and progress is tracked weekly against the Dec 8, 2026 baseline in [[roadmap#Roadmap#Assessment]].
 
 - **Cadence:** one release a week; fixes wait for it unless they unblock a user.
-- **Close out:** a change is archived in the release that ships it, so `tg trace` stays true.
+- **Close out:** a change is archived in the release that ships it, so `tg requirements trace` stays true.
 - **Freeze:** no new host, note format or spec framework adapter in core until Phase A ships; new frameworks come as contributed adapters.
 - **Spec stability:** no new TGS key before 1.0.
 

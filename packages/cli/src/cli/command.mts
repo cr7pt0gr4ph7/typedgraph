@@ -16,7 +16,7 @@ export type HelpTopicLink = { type: HelpTopicKind; target: string[] };
 export interface Command {
   name: string;
   /**
-   * Other names the command can be invoked by (`tg ls` for `tg locate`), wherever its name is accepted: at the top
+   * Other names the command can be invoked by (`tg ls` for `tg sections locate`), wherever its name is accepted: at the top
    * level, as a sub-command and in `tg help`. Help lists them under `Aliases:` and names the command by `name`.
    */
   aliases?: string[];

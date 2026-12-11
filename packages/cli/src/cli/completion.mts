@@ -119,13 +119,34 @@ export function completionModel(commands: readonly Command[], globalFlags: Recor
     for (const [key, sub] of subs) for (const { name } of names(key, sub)) visit([...path, sub], [...words, name]);
   };
   for (const c of commands) for (const { name } of names(c.name, c)) visit([c], [name]);
+  // Global aliases (`tg trace` for `tg requirements trace`) are offered at the top level and complete like the path
+  // they stand for; as in `CommandRegistry.globalAlias`, a top-level name or alias wins, and the first claim of a word.
+  const taken = new Set(nodes[0]!.subs.map((s) => s.name));
+  const aliasTops: [alias: string, cmd: Command][] = [];
+  const aliasWalk = (path: Command[]): void => {
+    const cmd = path[path.length - 1]!;
+    for (const alias of cmd.globalAliases ?? []) {
+      if (taken.has(alias)) continue;
+      taken.add(alias);
+      const target = cmd.name ? cmd : path[path.length - 2]!;
+      nodes[0]!.subs.push({ name: alias, summary: plain(target.summary) });
+      visit(cmd.name ? path : path.slice(0, -1), [alias]);
+      aliasTops.push([alias, target]);
+    }
+    for (const sub of Object.values(cmd.subCommands ?? {})) aliasWalk([...path, sub]);
+  };
+  for (const c of commands) aliasWalk([c]);
   const values = (top: string, flags: Record<string, FlagInfo>): CompletionModel['values'] =>
     Object.entries(flags)
       .filter(([, info]) => takesValue(info))
       .map(([name, info]) => ({ top, name: optionNames(name, info)[0]!, spec: valueSpec(info, commandNames) }));
   return {
     nodes,
-    values: [...commands.flatMap((c) => names(c.name, c).flatMap(({ name }) => values(name, treeFlags(c)))), ...values('', globalFlags)],
+    values: [
+      ...commands.flatMap((c) => names(c.name, c).flatMap(({ name }) => values(name, treeFlags(c)))),
+      ...aliasTops.flatMap(([alias, cmd]) => values(alias, treeFlags(cmd))),
+      ...values('', globalFlags),
+    ],
   };
 }
 

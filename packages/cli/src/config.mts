@@ -39,7 +39,7 @@ export interface TgConfig {
 /** What each key of `.tg/config.json` means, for `tg help config-file`; typed by `TgConfig`, so a new key needs one. */
 // @tg: implements:: [[openspec:tg-cli#Help topics]]
 export const CONFIG_KEYS: Record<keyof TgConfig, StyledText> = {
-  notes: st`A list of globs, relative to the project root, of AsciiDoc (${st.loc('.adoc')}) files read as notes: checked by ${st.cmd('tg check')}, found by ${st.cmd('tg locate')}, ${st.cmd('tg section')} and ${st.cmd('tg search')}, and queryable with ${st.cmd('tg cypher')} (default: ${st.default('none')})`,
+  notes: st`A list of globs, relative to the project root, of AsciiDoc (${st.loc('.adoc')}) files read as notes: checked by ${st.cmd('tg check')}, found by ${st.cmd('tg sections locate')}, ${st.cmd('tg sections show')} and ${st.cmd('tg sections search')}, and queryable with ${st.cmd('tg cypher')} (default: ${st.default('none')})`,
   schemaFolder: st`The folder of the schema notes, relative to the project root, for every command that reads or writes the ontology; ${st.flag('--schema-folder')} overrides it (default: ${st.default('Types')})`,
   templatesFolder: st`The folder of the type template notes that ${st.cmd('tg init')}, ${st.cmd('tg upgrade')}, ${st.cmd('tg migrate')} and ${st.cmd('tg gen')} write; ${st.flag('--templates-folder')} overrides it (default: ${st.default('Templates')})`,
 };

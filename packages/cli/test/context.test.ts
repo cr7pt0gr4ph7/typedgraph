@@ -223,7 +223,7 @@ describe('tg context', () => {
       expect(c.omitted.length).toBe(full.items.length - c.items.length);
       const body = r.out.slice(0, r.out.lastIndexOf('more not shown'));
       expect(body.length).toBeLessThanOrEqual(800);
-      expect(r.out).toContain('`tg section <id>`');
+      expect(r.out).toContain('`tg sections show <id>`');
     });
 
     // @tg: verifies:: [[openspec:tg-context#Ranking and budget#Must before should]]

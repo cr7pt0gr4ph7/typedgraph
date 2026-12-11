@@ -5,7 +5,7 @@ lat:
 ---
 # TG Check Tests
 
-Test specifications for `tg locate`, `section`, `refs`, `expand` and `check`, including the differential suite that compares `tg check` with `lat check`. See [[cli#Compatibility contract]].
+Test specifications for `tg sections locate`, `section`, `refs`, `expand` and `check`, including the differential suite that compares `tg check` with `lat check`. See [[cli#Compatibility contract]].
 
 ## Locate and section
 
@@ -17,7 +17,7 @@ A misspelled name still finds the section and prints its id and file range, whil
 
 ### Incoming references
 
-`tg section` lists the sections and the code lines that reference the section being shown.
+`tg sections show` lists the sections and the code lines that reference the section being shown.
 
 ## Refs and expand
 
@@ -25,11 +25,11 @@ References and ref expansion.
 
 ### Code reference listed
 
-`tg refs` lists code files and lines carrying an annotation that targets the section, and `--scope md` hides them.
+`tg sections refs` lists code files and lines carrying an annotation that targets the section, and `--scope md` hides them.
 
 ### Expand text
 
-`tg expand` rewrites short refs to full ids and appends a context block with locations, and an unresolvable ref exits 1 asking for a correction.
+`tg sections expand` rewrites short refs to full ids and appends a context block with locations, and an unresolvable ref exits 1 asking for a correction.
 
 ## Check
 

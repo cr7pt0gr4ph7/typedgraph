@@ -46,7 +46,7 @@ Printing agent instructions.
 
 ### Generate
 
-`tg gen claude.md` prints instructions that say to run `tg search` first and `tg check` last, and an unknown target exits 2.
+`tg gen claude.md` prints instructions that say to run `tg sections search` first and `tg check` last, and an unknown target exits 2.
 
 ## Agent hooks
 

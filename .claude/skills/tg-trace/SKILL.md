@@ -5,7 +5,7 @@ description: Trace spec requirements (OpenSpec, Spec Kit, Kiro, BMAD, GSD) and a
 
 # Requirement traceability with tg
 
-`tg` reads the requirement files of the spec frameworks a project uses (OpenSpec, ADRs). Every requirement and scenario has an id in its framework's scheme, code and tests point at those ids in comments, and `tg trace` reports what is implemented, verified and documented.
+`tg` reads the requirement files of the spec frameworks a project uses (OpenSpec, ADRs). Every requirement and scenario has an id in its framework's scheme, code and tests point at those ids in comments, and `tg requirements trace` reports what is implemented, verified and documented.
 
 ## Ids
 
@@ -78,16 +78,16 @@ specs: ["speckit:001-user-auth", "adr:0003"]
 ```bash
 tg check                       # broken spec targets and frontmatter entries fail here
 lat check                      # lat.md's own validator must pass too
-tg trace                       # every capability: implements, verifies, docs per requirement
-tg trace auth billing --gaps   # only requirements still unimplemented or unverified
-tg trace speckit:001-user-auth adr   # one Spec Kit feature, every ADR
-tg trace --json                # for scripts
-tg trace --strict              # exit 1 while any gap remains (CI, once coverage is complete)
+tg requirements trace                       # every capability: implements, verifies, docs per requirement
+tg requirements trace auth billing --gaps   # only requirements still unimplemented or unverified
+tg requirements trace speckit:001-user-auth adr   # one Spec Kit feature, every ADR
+tg requirements trace --json                # for scripts
+tg requirements trace --strict              # exit 1 while any gap remains (CI, once coverage is complete)
 tg edges --type verifies --to "openspec:auth#Token expiry"
 tg ontology check              # typed edges with undeclared names, wrong endpoints or properties
 ```
 
-A requirement is **implemented** when an `implements` edge reaches it or one of its scenarios, **verified** when every scenario has a `verifies` edge (or, with no scenarios, the requirement has one), and **documented** when a lat.md file names it. Decision records need no test; retired ones (superseded, deprecated, rejected, out of scope) are listed but never a gap. Missing links never fail `tg check`; only `tg trace --strict` enforces coverage.
+A requirement is **implemented** when an `implements` edge reaches it or one of its scenarios, **verified** when every scenario has a `verifies` edge (or, with no scenarios, the requirement has one), and **documented** when a lat.md file names it. Decision records need no test; retired ones (superseded, deprecated, rejected, out of scope) are listed but never a gap. Missing links never fail `tg check`; only `tg requirements trace --strict` enforces coverage.
 
 ## Rules that keep links working
 

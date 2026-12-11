@@ -6,7 +6,7 @@ lat:
 ---
 # TG Impact Tests
 
-Test specifications for `tg impact` and the `tg_impact` MCP tool, run on temporary git repositories in `packages/cli/test/impact.test.ts`. See [[cli#Change impact]].
+Test specifications for `tg requirements impact` and the `tg_impact` MCP tool, run on temporary git repositories in `packages/cli/test/impact.test.ts`. See [[cli#Change impact]].
 
 ## Impact command
 

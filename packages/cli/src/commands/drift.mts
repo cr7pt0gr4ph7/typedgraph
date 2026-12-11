@@ -1,5 +1,5 @@
 import { relative, join, sep } from 'node:path';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
 import type { Formatter, StyleOptions } from '../colors.mjs';
 import { computeDrift, DRIFT_RULES, DriftInputError, findingFingerprint, type Drift } from '../drift.mjs';
 import { NoLatDir, Project } from '../project.mjs';
@@ -29,6 +29,7 @@ export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
 // @tg: implements:: [[openspec:tg-drift#Drift command]] {reviewed: "fp:faa9d3a57887"}
 export const drift = command({
   name: 'drift',
+  globalAliases: ['drift'],
   group: TRACEABILITY_GROUP,
   summary: 'Find typed relations that may no longer hold: code newer than its intent, symbols newer than their docs, expired contradictions, code on superseded decisions',
   flags: {
@@ -75,4 +76,3 @@ export const drift = command({
   },
 });
 
-register(drift);

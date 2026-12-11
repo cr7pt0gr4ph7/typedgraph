@@ -74,7 +74,7 @@ it('downloads a CSV when the analyst clicks export', () => { … });</pre>
 type: Decision
 specs: ["speckit:001-checkout", "adr:0002"]
 ---</pre>
-    <p>Then <code>tg trace</code> reports every framework at once. Narrow it with <code>tg trace speckit:001-checkout</code> or <code>tg trace adr</code>, and fail CI on gaps with <code>--gaps --strict</code>.</p>
+    <p>Then <code>tg requirements trace</code> reports every framework at once. Narrow it with <code>tg requirements trace speckit:001-checkout</code> or <code>tg requirements trace adr</code>, and fail CI on gaps with <code>--gaps --strict</code>.</p>
     <p>Two kinds of records never count as gaps:</p>
     <ul>
       <li><strong>Decision records</strong> need no test, so they never count as unverified.</li>
@@ -139,7 +139,7 @@ A retried request never charges a card twice.
 - refines:: [[product#Checkout]]</pre>
 <pre>// @<span></span>tg: implements:: [[payments#Charge once per order]]
 export function pay(orderId: string, card: string) { … }</pre>
-    <p>Use this when your requirements live in a wiki or a tracker today and you want them next to the code. You keep tg's graph and checks. What you give up is <code>tg trace</code>'s per-requirement report, which reads only spec frameworks.</p>
+    <p>Use this when your requirements live in a wiki or a tracker today and you want them next to the code. You keep tg's graph and checks. What you give up is <code>tg requirements trace</code>'s per-requirement report, which reads only spec frameworks.</p>
 
     <h3>2. Use a supported format as the target</h3>
     <p>If your tool exports or generates Markdown, have it write one of the formats above. The Kiro format is the easiest to emit: a <code>### Requirement N</code> heading, a <code>**User Story:**</code> line and a numbered list under <code>#### Acceptance Criteria</code>, in <code>.kiro/specs/&lt;feature&gt;/requirements.md</code>. For decisions, any numbered Markdown file with a <code>status:</code> line in a folder named in <code>.adr-dir</code> is read as an ADR.</p>
@@ -168,7 +168,7 @@ export function pay(orderId: string, card: string) { … }</pre>
         </ul>
         Then write the skill section <code>packages/cli/templates/specs/&lt;id&gt;.md</code>.</li>
       <li><strong>Specify and test it.</strong> Add a requirement for the reader to the <code>spec-frameworks</code> capability in an OpenSpec change, with scenarios taken from a real file of that framework. Put <code>verifies</code> on each test, and add a section per test to <code>lat.md/tests/spec-frameworks.md</code>.</li>
-      <li><strong>Check.</strong> <code>npm test</code>, <code>tg check</code>, <code>tg ontology check</code> and <code>tg trace spec-frameworks --gaps</code> must all pass.</li>
+      <li><strong>Check.</strong> <code>npm test</code>, <code>tg check</code>, <code>tg ontology check</code> and <code>tg requirements trace spec-frameworks --gaps</code> must all pass.</li>
     </ol>
     <p>A reader for a hypothetical <code>rfcs/0012-title.md</code> format, with <code>REQ-1:</code> lines, looks like this:</p>
 <pre>// @<span></span>tg: implements:: [[openspec:spec-frameworks#RFC reader]]

@@ -3,8 +3,8 @@
 %% tg:begin %%
 # Before starting work
 
-- Run `tg search` to find sections relevant to your task. Read them with `tg section` to understand the design intent before writing code.
-- Run `tg expand` on user prompts to expand any `[[refs]]` — this resolves section names to file locations and provides context.
+- Run `tg sections search` to find sections relevant to your task. Read them with `tg sections show` to understand the design intent before writing code.
+- Run `tg sections expand` on user prompts to expand any `[[refs]]` — this resolves section names to file locations and provides context.
 - Run `tg ontology` once per session to learn this project's types and edge types. Use those names; never invent a synonym for a relation the ontology already has.
 
 # Post-task checklist (REQUIRED — do not skip)
@@ -26,11 +26,11 @@ This project keeps its intent — architecture, decisions, constraints, requirem
 # Commands
 
 ```bash
-tg search "natural language"  # find sections (lexical; hybrid with embeddings)
-tg section "file#Section"     # read a section with its links and code references
-tg locate "Section Name"      # find a section by name (exact, fuzzy)
-tg refs "file#Section"        # what references a section
-tg expand "user prompt text"  # expand [[refs]] to resolved locations
+tg sections search "natural language"  # find sections (lexical; hybrid with embeddings)
+tg sections show "file#Section"     # read a section with its links and code references
+tg sections locate "Section Name"      # find a section by name (exact, fuzzy)
+tg sections refs "file#Section"        # what references a section
+tg sections expand "user prompt text"  # expand [[refs]] to resolved locations
 tg ontology                   # the project's types, edge types, endpoints and edge properties (from Types/)
 tg ontology check             # typed edges in docs and code that the ontology does not allow
 tg cypher "MATCH (d:Decision)-[r:motivated_by]->(c) RETURN d.title, c.title, r.since"   # query docs and code
@@ -84,7 +84,7 @@ Edges can point at sections (`[[file#Section]]`), at spec requirements and scena
 - **Typed doc edges**: `- type:: [[target]] {key: value}` on its own line in a section — a named edge from that section; `-type::` makes it negative.
 - **Element ids**: `[[decisions#^redis]]` reaches the element with `id="redis"` in that file; in spec files `[[adr:0003#^redis]]` or `[[openspec:auth#^lockout]]`.
 - **Typed code edges**: `// @tg: implements:: [[decisions#Short-lived access tokens]] {since: "2.3"}` — a named edge from the next declaration; a bare `// @tg: [[x]]` or `// @lat: [[x]]` is a plain link.
-- **Spec requirements** — `tg trace --gaps` shows what is unimplemented or unverified across every spec framework the project uses:
+- **Spec requirements** — `tg requirements trace --gaps` shows what is unimplemented or unverified across every spec framework the project uses:
 - **OpenSpec** (`openspec/specs/<capability>/spec.md`): point code at the requirement it realizes with `// @tg: implements:: [[openspec:<capability>#<Requirement>]]` and tests at the scenario they prove with `// @tg: verifies:: [[openspec:<capability>#<Requirement>#<Scenario>]]` directly above the `it(`. List what a lat.md file explains as `openspec: [<capability>]` in its frontmatter.
 - **ADRs** (`docs/adr/0003-<title>.md`): point code at the decision it realizes with `// @tg: implements:: [[adr:0003]]`. List what a lat.md file explains as `specs: ["adr:0003"]` in its frontmatter.
 

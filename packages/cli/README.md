@@ -60,7 +60,7 @@ tg cypher "MATCH (c:CodeSymbol)-[:implements]->(s:Section)
            RETURN s.title, count(c) AS functions ORDER BY functions DESC"
 ```
 
-**Requirement tracing for OpenSpec.** `tg trace --gaps` lists every requirement that has no implementing code, no verifying test or no explaining doc. `tg init` teaches OpenSpec to keep it that way: it adds rules to `openspec/config.yaml` so every task list OpenSpec generates includes the `implements` and `verifies` annotations and a final `tg check` and `tg trace`.
+**Requirement tracing for OpenSpec.** `tg requirements trace --gaps` lists every requirement that has no implementing code, no verifying test or no explaining doc. `tg init` teaches OpenSpec to keep it that way: it adds rules to `openspec/config.yaml` so every task list OpenSpec generates includes the `implements` and `verifies` annotations and a final `tg check` and `tg requirements trace`.
 
 **Setup for the agent you actually use.** `tg init` asks which coding agents you use (the ones it detects come ticked) and what to set up, then writes it:
 
@@ -81,20 +81,20 @@ Seven skills come with it: `tg-docs` (keep the docs in sync), `tg-graph` (query 
 **The change loop, for agents and pull requests.** Five commands read the graph from the side of a change, each with `--json` and an MCP tool:
 
 ```bash
-tg context src/auth/token.ts#refresh   # before an edit: constraints, decisions, requirements, debt, owners, tests
-tg impact --since main                 # after it: what the diff touches, coverage it removes, tests to run
-tg impact --since main --tests | xargs npx vitest run
-tg drift --since main                  # code that moved on without its intent, debt past its deadline
-tg review --since main --approvers alice --format markdown   # the pull request comment
+tg requirements context src/auth/token.ts#refresh   # before an edit: constraints, decisions, requirements, debt, owners, tests
+tg requirements impact --since main                 # after it: what the diff touches, coverage it removes, tests to run
+tg requirements impact --since main --tests | xargs npx vitest run
+tg requirements drift --since main                  # code that moved on without its intent, debt past its deadline
+tg requirements review --since main --approvers alice --format markdown   # the pull request comment
 ```
 
-`tg drift` reports code changed after the decision it implements; once someone re-reads it, `{reviewed: "fp:…"}` on the annotation records the declaration's fingerprint and keeps it quiet until the code changes again. A `-contradicts:: [[…]] {until: "2026-Q4"}` edge past its deadline is an error. `tg review` puts it all in one report: intent touched, binding constraints, lost coverage, the typed doc edges the diff adds, drift and the trace gaps of the requirements it touches. A `decided_by` the diff adds must name someone who approved the pull request.
+`tg requirements drift` reports code changed after the decision it implements; once someone re-reads it, `{reviewed: "fp:…"}` on the annotation records the declaration's fingerprint and keeps it quiet until the code changes again. A `-contradicts:: [[…]] {until: "2026-Q4"}` edge past its deadline is an error. `tg requirements review` puts it all in one report: intent touched, binding constraints, lost coverage, the typed doc edges the diff adds, drift and the trace gaps of the requirements it touches. A `decided_by` the diff adds must name someone who approved the pull request.
 
 **Every pull request, on GitHub.** `tg init --integrations github-action` writes `.github/workflows/typed-graph.yml`, which runs [`Volland/typedgraph/action/check@v1`](https://github.com/Volland/typedgraph/tree/main/action/check). The action keeps one review comment on the pull request up to date, uploads drift findings to code scanning, reruns when someone approves, and fails only on blocking findings: expired debt, an unapproved `decided_by`, a requirement left without code, or `tg check` and `tg validate` errors. `tg upgrade` moves the CLI version the workflow pins.
 
-**Agents write docs, people decide.** `tg record Decision --title … --summary … --edge "motivated_by:: [[…]]"` adds a typed section and `tg link <section> supersedes <target>` one edge line. Both show a diff first and write with `--write --base <hash>`, after checking the project with the edit in place; they only ever add lines. Through MCP (`tg_record`, `tg_link`) an agent can never write `decided_by`, and `tg mcp --proposed-by "[[agents#Claude]]"` stamps every section it records with `proposed_by`.
+**Agents write docs, people decide.** `tg sections add Decision --title … --summary … --edge "motivated_by:: [[…]]"` adds a typed section and `tg sections link <section> supersedes <target>` one edge line. Both show a diff first and write with `--write --base <hash>`, after checking the project with the edit in place; they only ever add lines. Through MCP (`tg_record`, `tg_link`) an agent can never write `decided_by`, and `tg mcp --proposed-by "[[agents#Claude]]"` stamps every section it records with `proposed_by`.
 
-**Search that needs nothing.** `tg search "how are tokens refreshed"` ranks sections lexically with no model to download and no key. Point it at Ollama or an OpenAI-compatible endpoint and it becomes hybrid lexical plus vector search.
+**Search that needs nothing.** `tg sections search "how are tokens refreshed"` ranks sections lexically with no model to download and no key. Point it at Ollama or an OpenAI-compatible endpoint and it becomes hybrid lexical plus vector search.
 
 **An ontology agents can read.** `tg init` installs a small code ontology (Decision, Requirement, Scenario, Constraint, Concept, Change, and edge types such as `implements`, `motivated_by` and `constrains`, each with its properties) as a schema in `Types/`, with a template per type in `Templates/`. `tg ontology` prints it, including any types your project adds, so agents use your names instead of inventing synonyms; `tg ontology check` flags edges with an unknown name (and suggests the right one), a wrong direction or an undeclared property. The instructions, skills and OpenSpec rules `tg init` installs teach agents this loop. It exports to W3C SHACL with `tg ontology export` and imports SHACL with `tg ontology import`; `tg schema` is an alias of `tg ontology`. With no schema notes in `Types/`, `tg cypher` and `tg ontology export` stop with exit 2 and `tg validate` reports a `missing-ontology` error, so a missing ontology never passes CI silently.
 
@@ -111,10 +111,10 @@ tg review --since main --approvers alice --format markdown   # the pull request 
 | Typed, signed links with properties | — | From code (`@tg: implements:: [[…]] {since: 2}`) and between doc sections (`- motivated_by:: [[…]]`) |
 | Ontology | — | `tg ontology` lists types and edge types; `tg ontology files`, `types` and `edgeTypes` list the schema files, type names and edge type names (`--plain` for scripts); `tg ontology check` validates written edges |
 | Query language | Locate, refs, search | All of those, plus openCypher over docs and code |
-| OpenSpec requirement tracing | — | `tg trace`, gap reports, OpenSpec rules and skill patches |
+| OpenSpec requirement tracing | — | `tg requirements trace`, gap reports, OpenSpec rules and skill patches |
 | Agent setup | Claude Code, Cursor, Pi, OpenCode | Nine agents, chosen in a setup checklist |
-| Change impact, drift and pull request review | — | `tg context`, `tg impact`, `tg drift`, `tg review` |
-| Agent writes | — | `tg record`, `tg link`: validated, append-only, never `decided_by` through MCP |
+| Change impact, drift and pull request review | — | `tg requirements context`, `tg requirements impact`, `tg requirements drift`, `tg requirements review` |
+| Agent writes | — | `tg sections add`, `tg sections link`: validated, append-only, never `decided_by` through MCP |
 | Migration from the other | — | `tg migrate`: typed files, typed links with metadata, typed code edges |
 | MCP tools | 6 | 16 (adds `tg_cypher`, `tg_edges`, `tg_trace`, `tg_ontology`, `tg_context`, `tg_impact`, `tg_drift`, `tg_review`, `tg_record`, `tg_link`) |
 | Search | Semantic, local model or API key | Lexical with no setup; hybrid with embeddings |
@@ -148,18 +148,18 @@ The relations come from your ontology, the cue words from the sentence (`because
 | --- | --- |
 | `tg init` | Set up the docs folder, agent instructions, hooks, MCP, skills, OpenSpec rules, code ontology and, with `--integrations github-action`, the pull request workflow |
 | `tg check` | Validate links, code references, index files and section structure |
-| `tg search <query>` | Find sections, lexical by default, hybrid with embeddings |
-| `tg section <id>` / `locate` / `refs` / `expand` | Read a section, find one by name, find what points at it, resolve `[[refs]]` in text |
+| `tg sections search <query>` | Find sections, lexical by default, hybrid with embeddings |
+| `tg sections show <id>` / `locate` / `refs` / `expand` | Read a section, find one by name, find what points at it, resolve `[[refs]]` in text |
 | `tg cypher <query>` | Read-only openCypher over sections, code files and symbols |
 | `tg edges` | List `@lat:` and `@tg:` annotation edges with type, sign and properties |
 | `tg migrate` | Migrate a lat.md project: setup swap, typed files, typed links with metadata, `@lat:` → `@tg:` |
 | `tg ontology` / `ontology files` / `ontology types` / `ontology edgeTypes` / `ontology check` | List the project's types and edge types from the ontology; list its schema files with their counts, or just the type or edge type names; check written typed edges against them |
-| `tg context <target>` | The intent that binds code before you edit it, ranked, cited and cut to a token budget |
-| `tg impact <target> \| --since <ref> \| --staged` | What code or a diff touches, the coverage it removes and the tests to run |
-| `tg drift` | Code newer than its intent, symbols newer than their docs, expired contradictions, code on superseded decisions; SARIF |
-| `tg review --since <ref>` | The pull request summary of a diff, as text, JSON or a Markdown comment; checks that decisions were approved |
-| `tg record <Type>` / `tg link` | Add a typed section or one typed edge line to the docs: validated, a diff first, written with `--write` |
-| `tg trace [<capability...>] --gaps` | Which code implements, which tests verify and which docs explain each OpenSpec requirement |
+| `tg requirements context <target>` | The intent that binds code before you edit it, ranked, cited and cut to a token budget |
+| `tg requirements impact <target> \| --since <ref> \| --staged` | What code or a diff touches, the coverage it removes and the tests to run |
+| `tg requirements drift` | Code newer than its intent, symbols newer than their docs, expired contradictions, code on superseded decisions; SARIF |
+| `tg requirements review --since <ref>` | The pull request summary of a diff, as text, JSON or a Markdown comment; checks that decisions were approved |
+| `tg sections add <Type>` / `tg sections link` | Add a typed section or one typed edge line to the docs: validated, a diff first, written with `--write` |
+| `tg requirements trace [<capability...>] --gaps` | Which code implements, which tests verify and which docs explain each OpenSpec requirement |
 | `tg validate` | Check a notes vault against its schema notes, with JSON or SARIF for CI |
 | `tg ontology export` / `import` | Exchange the ontology with RDF tools as SHACL (`tg schema` is an alias of `tg ontology`) |
 | `tg export` / `import` | Move notes between an Obsidian vault and a `lat.md/` folder or an OKF bundle |

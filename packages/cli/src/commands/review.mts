@@ -1,4 +1,4 @@
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
 import { DriftInputError } from '../drift.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { computeReview, ReviewInputError, type Review } from '../review.mjs';
@@ -9,6 +9,7 @@ import { st } from '../cli/styling.mjs';
 // @tg: implements:: [[openspec:tg-review#Review exit codes]] {reviewed: "fp:c8211f1305dd"}
 export const review = command({
   name: 'review',
+  globalAliases: ['review'],
   group: TRACEABILITY_GROUP,
   summary: 'Summarize a diff for its pull request: intent touched, binding constraints, lost coverage, tests to run, doc edges, drift, trace gaps and unapproved decisions',
   flags: {
@@ -30,7 +31,7 @@ export const review = command({
   async run(ctx, _args, flags) {
     const since = flags.get('since');
     if (typeof since !== 'string' || !since) {
-      ctx.err('tg review needs a base ref: pass --since <ref>, such as --since main\n');
+      ctx.err('tg requirements review needs a base ref: pass --since <ref>, such as --since main\n');
       return EXIT_ERROR;
     }
     const maxText = flags.get('max-bytes');
@@ -78,4 +79,3 @@ export const review = command({
   },
 });
 
-register(review);

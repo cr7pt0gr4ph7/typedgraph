@@ -7,18 +7,18 @@ Gives agents and people the intent that binds a piece of code (requirements, dec
 ## Requirements
 
 ### Requirement: Context command
-The system SHALL provide `tg context <target ...> [--since <ref>] [--budget <tokens>] [--format md|json]`, where a target is a file, `path#symbol`, a lat.md section or a spec requirement, and `--since` takes the changed symbols of a diff. It SHALL NOT modify any file and SHALL exit 0 on success and 2 on an unknown target.
+The system SHALL provide `tg requirements context <target ...> [--since <ref>] [--budget <tokens>] [--format md|json]`, where a target is a file, `path#symbol`, a lat.md section or a spec requirement, and `--since` takes the changed symbols of a diff. It SHALL NOT modify any file and SHALL exit 0 on success and 2 on an unknown target.
 
 #### Scenario: Context of a symbol
-- **WHEN** `tg context src/auth/token.ts#refresh` runs and `refresh` implements `openspec:auth#Token expiry`
+- **WHEN** `tg requirements context src/auth/token.ts#refresh` runs and `refresh` implements `openspec:auth#Token expiry`
 - **THEN** the output starts with that requirement and lists what binds it
 
 #### Scenario: Unknown target
-- **WHEN** `tg context no/such/file.ts` runs
+- **WHEN** `tg requirements context no/such/file.ts` runs
 - **THEN** it reports the unknown target and exits 2
 
 #### Scenario: Nothing binds the target
-- **WHEN** `tg context src/util/strings.ts` runs and the file has no annotations and nothing constrains it
+- **WHEN** `tg requirements context src/util/strings.ts` runs and the file has no annotations and nothing constrains it
 - **THEN** it prints that no intent binds the target and exits 0
 
 ### Requirement: Intent walk
@@ -47,8 +47,8 @@ A decision that another decision `supersedes` SHALL be shown as superseded, afte
 Items SHALL be ordered by kind (`Constraint` with `strength: must`, implemented decisions, requirements, active contradictions, other constraints, further decisions, owners, scenarios and tests, docs), then by hop count, then by id. They SHALL be added whole until the next would exceed the budget, estimated at four characters per token, default 1,500, and a footer SHALL count what was left out.
 
 #### Scenario: Budget cut
-- **WHEN** `tg context src/auth --budget 200` reaches more items than fit
-- **THEN** the output holds the highest-ranked items, stays within about 800 characters plus the footer, and the footer counts the rest with a `tg section` hint
+- **WHEN** `tg requirements context src/auth --budget 200` reaches more items than fit
+- **THEN** the output holds the highest-ranked items, stays within about 800 characters plus the footer, and the footer counts the rest with a `tg sections show` hint
 
 #### Scenario: Must before should
 - **WHEN** two constraints bind the code, one with `strength: must` and one with `strength: should`
@@ -83,7 +83,7 @@ The Markdown format SHALL open with a line stating that the quoted text is proje
 The same graph and arguments SHALL produce byte-identical output in both formats.
 
 #### Scenario: Two runs
-- **WHEN** `tg context src/auth --format json` runs twice without a file change in between
+- **WHEN** `tg requirements context src/auth --format json` runs twice without a file change in between
 - **THEN** both outputs are identical
 
 ### Requirement: Context evaluation

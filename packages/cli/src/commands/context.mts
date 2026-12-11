@@ -1,4 +1,4 @@
-import { command, EXIT_ERROR, EXIT_OK, register, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_OK, TRACEABILITY_GROUP, toJson } from '../cli.mjs';
 import { computeContext, contextMarkdown, ContextInputError, type Context } from '../context.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { st } from '../cli/styling.mjs';
@@ -6,6 +6,7 @@ import { st } from '../cli/styling.mjs';
 // @tg: implements:: [[openspec:tg-context#Context command]] {reviewed: "fp:0bcfcba9cb30"}
 export const context = command({
   name: 'context',
+  globalAliases: ['context'],
   group: TRACEABILITY_GROUP,
   summary: 'Show the intent that binds code: requirements, decisions, constraints, debt, tests and owners, ranked, cited and cut to a token budget',
   args: [{ name: 'target', kind: 'string', variadic: true, complete: ['file', 'section'], description: 'a file, path#symbol, lat.md section or spec requirement' }],
@@ -31,7 +32,7 @@ export const context = command({
     }
     const since = flags.get('since');
     if (!args.length && since === undefined) {
-      ctx.err('tg context needs a target or --since <ref>\n');
+      ctx.err('tg requirements context needs a target or --since <ref>\n');
       return EXIT_ERROR;
     }
     const budget = flags.get('budget');
@@ -55,4 +56,3 @@ export const context = command({
   },
 });
 
-register(context);

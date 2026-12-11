@@ -119,7 +119,7 @@ it('replaces the lat block, hooks and MCP entry with --write --migrate', async (
 it('generates instructions that tell the agent to search first and check last', async () => {
   const r = await tg(mkdtempSync(join(tmpdir(), 'tg-gen-')), ['gen', 'claude.md']);
   expect(r.code).toBe(0);
-  expect(r.out).toContain('tg search');
+  expect(r.out).toContain('tg sections search');
   expect(r.out).toContain('tg check');
   expect((await tg(process.cwd(), ['gen', 'nope'])).code).toBe(2);
 });
@@ -133,7 +133,7 @@ it('the prompt hook reminds, expands refs and adds search hits', async () => {
   expect(r.code).toBe(0);
   const ctx = (JSON.parse(r.out) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } }).hookSpecificOutput;
   expect(ctx.hookEventName).toBe('UserPromptSubmit');
-  expect(ctx.additionalContext).toContain('run `tg search`');
+  expect(ctx.additionalContext).toContain('run `tg sections search`');
   expect(ctx.additionalContext).toContain('[[lat.md/auth#Auth#Login]]');
   expect(ctx.additionalContext).toContain('Search results for the user prompt');
 });
@@ -148,7 +148,7 @@ it('a hook outside any project exits 0 without blocking', async () => {
   expect(stop.out).toBe('');
   const bad = await tg(empty, ['hook', 'claude', 'UserPromptSubmit'], 'not json');
   expect(bad.code).toBe(0);
-  expect(bad.out).toContain('run `tg search`');
+  expect(bad.out).toContain('run `tg sections search`');
 });
 
 // @tg: verifies:: [[tests/tg-agent#Agent hooks#Cursor init]] {since: "2026-10-08", level: unit}

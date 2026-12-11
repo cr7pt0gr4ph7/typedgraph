@@ -34,7 +34,7 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[symbol-provider]] — regex symbol finders, honest lookup and gitignore matching
 - [[tg-annotations]] — `@lat:` and `@tg:` comment annotations
 - [[tg-check]] — `tg` read and check commands and parity with `lat check`
-- [[tg-search]] — `tg search` lexical and hybrid ranking, keys and cache
+- [[tg-search]] — `tg sections search` lexical and hybrid ranking, keys and cache
 - [[tg-agent]] — `tg init`, `gen`, `hook`, `mcp` and bundled skills
 - [[code-layer]] — derived code nodes, modes, queries and rendering
 - [[tg-vault]] — lat.md folder in a vault, export and import
@@ -47,13 +47,13 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[ontology-gallery]] — downloadable ontologies read, validate and compose
 - [[new-notes]] — identifier generators, the id key and template planning
 - [[plugin-install]] — Obsidian install: manifest, release assets, bundle load and live install check
-- [[tg-trace]] — OpenSpec requirement index, `openspec:` targets and frontmatter, `tg trace`
-- [[tg-impact]] — tg impact: diff to intent, lost coverage, test selection and the MCP tool
-- [[tg-context]] — tg context: the intent walk, ranking and budget, trust labels, quoting, the edit hook and the evaluation
-- [[tg-drift]] — tg drift: stale intent and docs, the reviewed fingerprint, expired contradictions, superseded decisions, shallow history, SARIF and the MCP tool
-- [[tg-review]] — tg review: the parts of the report, doc edges from two parses, approval by handle, the Markdown comment and its size limit, exit codes and the MCP tool
+- [[tg-trace]] — OpenSpec requirement index, `openspec:` targets and frontmatter, `tg requirements trace`
+- [[tg-impact]] — tg requirements impact: diff to intent, lost coverage, test selection and the MCP tool
+- [[tg-context]] — tg requirements context: the intent walk, ranking and budget, trust labels, quoting, the edit hook and the evaluation
+- [[tg-drift]] — tg requirements drift: stale intent and docs, the reviewed fingerprint, expired contradictions, superseded decisions, shallow history, SARIF and the MCP tool
+- [[tg-review]] — tg requirements review: the parts of the report, doc edges from two parses, approval by handle, the Markdown comment and its size limit, exit codes and the MCP tool
 - [[tg-action]] — the GitHub Action: history in shallow clones, one comment, forks, code scanning, approvers, failure policy, workflow security and the tg init workflow
-- [[tg-write]] — tg record and tg link: placement, validation, dry run and base, scope, provenance and the write MCP tools
+- [[tg-write]] — tg sections add and tg sections link: placement, validation, dry run and base, scope, provenance and the write MCP tools
 - [[spec-frameworks]] — Spec Kit, Kiro, BMAD, GSD, OpenFlow and ADR readers, the init framework step, installers, patches and the spec ontology
 - [[tg-validate]] — `tg validate` findings, codes, exit codes, formats and plugin agreement
 - [[asciidoc-notes]] — AsciiDoc notes: parser, render safety, graph, links, chunks, export, new notes and hosts

@@ -50,7 +50,7 @@ In code, above the declaration the edge starts at:
 | --- | --- | --- | --- |
 | `implements` | code → Requirement, Decision | `since`, `confidence` (full, partial), `note`, `reviewed` (`fp:` fingerprint the code was re-read at) | code realizes it |
 | `verifies` | code → Requirement, Scenario | `since`, `level` (unit, integration, e2e, manual) | a test proves it |
-| `-contradicts` | any → any (declared in the shared core, `{{schema-folder}}core-types.md`) | `until` (YYYY-MM-DD, YYYY-MM or YYYY-Qn), `ticket`, `reason` | knowingly in conflict: debt, named, with a deadline `tg drift` enforces |
+| `-contradicts` | any → any (declared in the shared core, `{{schema-folder}}core-types.md`) | `until` (YYYY-MM-DD, YYYY-MM or YYYY-Qn), `ticket`, `reason` | knowingly in conflict: debt, named, with a deadline `tg requirements drift` enforces |
 | `supersedes` | Decision → Decision | `since`, `reason` | replaces an older decision |
 | `motivated_by` | Decision → Constraint, Concept, Decision | `since`, `weight` (primary, secondary), `note` | the reason behind a decision |
 | `constrains` | Constraint → Requirement, Decision, code | `strength` (must, should), `source`, `note` | a rule binds it |
@@ -59,7 +59,7 @@ In code, above the declaration the edge starts at:
 | `defines` | Concept → anything | `note` | where a term gets its meaning |
 | `introduced_by`, `changed_by` | anything → Change | `date`, `note` | provenance |
 
-When requirements live in OpenSpec, target them as `[[openspec:<capability>#<Requirement>]]` and `[[openspec:<capability>#<Requirement>#<Scenario>]]`; they appear as `Requirement` and `Scenario` nodes and `tg trace` reports coverage.
+When requirements live in OpenSpec, target them as `[[openspec:<capability>#<Requirement>]]` and `[[openspec:<capability>#<Requirement>#<Scenario>]]`; they appear as `Requirement` and `Scenario` nodes and `tg requirements trace` reports coverage.
 
 ## Parts inside a section
 

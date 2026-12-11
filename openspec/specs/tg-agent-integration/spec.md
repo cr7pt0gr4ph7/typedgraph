@@ -40,7 +40,7 @@ The system SHALL print agent instruction text for `agents.md`, `claude.md` and `
 
 #### Scenario: Generate
 - **WHEN** `tg gen claude.md` runs
-- **THEN** it prints instructions telling the agent to run `tg search` before work and `tg check` after
+- **THEN** it prints instructions telling the agent to run `tg sections search` before work and `tg check` after
 
 ### Requirement: Agent hooks
 The system SHALL handle agent hook events through `tg hook` and SHALL exit 0 even when an internal error occurs, printing a note instead. `tg init` SHALL install hooks for Claude Code only; for Cursor it SHALL write rules and skills, and `tg hook cursor stop` SHALL stay available for users who add it to their Cursor hook configuration themselves.
@@ -265,7 +265,7 @@ When OpenSpec skills exist in a selected agent's skills folder, or OpenSpec comm
 - **THEN** the five tg skills exist under `.kilocode/skills/` and `.omp/skills/` and `AGENTS.md` holds the tg block
 
 ### Requirement: OpenSpec config rules
-When `openspec/config.yaml` exists, `tg init` SHALL add tg rules to its `rules` mapping for the `proposal`, `specs`, `design` and `tasks` artifacts, each rule starting with `tg:`, SHALL on later runs replace only rules starting with `tg:`, SHALL keep every other rule, key and comment, SHALL NOT create the file when it is absent, and SHALL skip it with `--no-openspec`. The rules SHALL teach OpenSpec to annotate what it generates: `specs` rules keep requirement and scenario names citable, and `tasks` rules ask for an `implements` annotation on the code of each requirement, a `verifies` annotation on the test of each scenario, the capability in the `openspec:` frontmatter of the lat.md file that explains it, and a final `tg check` and `tg trace` step.
+When `openspec/config.yaml` exists, `tg init` SHALL add tg rules to its `rules` mapping for the `proposal`, `specs`, `design` and `tasks` artifacts, each rule starting with `tg:`, SHALL on later runs replace only rules starting with `tg:`, SHALL keep every other rule, key and comment, SHALL NOT create the file when it is absent, and SHALL skip it with `--no-openspec`. The rules SHALL teach OpenSpec to annotate what it generates: `specs` rules keep requirement and scenario names citable, and `tasks` rules ask for an `implements` annotation on the code of each requirement, a `verifies` annotation on the test of each scenario, the capability in the `openspec:` frontmatter of the lat.md file that explains it, and a final `tg check` and `tg requirements trace` step.
 
 #### Scenario: Rules added
 - **WHEN** `openspec/config.yaml` holds `schema: spec-driven`, a comment and a `tasks` rule of the project, and `tg init --write` runs

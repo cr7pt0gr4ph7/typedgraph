@@ -1,5 +1,5 @@
 /**
- * Declaration fingerprints for the `reviewed` marker of `tg drift`. The hash is plain TypeScript so the CLI, the
+ * Declaration fingerprints for the `reviewed` marker of `tg requirements drift`. The hash is plain TypeScript so the CLI, the
  * VS Code extension and the sidecar compute the same value without a platform crypto API.
  */
 
