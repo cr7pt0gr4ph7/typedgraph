@@ -11,9 +11,9 @@ import { computeContext, contextMarkdown } from '../context.mjs';
 import { st } from '../cli/styling.mjs';
 
 const reminder = (docs: string, lat: boolean): string[] => [
-  "Before starting work, run `tg search` with one or more queries describing the user's intent.",
+  "Before starting work, run `tg sections search` with one or more queries describing the user's intent.",
   'ALWAYS do this, even when the task seems straightforward — search results may reveal critical design details, protocols, or constraints.',
-  'Use `tg section` to read the full content of relevant matches.',
+  'Use `tg sections show` to read the full content of relevant matches.',
   'Do not read files, write code, or run commands until you have searched.',
   '',
   `Remember: \`${docs}/\` must stay in sync with the codebase. If you change code, update the relevant sections in \`${docs}/\` and run \`tg check\`${lat ? ' and \`lat check\`' : ''} before finishing.`,
@@ -173,9 +173,9 @@ function stopReason(root: string): { reason: string | null; errors: number } {
   // Projects set up with the lat integration are told to run `lat check` as well.
   const lat = detectIntegrations(root).includes('lat');
   let reason: string;
-  if (findings.length && needsSync) reason = `\`tg check\` found errors. ${sync} Before finishing:\n\n1. Update \`${docs}/\` to reflect your code changes — run \`tg search\` to find relevant sections.\n2. Run \`tg check\` until it passes.${lat ? '\n3. Run \`lat check\` until it passes.' : ''}`;
+  if (findings.length && needsSync) reason = `\`tg check\` found errors. ${sync} Before finishing:\n\n1. Update \`${docs}/\` to reflect your code changes — run \`tg sections search\` to find relevant sections.\n2. Run \`tg check\` until it passes.${lat ? '\n3. Run \`lat check\` until it passes.' : ''}`;
   else if (findings.length) reason = `\`tg check\` found ${findings.length} error(s). Run \`tg check\`, fix the errors, and repeat until it passes.${lat ? ' Then run \`lat check\` until it passes.' : ''}`;
-  else reason = `${sync} Verify \`${docs}/\` is in sync — run \`tg search\` to find relevant sections. Run \`tg check\`${lat ? ' and \`lat check\`' : ''} at the end.`;
+  else reason = `${sync} Verify \`${docs}/\` is in sync — run \`tg sections search\` to find relevant sections. Run \`tg check\`${lat ? ' and \`lat check\`' : ''} at the end.`;
   return { reason, errors: findings.length };
 }
 

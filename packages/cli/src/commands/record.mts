@@ -1,4 +1,4 @@
-import { command, EDIT_GROUP, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register } from '../cli.mjs';
+import { command, EDIT_GROUP, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from '../cli.mjs';
 import { planRecord } from '../write.mjs';
 import { writeCommand } from './write-output.mjs';
 import { st } from '../cli/styling.mjs';
@@ -6,7 +6,8 @@ import { st } from '../cli/styling.mjs';
 // @tg: implements:: [[openspec:tg-write#Record command]]
 // @tg: implements:: [[openspec:tg-write#Dry run and base hash]]
 export const record = command({
-  name: 'record',
+  name: 'add',
+  globalAliases: ['record'],
   group: EDIT_GROUP,
   summary: st`Add a typed section (a decision, constraint, concept...) to the lat.md docs: a diff first, written with ${st.flag('--write')}`,
   args: [{ name: 'type', kind: 'string', required: true, description: st`the type of the section, as ${st.cmd('tg ontology')} lists it` }],
@@ -28,7 +29,7 @@ export const record = command({
   },
   run(ctx, args, flags) {
     if (!args[0] || flags.get('title') === undefined || flags.get('summary') === undefined) {
-      ctx.err('tg record needs a type, --title and --summary\n');
+      ctx.err('tg sections add needs a type, --title and --summary\n');
       return EXIT_ERROR;
     }
     return writeCommand(
@@ -39,4 +40,3 @@ export const record = command({
   },
 });
 
-register(record);

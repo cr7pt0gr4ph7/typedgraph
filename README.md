@@ -92,23 +92,23 @@ The full guide covers edge syntax, schema notes, styling precedence, the Cypher 
 npx @typedgraph/cli init            # set up: pick agents, parts and docs folder in a terminal, then it writes
 npx @typedgraph/cli init --dry-run  # only print the diff of what it would change
 tg check                            # links, code refs, annotations, index files, section structure
-tg search "how are edges signed"    # lexical by default; hybrid with TG_EMBED_PROVIDER or a key
-tg section "edge-syntax#Sign"
+tg sections search "how are edges signed"    # lexical by default; hybrid with TG_EMBED_PROVIDER or a key
+tg sections show "edge-syntax#Sign"
 tg cypher "MATCH (s:Section)-[:references]->(t:Section) RETURN s.title, t.title LIMIT 5"
 tg export ./out --vault ~/vault     # vault notes to a lat.md folder (lossy, with a report)
 tg import ../project/lat.md         # adopt a lat.md folder (--mount to symlink)
-tg context src/auth.ts#login        # before an edit: the constraints, decisions and tests that bind it
-tg impact --since main              # after it: what the diff touches and the tests to run
-tg drift --since main               # code that moved on without its intent; debt past its deadline
-tg review --since main              # the pull request summary; --format markdown for a comment
-tg record Decision --title "…" --summary "…"   # add a typed section: a diff first, --write to write
+tg requirements context src/auth.ts#login        # before an edit: the constraints, decisions and tests that bind it
+tg requirements impact --since main              # after it: what the diff touches and the tests to run
+tg requirements drift --since main               # code that moved on without its intent; debt past its deadline
+tg requirements review --since main              # the pull request summary; --format markdown for a comment
+tg sections add Decision --title "…" --summary "…"   # add a typed section: a diff first, --write to write
 ```
 
 Code points at docs with `// @lat: [[section]]` (a plain link) or a typed edge, `// @tg: implements:: [[auth#Login]] {since: 2}`. `tg mcp` serves the same commands to agents over MCP, including `tg_record` and `tg_link`, which let an agent propose docs but never write `decided_by`. In Obsidian, **Code in the graph** (settings or the Graph view dropdown) shows annotated symbols as nodes without writing anything to the vault. Design: `lat.md/cli.md`.
 
 ## Pull requests: the GitHub Action
 
-`Volland/typedgraph/action/check@v1` runs `tg check`, `tg validate`, `tg drift` and `tg review` on every pull request. It keeps one comment with the review up to date, sends drift findings to code scanning, and fails only on blocking findings. Add it with `tg init --integrations github-action`, or write the workflow yourself:
+`Volland/typedgraph/action/check@v1` runs `tg check`, `tg validate`, `tg requirements drift` and `tg requirements review` on every pull request. It keeps one comment with the review up to date, sends drift findings to code scanning, and fails only on blocking findings. Add it with `tg init --integrations github-action`, or write the workflow yourself:
 
 ```yaml
 # .github/workflows/typed-graph.yml

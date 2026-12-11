@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { buildSearchDocs, exactMatches, LexicalIndex, rankSections, vectorRank, type RankedHit } from '@typedgraph/core';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Ctx } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { embedConfig, VectorCache, type EmbedConfig } from '../embed.mjs';
 import { NoLatDir, Project } from '../project.mjs';
@@ -23,6 +23,7 @@ function open(ctx: Ctx): Project | null {
 // @tg: implements:: [[openspec:tg-search#Hybrid ranking]]
 export const search = command({
   name: 'search',
+  globalAliases: ['search'],
   summary: 'Search sections: lexical by default, hybrid when embeddings are configured',
   group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'what to search for (words are joined)' }],
@@ -84,7 +85,7 @@ export const search = command({
     const label = mode === 'hybrid' ? 'hybrid match' : 'lexical match';
     const lines = [`## Search results for "${query}":`, ''];
     for (const h of hits) lines.push(`* Section: [[${h.id}]] (${h.tier === 'exact' ? 'exact match' : label})`, `  Defined in ${h.doc.file}:${h.doc.startLine}-${h.doc.endLine}`, '', quote(h.doc.summary), '');
-    lines.push('## To navigate further:', '', '* `tg section "section#id"` — show full content with outgoing/incoming refs', '* `tg search "new query"` — search for something else');
+    lines.push('## To navigate further:', '', '* `tg sections show "section#id"` — show full content with outgoing/incoming refs', '* `tg sections search "new query"` — search for something else');
     if (notice) lines.push('', `Note: ${notice}`);
     ctx.out(`${lines.join('\n')}\n`);
     return EXIT_OK;
@@ -94,6 +95,7 @@ export const search = command({
 // @tg: implements:: [[openspec:tg-search#Derived cache]]
 export const reindex = command({
   name: 'reindex',
+  globalAliases: ['reindex'],
   summary: st`Rebuild the derived embedding cache in ${st.loc('.tg/')}`,
   group: 'Search and read',
   exitCodes: {
@@ -126,4 +128,3 @@ export const reindex = command({
   },
 });
 
-register(search, reindex);

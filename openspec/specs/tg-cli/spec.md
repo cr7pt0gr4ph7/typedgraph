@@ -36,11 +36,11 @@ The system SHALL exit 0 on success, 1 when a command reports findings or, for `l
 - **THEN** it exits with code 1
 
 #### Scenario: JSON output
-- **WHEN** `tg locate Foo --json` runs
+- **WHEN** `tg sections locate Foo --json` runs
 - **THEN** stdout is a single JSON document and nothing else
 
 #### Scenario: No match
-- **WHEN** `tg section "no-such#Section" --json` runs
+- **WHEN** `tg sections show "no-such#Section" --json` runs
 - **THEN** stdout is one JSON document reporting no match and the exit code is 1
 
 ### Requirement: Single bundled package
@@ -84,7 +84,7 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 - **THEN** stderr follows the unknown command with `The most similar command is` and `   check`, with `The most similar commands are` and `   schema`, `   search`, `   section`, or with `   ontology check`, and the exit code is 2
 
 #### Scenario: Command options
-- **WHEN** `tg search --help` or `tg help search` runs
+- **WHEN** `tg sections search --help` or `tg help search` runs
 - **THEN** stdout shows the command's usage, then its summary, then each of its options with a description, then the global options, in the layout of `tg --help`, and the exit code is 0
 
 #### Scenario: Unknown command help
@@ -169,7 +169,7 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 
 #### Scenario: Usage from declarations
 - **WHEN** `search` declares the required variadic argument `query`, the option `limit` with default `5` and the bool option `lexical`
-- **THEN** its help shows `Usage: tg search <query...> [--limit 5] [--lexical]`, and `tg help ontology`, whose main command lists the ontology, shows a line for `tg ontology` and one per sub-command
+- **THEN** its help shows `Usage: tg sections search <query...> [--limit 5] [--lexical]`, and `tg help ontology`, whose main command lists the ontology, shows a line for `tg ontology` and one per sub-command
 
 #### Scenario: Wrapped usage lines
 - **WHEN** `tg help validate` runs and the usage line of `validate` with all its options is wider than 80 columns
@@ -177,10 +177,10 @@ The CLI SHALL print its version with `--version` or `-V`, general usage with `--
 
 #### Scenario: Unknown sub-command help
 - **WHEN** `tg help schema frobnicate` runs
-- **THEN** stderr names `schema frobnicate` as an unknown command and the exit code is 2, while `tg search frobnicate --help` shows the help of `search`
+- **THEN** stderr names `schema frobnicate` as an unknown command and the exit code is 2, while `tg sections search frobnicate --help` shows the help of `search`
 
 ### Requirement: Help topics
-The CLI SHALL offer help topics, texts about something other than one command, as `tg help <topic>`. A help topic SHALL be declared as a sub-command of `help` that has a help text instead of something to run, and its aliases SHALL be accepted like its name. `tg help <topic>` SHALL print `Topic: <name>`, a blank line and the topic's text on stdout and exit 0; a command of the same name SHALL win over a topic, and words after a topic SHALL be a usage error. `tg help` SHALL list the topics, sorted by name, each with its summary, under `Additional help topics:` after the commands and the line about a command's options, in the commands' description column, and SHALL end with `Run tg help <topic> to show one of the additional help topics.`; without topics it SHALL show neither. `tg help help` SHALL list the topics under `Additional help topics:` instead of `Subcommands:`, and a topic SHALL have no usage line. An unknown word after `tg help` SHALL be matched against the commands and the topics for similar ones. `tg help topics` SHALL list the topics as `tg help` does, under `Additional help topics:` and followed by the same closing line. `tg help commands` SHALL list every command and sub-command under `Commands:` in one flat list, sorted by its path after `tg` (`ontology check`), each once with its summary, a main command under its parent's path, without aliases and without help topics. `tg help aliases`, also `tg help alias`, SHALL list every alias of a command or sub-command under `Command aliases:`, by its path with the alias in place of the name and with the path it stands for, and every global alias by the word alone with the path it stands for, and every alias of a help topic under `Help topic aliases:` with the topic it shows, each list sorted; with no command alias it SHALL say `No command declares aliases.` `tg help diagnostics`, also `tg help diagnostic`, SHALL list the finding codes of every command that reports findings (`tg check`, `tg ontology check`, `tg okf check`, `tg validate`, `tg drift`, `tg review`, `tg record` and `tg link`) in a section per command, each code with what it means, saying how each command shows its codes; every code those commands can report SHALL be listed. `tg help config-file`, also `tg help .tg/config.json` and `tg help config.json`, SHALL describe the config file: where it lives, that every key is optional, how a missing or broken file is handled and that command-line options win, then each key it supports with what it means and its default, and an example.
+The CLI SHALL offer help topics, texts about something other than one command, as `tg help <topic>`. A help topic SHALL be declared as a sub-command of `help` that has a help text instead of something to run, and its aliases SHALL be accepted like its name. `tg help <topic>` SHALL print `Topic: <name>`, a blank line and the topic's text on stdout and exit 0; a command of the same name SHALL win over a topic, and words after a topic SHALL be a usage error. `tg help` SHALL list the topics, sorted by name, each with its summary, under `Additional help topics:` after the commands and the line about a command's options, in the commands' description column, and SHALL end with `Run tg help <topic> to show one of the additional help topics.`; without topics it SHALL show neither. `tg help help` SHALL list the topics under `Additional help topics:` instead of `Subcommands:`, and a topic SHALL have no usage line. An unknown word after `tg help` SHALL be matched against the commands and the topics for similar ones. `tg help topics` SHALL list the topics as `tg help` does, under `Additional help topics:` and followed by the same closing line. `tg help commands` SHALL list every command and sub-command under `Commands:` in one flat list, sorted by its path after `tg` (`ontology check`), each once with its summary, a main command under its parent's path, without aliases and without help topics. `tg help aliases`, also `tg help alias`, SHALL list every alias of a command or sub-command under `Command aliases:`, by its path with the alias in place of the name and with the path it stands for, and every global alias by the word alone with the path it stands for, and every alias of a help topic under `Help topic aliases:` with the topic it shows, each list sorted; with no command alias it SHALL say `No command declares aliases.` `tg help diagnostics`, also `tg help diagnostic`, SHALL list the finding codes of every command that reports findings (`tg check`, `tg ontology check`, `tg okf check`, `tg validate`, `tg requirements drift`, `tg requirements review`, `tg sections add` and `tg sections link`) in a section per command, each code with what it means, saying how each command shows its codes; every code those commands can report SHALL be listed. `tg help config-file`, also `tg help .tg/config.json` and `tg help config.json`, SHALL describe the config file: where it lives, that every key is optional, how a missing or broken file is handled and that command-line options win, then each key it supports with what it means and its default, and an example.
 
 #### Scenario: Topic text
 - **WHEN** a topic `guide` with the alias `guides` is declared and `tg help guide` or `tg help guides` runs
@@ -208,7 +208,7 @@ The CLI SHALL offer help topics, texts about something other than one command, a
 
 #### Scenario: Diagnostics topic
 - **WHEN** `tg help diagnostics` or `tg help diagnostic` runs
-- **THEN** it lists, among others, `link` under `tg check`, `unknown-edge` under `tg ontology check`, `missing-edge` under `tg validate` and `stale-intent` under `tg drift`, each with what it means, and every kind of the finding types of those commands
+- **THEN** it lists, among others, `link` under `tg check`, `unknown-edge` under `tg ontology check`, `missing-edge` under `tg validate` and `stale-intent` under `tg requirements drift`, each with what it means, and every kind of the finding types of those commands
 
 #### Scenario: Config file topic
 - **WHEN** `tg help config-file`, `tg help .tg/config.json` or `tg help config.json` runs
@@ -289,6 +289,22 @@ The CLI SHALL select a command's sub-commands from the words that follow it, nes
 #### Scenario: Main command
 - **WHEN** a command declares a main command with an option and another sub-command, and a user runs it without a sub-command, or with an empty word, or asks for its help
 - **THEN** the main command runs, taking the empty word as an argument; its help lists the main command first under the command's own path, then the other sub-command, and shows the main command's option under `Options:`; and declaring a command with both a `run` and sub-commands fails
+
+### Requirement: Grouped commands
+
+The CLI SHALL group `context`, `drift`, `impact`, `review` and `trace` as sub-commands of `tg requirements`, also `tg requirement` and `tg req`, and `show`, `expand`, `locate`, `refs`, `reindex`, `search`, `add` and `link` as sub-commands of `tg sections`, also `tg sec`. Each SHALL keep its former top-level name as a global alias: `tg section` SHALL stand for `tg sections show`, `tg record` for `tg sections add`, and every other former name `<name>` for the path of the sub-command of that name. `tg --help` SHALL list `requirements` and `sections`, and none of their sub-commands.
+
+#### Scenario: Former names
+- **WHEN** `tg section`, `tg record`, `tg trace` or any other former name of a grouped command runs
+- **THEN** it runs the grouped sub-command (`tg sections show`, `tg sections add`, `tg requirements trace`) with the same arguments, and its help shows the sub-command's path with the former name on its `Aliases:` line
+
+#### Scenario: Parent aliases
+- **WHEN** `tg req impact --help` or `tg sec show --help` runs
+- **THEN** it shows the help of `tg requirements impact` or `tg sections show`
+
+#### Scenario: Grouped commands in the overview
+- **WHEN** `tg --help` runs
+- **THEN** it lists `requirements` and `sections`, and neither `trace` nor `section` as a command of its own
 
 ### Requirement: Color opt-out
 Every command SHALL write no ANSI color or text-style escape sequences to stdout or stderr when the `--no-color` flag is given, or when the `NO_COLOR` environment variable is present, whatever its value, the empty string included, and `FORCE_COLOR` is not. `--no-color` SHALL win over `FORCE_COLOR`; `FORCE_COLOR` SHALL win over `NO_COLOR`, as in Node's `styleText`.
@@ -428,7 +444,7 @@ The system SHALL read a project's documentation from `lat.md/` when that folder 
 
 #### Scenario: tg.md sections
 - **WHEN** a project has `tg.md/tg.md` and `tg.md/auth.md` with a `## Login` heading and no `lat.md/`
-- **THEN** `tg section auth#Login` prints the section with id `tg.md/auth#Auth#Login` and `tg check` reports no missing index
+- **THEN** `tg sections show auth#Login` prints the section with id `tg.md/auth#Auth#Login` and `tg check` reports no missing index
 
 #### Scenario: lat.md wins
 - **WHEN** a project has both `lat.md/` and `tg.md/`

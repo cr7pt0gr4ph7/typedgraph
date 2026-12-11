@@ -35,7 +35,7 @@ const fileOut = z.object({ path: z.string(), created: z.boolean(), base: z.strin
 const edgeOut = z.object({ type: z.string(), sign: z.number(), source: z.string(), target: z.string(), props: z.record(z.string(), z.unknown()) });
 const findingOut = z.object({ kind: z.string(), file: z.string(), line: z.number(), message: z.string() });
 
-/** The `--json` output of `tg record` and `tg link`, version 1; the MCP tools publish it as `outputSchema`. */
+/** The `--json` output of `tg sections add` and `tg sections link`, version 1; the MCP tools publish it as `outputSchema`. */
 export const writeShape = {
   version: z.literal(1),
   command: z.enum(['record', 'link']),
@@ -248,7 +248,7 @@ export function planLink(project: Project, o: LinkOptions): Plan {
   if (!target || /[\r\n]|\[\[|\]\]/.test(target)) throw new WriteInputError(`not a link target: ${JSON.stringify(o.target)}`);
   const props = parseProps(o.props);
   const r = project.index().resolve(bareTarget(o.section));
-  if (r.kind !== 'section') throw new WriteInputError(`no section ${JSON.stringify(o.section)}; use the id tg locate prints`);
+  if (r.kind !== 'section') throw new WriteInputError(`no section ${JSON.stringify(o.section)}; use the id tg sections locate prints`);
   const section = project.index().sections().find((s) => s.id === r.id);
   if (!section) throw new WriteInputError(`no section ${JSON.stringify(o.section)}`);
   checkScope(project, section.filePath);
@@ -321,8 +321,8 @@ export interface DocEdge {
 
 /**
  * Typed edges whose source lies in `paths`, in `after` and not in `before` (added) and the reverse (removed), as a
- * multiset difference of type, sign, source, target and properties: an edge that only moved is neither. `tg record`,
- * `tg link` and `tg review` judge edits with it, so an edge written by hand and one written by a tool count alike.
+ * multiset difference of type, sign, source, target and properties: an edge that only moved is neither. `tg sections add`,
+ * `tg sections link` and `tg requirements review` judge edits with it, so an edge written by hand and one written by a tool count alike.
  */
 export function edgeDifference(before: Graph, after: Graph, paths: ReadonlySet<string>): { added: DocEdge[]; removed: DocEdge[] } {
   const key = (e: { type: string; sign: number; source: string; target: string; props: Record<string, unknown> }) => JSON.stringify([e.type, e.sign, e.source, e.target, e.props]);

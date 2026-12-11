@@ -163,7 +163,7 @@ lat.md/decisions#^jwt-rotation   | chosen    | rotateRefreshToken</pre>
         <div class="two-col">
           <div>
             <h3>Before: what binds this function</h3>
-<pre>$ tg context src/cart.ts#orderTotal
+<pre>$ tg requirements context src/cart.ts#orderTotal
 - constraint (must): Prices in integer cents
   lat.md/constraints.md:8 — via constrained by
   Money is stored and computed as integer
@@ -176,7 +176,7 @@ lat.md/decisions#^jwt-rotation   | chosen    | rotateRefreshToken</pre>
           </div>
           <div>
             <h3>After: what the diff touched</h3>
-<pre>$ tg impact --since main
+<pre>$ tg requirements impact --since main
 src/cart.ts#orderTotal  changed
   implements  Discounts apply before tax
   implements  openspec:checkout#Order total
@@ -191,7 +191,7 @@ Tests to run
         <div class="two-col" style="margin-top:28px">
           <div>
             <h3>The agent records why, and may only propose</h3>
-<pre>$ tg record Decision --title "Discounts are whole
+<pre>$ tg sections add Decision --title "Discounts are whole
     percent points" --summary "..." \
     --edge "motivated_by:: [[constraints#Prices in
     integer cents]]" --proposed-by "[[agents#Claude]]"
@@ -206,7 +206,7 @@ decided_by; record who proposed it with proposed_by</pre>
           </div>
           <div>
             <h3>The pull request: a person must approve</h3>
-<pre>$ tg review --since main --approvers bob
+<pre>$ tg requirements review --since main --approvers bob
 decisions.md:20  error decided-by-unapproved
   ... is decided by Alice Moreau (@alice), who has
   not approved this change (approved by @bob)
@@ -215,14 +215,14 @@ cart.ts:2  warning stale-intent  orderTotal changed
   intent, then record the review
 ...
 Blocking: 1 error, 3 warnings since b500a02
-$ tg review --since main --approvers alice
+$ tg requirements review --since main --approvers alice
 Nothing blocks, 3 warnings since b500a02</pre>
           </div>
         </div>
         <div class="grid" style="margin-top:28px">
-          <div class="card"><div class="icon">→</div><h3>Context before code</h3><p><code>tg context</code> puts the must-constraints first and cites every item with a file and line, cut to a token budget. Quoted docs are marked as documentation, not instructions.</p></div>
-          <div class="card"><div class="icon">≈</div><h3>Drift you can clear</h3><p><code>tg drift</code> flags code that moved on after its intent. Once re-read, a <code>reviewed</code> fingerprint on the annotation keeps it quiet until the code changes again; expired <code>-contradicts</code> debt is an error.</p></div>
-          <div class="card"><div class="icon">✓</div><h3>One comment per pull request</h3><p><code>tg review --format markdown</code> is the comment: intent touched, lost coverage, tests to run, doc edges and trace gaps, under GitHub's size limit and safe to post.</p></div>
+          <div class="card"><div class="icon">→</div><h3>Context before code</h3><p><code>tg requirements context</code> puts the must-constraints first and cites every item with a file and line, cut to a token budget. Quoted docs are marked as documentation, not instructions.</p></div>
+          <div class="card"><div class="icon">≈</div><h3>Drift you can clear</h3><p><code>tg requirements drift</code> flags code that moved on after its intent. Once re-read, a <code>reviewed</code> fingerprint on the annotation keeps it quiet until the code changes again; expired <code>-contradicts</code> debt is an error.</p></div>
+          <div class="card"><div class="icon">✓</div><h3>One comment per pull request</h3><p><code>tg requirements review --format markdown</code> is the comment: intent touched, lost coverage, tests to run, doc edges and trace gaps, under GitHub's size limit and safe to post.</p></div>
         </div>
         <div class="buttons" style="margin-top:28px">
           <a class="btn primary" href="docs.html#changes">Docs: changes, drift and review →</a>

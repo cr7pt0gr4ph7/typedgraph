@@ -6,7 +6,7 @@ lat:
 ---
 # TG Context Tests
 
-Test specifications for `tg context`, the `tg_context` MCP tool, the Claude Code edit hook and the context evaluation, in `packages/cli/test/context.test.ts` and `context-eval.test.ts`. See [[cli#Change context]].
+Test specifications for `tg requirements context`, the `tg_context` MCP tool, the Claude Code edit hook and the context evaluation, in `packages/cli/test/context.test.ts` and `context-eval.test.ts`. See [[cli#Change context]].
 
 ## Context command
 
@@ -22,7 +22,7 @@ Code still on a superseded decision gets it marked with its successor, which ran
 
 ## Ranking and budget
 
-A small budget keeps the head of the full ranking and counts the rest with a `tg section` hint; a `must` constraint comes before a `should` one.
+A small budget keeps the head of the full ranking and counts the rest with a `tg sections show` hint; a `must` constraint comes before a `should` one.
 
 ## Provenance
 

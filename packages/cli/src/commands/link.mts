@@ -1,4 +1,4 @@
-import { command, EDIT_GROUP, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register } from '../cli.mjs';
+import { command, EDIT_GROUP, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from '../cli.mjs';
 import { planLink } from '../write.mjs';
 import { writeCommand } from './write-output.mjs';
 import { st } from '../cli/styling.mjs';
@@ -7,10 +7,11 @@ import { st } from '../cli/styling.mjs';
 // @tg: implements:: [[openspec:tg-write#Dry run and base hash]]
 export const link = command({
   name: 'link',
+  globalAliases: ['link'],
   group: EDIT_GROUP,
   summary: st`Add one typed edge line to an existing lat.md section: a diff first, written with ${st.flag('--write')}`,
   args: [
-    { name: 'section', kind: 'string', required: true, description: st`the section, as ${st.cmd('tg locate')} prints it` },
+    { name: 'section', kind: 'string', required: true, description: st`the section, as ${st.cmd('tg sections locate')} prints it` },
     { name: 'edge-type', kind: 'string', required: true, description: st`a declared edge type, such as ${st.edge('supersedes')}` },
     { name: 'target', kind: 'string', required: true, description: 'the link target: a section, spec requirement or code symbol' },
   ],
@@ -28,7 +29,7 @@ export const link = command({
   },
   run(ctx, args, flags) {
     if (args.length !== 3) {
-      ctx.err('tg link needs a section, an edge type and a target\n');
+      ctx.err('tg sections link needs a section, an edge type and a target\n');
       return EXIT_ERROR;
     }
     if (flags.get('no-decided-by') === true && args[1]!.trim() === 'decided_by') {
@@ -43,4 +44,3 @@ export const link = command({
   },
 });
 
-register(link);

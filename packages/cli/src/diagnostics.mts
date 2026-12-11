@@ -103,17 +103,17 @@ export const VALIDATE_DIAGNOSTICS: Record<string, string> = {
   'missing-section': ONTOLOGY_DIAGNOSTICS['missing-section'],
 };
 
-/** `tg drift`: the code of each finding, as text, JSON and SARIF output show it. */
+/** `tg requirements drift`: the code of each finding, as text, JSON and SARIF output show it. */
 export const DRIFT_DIAGNOSTICS: Record<DriftCode, string> = DRIFT_RULES;
 
-/** `tg review`: the codes it adds to those of `tg drift`, whose findings it also reports. */
+/** `tg requirements review`: the codes it adds to those of `tg requirements drift`, whose findings it also reports. */
 export const REVIEW_DIAGNOSTICS: Record<Exclude<ReviewCode, DriftCode>, StyledText> = {
   'decided-by-unapproved': st`A ${st.edge('decided_by')} edge the diff adds names a person who has not approved the change (an error with ${st.flag('--approvers')}, else a warning)`,
   'decided-by-no-handle': st`A ${st.edge('decided_by')} edge the diff adds names a person whose section gives no @login to check an approval against (warning)`,
   'coverage-lost': 'The diff removes the last implements edge of a requirement (error) or of a decision or other section (warning)',
 };
 
-/** `tg record` and `tg link`: the kinds they add to those of `tg check` and `tg ontology check` on the files they write. */
+/** `tg sections add` and `tg sections link`: the kinds they add to those of `tg check` and `tg ontology check` on the files they write. */
 export const WRITE_DIAGNOSTICS: Record<'unknown-type' | 'duplicate-title' | 'stale-base', string> = {
   'unknown-type': 'The type to record is not in the ontology',
   'duplicate-title': 'The file already has a section with the title to record',
@@ -129,7 +129,7 @@ export const DIAGNOSTICS: readonly { title: string; codes: Record<string, Styled
   { title: 'tg ontology check', codes: ONTOLOGY_DIAGNOSTICS },
   { title: 'tg okf check and tg export --format okf', codes: OKF_DIAGNOSTICS },
   { title: 'tg validate (usable with --only and --ignore)', codes: VALIDATE_DIAGNOSTICS },
-  { title: 'tg drift', codes: DRIFT_DIAGNOSTICS },
-  { title: 'tg review (plus the codes of tg drift)', codes: REVIEW_DIAGNOSTICS },
-  { title: 'tg record and tg link (plus the kinds of tg check and tg ontology check)', codes: WRITE_DIAGNOSTICS },
+  { title: 'tg requirements drift', codes: DRIFT_DIAGNOSTICS },
+  { title: 'tg requirements review (plus the codes of tg requirements drift)', codes: REVIEW_DIAGNOSTICS },
+  { title: 'tg sections add and tg sections link (plus the kinds of tg check and tg ontology check)', codes: WRITE_DIAGNOSTICS },
 ];

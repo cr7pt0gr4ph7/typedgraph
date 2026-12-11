@@ -256,6 +256,22 @@ No global alias repeats a top-level name, alias or another global alias either, 
 
 The checks are `nameClashes`, `globalAliasClashes` and `topicClashes` in `packages/cli/test/support/name-clashes.ts`. `name-clashes.test.ts` makes sure they catch every pair of claims on one word, for two commands and for one: a name, an alias, or a global alias declared on a command, its main command or a sub-command at any depth; at the sub-command level a key and an alias; and a topic name or alias against each top-level kind. It also checks that words repeated across levels are not flagged.
 
+### Grouped commands
+
+The commands moved under `tg requirements` and `tg sections` keep their former names, as described in [[cli#Commands#Grouped commands]].
+
+#### Former names
+
+Each former top-level name is a global alias for its new path, and `tg section`'s help is that of `tg sections show`, with `tg section` on its `Aliases:` line.
+
+#### Parent aliases
+
+`tg req` and `tg sec` select the parents, so `tg req impact --help` shows the help of `tg requirements impact`.
+
+#### Grouped commands in the overview
+
+`tg --help` lists `requirements` and `sections`, and not the commands they hold.
+
 ### Command aliases
 
 A command and a sub-command run and show help by their aliases, help and usage errors naming them by their names.

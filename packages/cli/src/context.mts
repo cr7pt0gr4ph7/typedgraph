@@ -26,7 +26,7 @@ const item = z.object({
   of: z.string().nullable(),
 });
 
-/** `tg context --format json`, version 1; the MCP tool publishes it as `outputSchema`. */
+/** `tg requirements context --format json`, version 1; the MCP tool publishes it as `outputSchema`. */
 export const contextShape = {
   version: z.literal(1),
   targets: z.array(z.string()),
@@ -292,7 +292,7 @@ export function cut(items: Item[], budget: number): { shown: Item[]; omitted: It
 export function contextMarkdown(c: Context, targets: string[]): string {
   if (!c.items.length && !c.omitted.length) return `No typed intent binds ${targets.join(', ')}.\n`;
   const lines = [`${HEADER}\nTargets: ${targets.join(', ')}\n`, ...c.items.map(itemMarkdown)];
-  if (c.omitted.length) lines.push(`${c.omitted.length} more not shown within the budget; read one with \`tg section <id>\`: ${c.omitted.slice(0, 5).map((o) => o.id).join(', ')}${c.omitted.length > 5 ? ', ...' : ''}\n`);
+  if (c.omitted.length) lines.push(`${c.omitted.length} more not shown within the budget; read one with \`tg sections show <id>\`: ${c.omitted.slice(0, 5).map((o) => o.id).join(', ')}${c.omitted.length > 5 ? ', ...' : ''}\n`);
   return lines.join('');
 }
 

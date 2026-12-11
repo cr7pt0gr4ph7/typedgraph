@@ -159,7 +159,7 @@ export function parseSpec(path: string, text: string, capability: string, change
 
 const fwOf = (r: SpecRequirement): SpecFrameworkInfo => specFramework(r.framework ?? 'openspec')!;
 
-/** A requirement's group as `tg trace` and `capabilities()` name it: bare for OpenSpec, `<scheme><group>` otherwise, `adr` for decision records. */
+/** A requirement's group as `tg requirements trace` and `capabilities()` name it: bare for OpenSpec, `<scheme><group>` otherwise, `adr` for decision records. */
 export function qualifiedGroup(r: SpecRequirement): string {
   const fw = fwOf(r);
   return fw.id === 'openspec' ? r.capability : fw.flat ? fw.id : `${fw.scheme}${r.capability}`;

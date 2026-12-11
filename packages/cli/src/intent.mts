@@ -3,7 +3,7 @@ import { parseYaml } from '@typedgraph/node-vault';
 import type { Project } from './project.mjs';
 
 /**
- * The intent graph of a project, shared by `tg impact`, `tg context` and `tg drift`: lat.md sections, spec
+ * The intent graph of a project, shared by `tg requirements impact`, `tg requirements context` and `tg requirements drift`: lat.md sections, spec
  * requirements and scenarios, and the annotated code, with every typed edge from docs and `@tg:` comments. It is the
  * graph `tg cypher --code annotated` queries.
  */

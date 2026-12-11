@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { lookupSymbol, type FindMatch, type LatIndex, type Section } from '@typedgraph/core';
-import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx } from '../cli.mjs';
+import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Ctx } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { st } from '../cli/styling.mjs';
@@ -57,6 +57,7 @@ function around(project: Project, file: string, line: number): string[] {
 // @tg: implements:: [[openspec:tg-check#Locate and section]]
 export const locate = command({
   name: 'locate',
+  globalAliases: ['locate'],
   summary: 'Find sections by id, short id or fuzzy name',
   group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section id, short id or name (words are joined)' }],
@@ -93,7 +94,8 @@ function refsOfSection(index: LatIndex, s: Section) {
 
 // @tg: implements:: [[openspec:tg-check#Locate and section]]
 export const section = command({
-  name: 'section',
+  name: 'show',
+  globalAliases: ['section'],
   summary: 'Show a section with its content, outgoing references and incoming references',
   group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section id, short id or name (words are joined)' }],
@@ -156,6 +158,7 @@ export const section = command({
 // @tg: implements:: [[openspec:tg-check#Refs and expand]]
 export const refs = command({
   name: 'refs',
+  globalAliases: ['refs'],
   summary: 'Find sections and code that reference a section',
   group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'section whose references to find (words are joined)' }],
@@ -205,6 +208,7 @@ export const refs = command({
 // @tg: implements:: [[openspec:tg-check#Refs and expand]]
 export const expand = command({
   name: 'expand',
+  globalAliases: ['expand'],
   summary: st`Expand ${st.link('[[refs]]')} in text to section locations`,
   group: 'Search and read',
   args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.link('[[refs]]')} to expand (words are joined; or ${st.flag('--stdin')})` }],
@@ -255,4 +259,3 @@ export const expand = command({
   },
 });
 
-register(locate, section, refs, expand);

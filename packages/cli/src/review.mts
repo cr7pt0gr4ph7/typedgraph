@@ -24,7 +24,7 @@ const finding = z.object({
 const place = { file: z.string().nullable(), line: z.number().nullable() };
 const edge = z.object({ type: z.string(), sign: z.number(), source: z.string(), target: z.string(), props: z.record(z.string(), z.unknown()), file: z.string(), line: z.number() });
 
-/** The `--json` output of `tg review`, version 1; the MCP tool publishes it as `outputSchema`. */
+/** The `--json` output of `tg requirements review`, version 1; the MCP tool publishes it as `outputSchema`. */
 export const reviewShape = {
   version: z.literal(1),
   base: z.string(),
@@ -156,7 +156,7 @@ const kindOf = (labels: string[]): string => KIND_ORDER.find((k) => labels.inclu
 // @tg: implements:: [[openspec:tg-review#Review parts]]
 export async function computeReview(project: Project, opts: ReviewOptions): Promise<Review> {
   const root = project.root;
-  if (!isWorkTree(root)) throw new ReviewInputError(`tg review needs git: ${root} is not inside a git work tree`);
+  if (!isWorkTree(root)) throw new ReviewInputError(`tg requirements review needs git: ${root} is not inside a git work tree`);
   let base: string;
   let changes: FileChange[];
   try {

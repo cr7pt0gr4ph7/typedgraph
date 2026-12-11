@@ -96,7 +96,7 @@ export async function runAction(env, { tg, fetchImpl = fetch, log = console.log 
     }
     extra.push(`**\`tg validate\` reported errors${n}**; see code scanning or run \`tg validate\` locally.`);
   }
-  if (md.code === 2 || !md.out.startsWith(MARKER)) extra.push(`**\`tg review\` failed**\n\n${fence(capBytes(md.err || md.out, 1500))}`);
+  if (md.code === 2 || !md.out.startsWith(MARKER)) extra.push(`**\`tg requirements review\` failed**\n\n${fence(capBytes(md.err || md.out, 1500))}`);
   const body = `${md.out.startsWith(MARKER) ? md.out.trimEnd() : `${MARKER}\n### Typed Graph review`}${extra.length ? `\n\n${extra.join('\n\n')}` : ''}\n`;
   writeFileSync(join(out, 'review.md'), body);
   summary(body);

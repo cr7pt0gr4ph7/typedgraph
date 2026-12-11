@@ -77,7 +77,7 @@ MATCH (s:Scenario) OPTIONAL MATCH (t)-[v:verifies]->(s) WITH s, count(v) AS n WH
 MATCH (r:Requirement {status: "pending"}) RETURN r.change, r.requirement
 ```
 
-`tg trace` gives the same picture as a report; the `tg-impact` skill has queries for a planned code change.
+`tg requirements trace` gives the same picture as a report; the `tg-impact` skill has queries for a planned code change.
 
 ## Typed code edges
 
