@@ -31,6 +31,7 @@ export const aliasesTopic = command({
   name: 'aliases',
   aliases: ['alias'],
   summary: 'Alternative names for commands and help topics',
+  seeAlso: [{ type: 'topic', target: ['commands'] }],
   help: (fmt) => {
     const commandRows = commandAliasRows();
     return topicText(
