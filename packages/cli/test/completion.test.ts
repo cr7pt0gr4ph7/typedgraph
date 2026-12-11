@@ -185,12 +185,15 @@ describe('completion scripts in their shells', () => {
     return r.stdout.split('\n').filter(Boolean);
   }
 
+  // `schema` is an alias of `ontology`, so both complete the same sub-commands and their aliases.
+  const ONTOLOGY_SUBS = ['check', 'files', 'file', 'types', 'type', 'nodes', 'edgeTypes', 'edge', 'edgeType', 'edgetype', 'edge-type', 'edgetypes', 'edge-types', 'edges', 'export', 'import'];
+
   // @lat: [[tests/cli-core#Shell completion#Bash script]]
   // @tg: verifies:: [[openspec:tg-cli#Shell completion#Commands and sub-commands]] {level: integration}
   // @tg: verifies:: [[openspec:tg-cli#Shell completion#Option values]] {level: integration}
   it.skipIf(!has('bash'))('bash completes commands, sub-commands, options, values and section ids', () => {
     expect(bash(['tg', 'sch'])).toEqual(['schema']);
-    expect(bash(['tg', 'schema', ''])).toEqual(['export', 'import']);
+    expect(bash(['tg', 'schema', ''])).toEqual(ONTOLOGY_SUBS);
     expect(bash(['tg', '--dir', '/tmp', 'schema', '--vault', 'v', 'ex'])).toEqual(['export']);
     expect(bash(['tg', 'refs', '--sc'])).toEqual(['--scope']);
     expect(bash(['tg', 'refs', '--scope', 'md'])).toEqual(['md', 'md+code']);
@@ -205,16 +208,16 @@ describe('completion scripts in their shells', () => {
     expect(bash(['tg', 'search', ''])).toEqual([]);
     expect(bash(['tg', '--', 'sch'])).toEqual(['schema']);
     expect(bash(['tg', 'help', 'diag'])).toEqual(['diagnostics', 'diagnostic']);
-    expect(bash(['tg', 'help', 'sch'])).toEqual(['schema']);
-    expect(bash(['tg', 'ontology', ''])).toEqual(['check', 'files', 'file', 'types', 'type', 'nodes', 'edgeTypes', 'edge', 'edgeType', 'edgetype', 'edge-type', 'edgetypes', 'edge-types', 'edges']);
+    expect(bash(['tg', 'help', 'ont'])).toEqual(['ontology']);
+    expect(bash(['tg', 'ontology', ''])).toEqual(ONTOLOGY_SUBS);
   });
 
   // @lat: [[tests/cli-core#Shell completion#Zsh script]]
   // @tg: verifies:: [[openspec:tg-cli#Shell completion#Commands and sub-commands]] {level: integration}
   it.skipIf(!has('zsh'))('zsh offers commands, sub-commands, options, values and section ids', () => {
     expect(zsh(['tg', ''])).toEqual(expect.arrayContaining(['check', 'schema', 'completion']));
-    expect(zsh(['tg', 'schema', ''])).toEqual(['export', 'import']);
-    expect(zsh(['tg', 'schema', '--vault', 'v', ''])).toEqual(['export', 'import']);
+    expect(zsh(['tg', 'schema', ''])).toEqual(ONTOLOGY_SUBS);
+    expect(zsh(['tg', 'schema', '--vault', 'v', 'ex'])).toEqual(['export']);
     expect(zsh(['tg', 'refs', '--'])).toEqual(expect.arrayContaining(['--scope', '--json']));
     expect(zsh(['tg', 'refs', '--scope', ''])).toEqual(['md', 'code', 'md+code']);
     expect(zsh(['tg', 'refs', '--scope='])).toEqual(['md', 'code', 'md+code']);
@@ -226,7 +229,7 @@ describe('completion scripts in their shells', () => {
   // @tg: verifies:: [[openspec:tg-cli#Shell completion#Option values]] {level: integration}
   it.skipIf(!has('fish'))('fish completes commands, sub-commands, options, values and section ids', () => {
     expect(fish('tg sch')).toEqual(['schema']);
-    expect(fish('tg schema ')).toEqual(['export', 'import']);
+    expect(fish('tg schema ')).toEqual(ONTOLOGY_SUBS);
     expect(fish('tg refs --sc')).toEqual(['--scope']);
     expect(fish('tg refs --scope=m')).toEqual(['--scope=md', '--scope=md+code']);
     expect(fish('tg refs --scope m')).toEqual(['md', 'md+code']);
@@ -243,7 +246,7 @@ describe('completion scripts in their shells', () => {
       return r.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
     };
     expect(complete('tg sch')).toEqual(['schema']);
-    expect(complete('tg schema ')).toEqual(['export', 'import']);
+    expect(complete('tg schema ')).toEqual(ONTOLOGY_SUBS);
     expect(complete('tg refs --scope=m')).toEqual(['--scope=md', '--scope=md+code']);
   });
 });
