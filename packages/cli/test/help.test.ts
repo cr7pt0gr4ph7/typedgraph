@@ -529,19 +529,27 @@ describe('see also', () => {
   });
 
   // @lat: [[tests/cli-core#Help#See also targets]]
-  // @tg: verifies:: [[openspec:tg-cli#See also#Every entry names a command or topic]] {level: unit}
-  it('resolves commands and sub-commands by name or alias and topics by name or alias, and every declared entry', () => {
+  it('resolves commands and sub-commands by name or alias and topics by name or alias', () => {
     expect(resolveHelpLink({ type: 'command', target: ['ontology', 'check'] })?.name).toBe('check');
     expect(resolveHelpLink({ type: 'topic', target: ['alias'] })?.name).toBe('aliases');
     expect(resolveHelpLink({ type: 'command', target: ['no-such-command'] })).toBeUndefined();
+    expect(resolveHelpLink({ type: 'command', target: ['ontology', 'no-such-sub'] })).toBeUndefined();
     expect(resolveHelpLink({ type: 'topic', target: ['check'] })).toBeUndefined();
+  });
+
+  // @lat: [[tests/cli-core#Help#See also targets]]
+  // @tg: verifies:: [[openspec:tg-cli#See also#Every entry names a command or topic]] {level: unit}
+  it('links only to commands and help topics that exist, from every registered command, sub-command and topic', () => {
+    // Help topics are sub-commands of `help`, so walking the registry reaches them too.
+    let checked = 0;
     const broken: string[] = [];
     const walk = (c: Command, path: string[]): void => {
-      for (const link of c.seeAlso ?? []) if (!resolveHelpLink(link)) broken.push(`${path.join(' ')} -> ${link.type} ${link.target.join(' ')}`);
+      for (const link of c.seeAlso ?? []) if (++checked && !resolveHelpLink(link)) broken.push(`${path.join(' ')} -> ${link.type} ${link.target.join(' ')}`);
       for (const [name, sub] of Object.entries(c.subCommands ?? {})) walk(sub, name ? [...path, name] : path);
     };
     for (const c of globalRegistry.commands()) walk(c, [c.name]);
     expect(broken).toEqual([]);
+    expect(checked).toBeGreaterThan(0);
   });
 
   /** The See also entries of a command or topic, as `tg ...` labels. */
