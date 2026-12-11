@@ -316,9 +316,19 @@ An option's `errorMessage` replaces the default message for a rejected value, an
 
 Among the registered top-level commands, and among the sub-commands of each command, no name or alias is claimed twice; the check flags an alias that repeats a name, another alias or its own name.
 
+No global alias repeats a top-level name, alias or another global alias either, and no help topic name or alias repeats a top-level word, since commands hide topics.
+
+The checks are `nameClashes`, `globalAliasClashes` and `topicClashes` in `packages/cli/test/support/name-clashes.ts`. `name-clashes.test.ts` makes sure they catch every pair of claims on one word, for two commands and for one: a name, an alias, or a global alias declared on a command, its main command or a sub-command at any depth; at the sub-command level a key and an alias; and a topic name or alias against each top-level kind. It also checks that words repeated across levels are not flagged.
+
 ### Command aliases
 
 A command and a sub-command run and show help by their aliases, help and usage errors naming them by their names.
+
+### Global aliases
+
+A sub-command and a main command run and show help by a global alias, listed as `tg <alias>` in their help.
+
+A top-level command or alias of the same name wins, `tg --help` leaves global aliases out, and an unknown command is matched against them.
 
 ### Runs the selected sub-command
 
