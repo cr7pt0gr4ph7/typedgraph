@@ -338,11 +338,11 @@ Locations and the path of an unresolved link are gray, `description` has the pro
 
 ### Colored validate
 
-The severities are red and yellow, the codes gray and the summary red, and the stripped text equals the `--no-color` text.
+The severities are red and yellow, the codes gray, type, edge type and property names and values in their `tg ontology` styles, the summary red; the stripped text equals the `--no-color` text, and JSON has plain messages only.
 
-### Marked names
+### Styled message pieces
 
-`formatMessage` styles each marked name of a message by its role and highlights links in the plain runs; without color, or when the parts do not spell the message, it prints the plain message.
+`formatMessage` styles each styled piece of a message (built with `st`) by its style key and highlights links in the plain runs; without color, or when the parts do not spell the message, it prints the plain message.
 
 ## Color themes
 
