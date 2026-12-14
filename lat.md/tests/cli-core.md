@@ -484,7 +484,7 @@ With both options the one written last decides: `--color --no-color` is plain, `
 
 ## Colored findings
 
-How `ontology check`, `okf check` and `validate` color their findings through the shared helpers, described in [[cli#Color output]].
+How `ontology check`, `okf check`, `validate`, `drift` and `review` color their findings through the shared helpers, described in [[cli#Color output]].
 
 ### Colored ontology check
 
@@ -497,6 +497,14 @@ Locations and the path of an unresolved link are gray, `description` has the pro
 ### Colored validate
 
 The severities are red and yellow, the codes gray, type, edge type and property names and values in their `tg ontology` styles, the summary red; the stripped text equals the `--no-color` text, and JSON has plain messages only.
+
+### Colored drift
+
+Drift findings take validate's styles: gray locations and codes, red `error`, yellow `warning`, cyan links; the count line is red with errors and yellow with only warnings; the stripped text equals the plain text.
+
+### Colored review
+
+Review findings are styled as drift's, and the verdict `Nothing blocks` is yellow when warnings remain; the stripped text equals the plain text.
 
 ### Styled message pieces
 

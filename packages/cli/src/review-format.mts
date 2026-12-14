@@ -1,4 +1,4 @@
-import type { Formatter, StyleOptions } from './colors.mjs';
+import { formatMessage, formatSeverity, type Formatter, type StyleOptions } from './colors.mjs';
 import type { Review, ReviewFinding } from './review.mjs';
 
 /** The first line of every review comment, so a bot can find and update its own comment. */
@@ -139,7 +139,8 @@ export function reviewMarkdown(r: Review, o: MarkdownOptions): string {
 export function reviewText(fmt: Formatter<StyleOptions>, r: Review): string {
   const lines: string[] = [];
   const loc = (file: string | null, line: number | null) => (file ? fmt.location(`${file}${line ? `:${line}` : ''}`) : '');
-  for (const f of r.findings) lines.push(`${f.file ? `${loc(f.file, f.line)}  ` : ''}${f.severity === 'error' ? fmt.error('error') : fmt.warning('warning')} ${f.code}  ${f.message}`);
+  // Findings read as `tg drift` prints them, with the severity, code and message styles of `tg validate`.
+  for (const f of r.findings) lines.push(`${f.file ? `${loc(f.file, f.line)}  ` : ''}${formatSeverity(fmt, f.severity)} ${fmt.diagnosticCode(f.code)}  ${formatMessage(fmt, f.message)}`);
   const section = (title: string, rows: string[]) => {
     if (rows.length) lines.push('', fmt.heading(title), ...rows.map((x) => `  ${x}`));
   };
@@ -154,7 +155,8 @@ export function reviewText(fmt: Formatter<StyleOptions>, r: Review): string {
   ]);
   section('Trace gaps', r.traceGaps.map((g) => `${g.name}  ${loc(g.file, g.line)}  ${[...g.gaps, ...g.scenarios.map((s) => `scenario "${s}" unverified`)].join(', ')}`));
   lines.push('');
-  const verdict = r.blocking ? fmt.error(`Blocking: ${plural(r.counts.error, 'error')}`) : fmt.success('Nothing blocks');
+  // As in `tg validate`'s count line: red when something blocks, yellow when only warnings remain, green otherwise.
+  const verdict = r.blocking ? fmt.error(`Blocking: ${plural(r.counts.error, 'error')}`) : r.counts.warning ? fmt.warning('Nothing blocks') : fmt.success('Nothing blocks');
   lines.push(`${verdict}, ${plural(r.counts.warning, 'warning')} since ${short(r.base)}; ${plural(r.projectGaps, 'requirement')} with gaps in the project.`);
   return `${lines.join('\n').replace(/^\n/, '')}\n`;
 }

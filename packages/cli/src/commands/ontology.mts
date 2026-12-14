@@ -7,7 +7,7 @@ import { resolveSchemaFolder, SCHEMA_FOLDER_FLAG } from '../config.mjs';
 import { codeFilter, IGNORE_FLAG, IGNORE_MISSING_ONTOLOGY_FLAG, ONLY_FLAG } from '../finding-flags.mjs';
 import { MISSING_ONTOLOGY } from '../schema-folder.mjs';
 import { TypedMap } from '../cli/args.mjs';
-import { Formatter, formatFinding, StyleOptions } from '../colors.mjs';
+import { Formatter, formatFinding, formatSeverity, StyleOptions } from '../colors.mjs';
 
 // Split so tg check does not read the help text as an annotation.
 const TG = '@' + 'tg:';
@@ -390,7 +390,7 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
   // Hidden by --only alone, a missing ontology still gets a word on stderr; --ignore missing-ontology silences it.
   if (!hasSchemaNotes && filter.only && !filter.only.has(MISSING_ONTOLOGY) && !filter.ignore.has(MISSING_ONTOLOGY)) {
     const only = [...filter.only, MISSING_ONTOLOGY].join(',');
-    ctx.err(`${fmt.warning('warning')} ${noOntology} --only hides the ${MISSING_ONTOLOGY} finding: report it with --only ${only}, or pass --ignore ${MISSING_ONTOLOGY} to skip it without this warning.\n`);
+    ctx.err(`${formatSeverity(fmt, 'warning')} ${noOntology} --only hides the ${MISSING_ONTOLOGY} finding: report it with --only ${only}, or pass --ignore ${MISSING_ONTOLOGY} to skip it without this warning.\n`);
   }
   if (ctx.json) {
     ctx.out(`${toJson({ folder, findings }, ctx.jsonFormat)}\n`);

@@ -1,6 +1,6 @@
 import { relative, join, sep } from 'node:path';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP, formatFlag, outputFormat, toJson, jsonFlag } from '../cli.mjs';
-import type { Formatter, StyleOptions } from '../colors.mjs';
+import { formatLocation, formatMessage, formatSeverity, formatTally, type Formatter, type StyleOptions } from '../colors.mjs';
 import { computeDrift, DRIFT_RULES, DriftInputError, findingFingerprint, type Drift } from '../drift.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { sarifLog } from '../sarif.mjs';
@@ -12,17 +12,16 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
   const lines: string[] = [];
   for (const f of r.findings) {
-    const level = f.severity === 'error' ? fmt.error('error') : fmt.warning('warning');
-    const where = f.file ? `${fmt.location(`${f.file}${f.line ? `:${f.line}` : ''}`)}  ` : '';
-    lines.push(`${where}${level} ${f.code}  ${f.message}`);
+    // Severity, code and message styled as `tg validate` styles them; the layout stays drift's own.
+    const where = f.file ? `${formatLocation(fmt, f.file, f.line || null)}  ` : '';
+    lines.push(`${where}${formatSeverity(fmt, f.severity)} ${fmt.diagnosticCode(f.code)}  ${formatMessage(fmt, f.message)}`);
     if (f.suggestion && (f.code === 'stale-intent' || f.code === 'reviewed-invalid')) lines.push(`  ${fmt.muted('once re-read:')} ${f.suggestion}`);
   }
   if (r.history === 'none') lines.push(fmt.muted('Not a git work tree: stale-intent and stale-doc need history and were skipped.'));
   if (r.skipped) lines.push(fmt.muted(`${plural(r.skipped, 'edge')} skipped: this clone is shallow; fetch full history (fetch-depth: 0) to check them.`));
   const c = r.checked;
   const scope = `${plural(c.implements, 'implements edge')}, ${plural(c.docLinks, 'doc link')} and ${plural(c.contradictions, 'deadline')} checked${r.base ? ` since ${r.base.slice(0, 7)}` : ''}`;
-  if (!r.findings.length) lines.push(fmt.success(`No drift: ${scope}.`));
-  else lines.push(`${plural(r.counts.error, 'error')}, ${plural(r.counts.warning, 'warning')}: ${scope}.`);
+  lines.push(formatTally(fmt, r.counts, r.findings.length ? `${plural(r.counts.error, 'error')}, ${plural(r.counts.warning, 'warning')}: ${scope}.` : `No drift: ${scope}.`));
   return `${lines.join('\n')}\n`;
 }
 

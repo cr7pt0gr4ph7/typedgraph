@@ -258,3 +258,25 @@ export function formatMessage(fmt: Formatter<StyleOptions>, message: string, par
 export function formatFinding(fmt: Formatter<StyleOptions>, file: string, line: number | null | undefined, message: string, parts?: readonly StyledPart[]): string {
   return `${formatLocation(fmt, file, line)}: ${formatMessage(fmt, message, parts)}`;
 }
+
+/** The severities a finding can have; `info` leaves the exit code unchanged, as `warning` usually does. */
+export type Severity = 'error' | 'warning' | 'info';
+
+/**
+ * A finding's severity word as `tg validate` shows it: `error` in the error style, `warning` in the warning style and
+ * `info` in the instructions style, so every command that labels findings reads the same at a glance.
+ */
+// @tg: implements:: [[openspec:tg-cli#Colored findings]]
+export function formatSeverity(fmt: Formatter<StyleOptions>, severity: Severity): string {
+  return severity === 'error' ? fmt.error(severity) : severity === 'warning' ? fmt.warning(severity) : fmt.instructions(severity);
+}
+
+/**
+ * A count line at the end of a findings report, in the style of its worst severity as `tg validate` shows it: the
+ * error style when there are errors, the warning style when there are only warnings, the success style when there
+ * are none.
+ */
+// @tg: implements:: [[openspec:tg-cli#Colored findings]]
+export function formatTally(fmt: Formatter<StyleOptions>, counts: { error: number; warning: number }, text: string): string {
+  return counts.error ? fmt.error(text) : counts.warning ? fmt.warning(text) : fmt.success(text);
+}

@@ -1,7 +1,7 @@
 import { checkLattice, type CheckScope } from '@typedgraph/core';
 import { evidenceNotes } from '../sessions-cache.mjs';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VALIDATION_GROUP, jsonFlag } from '../cli.mjs';
-import { formatFinding, formatLocation, highlightLinks } from '../colors.mjs';
+import { formatFinding, formatSeverity, highlightLinks } from '../colors.mjs';
 import { checkNotes } from '../notes.mjs';
 import { countByExt, NoLatDir, Project } from '../project.mjs';
 import { st } from '../cli/styling.mjs';
@@ -84,9 +84,9 @@ export const check = command({
       lines.push('', `- ${formatFinding(fmt, f.file, f.line || null, first!)}`, ...rest.map((l) => `  ${highlightLinks(fmt, l)}`));
     }
     // Note warnings tell the author what will not become an edge, so they always print; annotation warnings need --verbose.
-    for (const w of notes.warnings) lines.push('', `${fmt.warning('warning')} ${formatFinding(fmt, w.path ?? '', w.line > 0 ? w.line + 1 : null, w.message, w.messageParts)}`);
-    for (const e of evidence) lines.push('', `${e.severity === 'info' ? fmt.instructions('info') : fmt.warning('warning')} ${formatFinding(fmt, e.path, e.line || null, e.message)}`);
-    if (ctx.verbose) for (const w of annotations.diagnostics) lines.push('', `${fmt.warning('warning')} ${formatFinding(fmt, w.path ?? '', w.line, w.message, w.messageParts)}`);
+    for (const w of notes.warnings) lines.push('', `${formatSeverity(fmt, 'warning')} ${formatFinding(fmt, w.path ?? '', w.line > 0 ? w.line + 1 : null, w.message, w.messageParts)}`);
+    for (const e of evidence) lines.push('', `${formatSeverity(fmt, e.severity)} ${formatFinding(fmt, e.path, e.line || null, e.message)}`);
+    if (ctx.verbose) for (const w of annotations.diagnostics) lines.push('', `${formatSeverity(fmt, 'warning')} ${formatFinding(fmt, w.path ?? '', w.line, w.message, w.messageParts)}`);
     if (findings.length) {
       lines.push('', fmt.error(`${findings.length} error${findings.length === 1 ? '' : 's'} found`));
       ctx.out(`${lines.join('\n')}\n`);

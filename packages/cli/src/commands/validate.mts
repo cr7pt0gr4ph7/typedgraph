@@ -3,7 +3,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { validateVault, type VaultFinding, type NoteInput } from '@typedgraph/core';
 import { listNotes, parseYaml, readNote } from '@typedgraph/node-vault';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, flags, formatFlag, register, type Ctx, type ParsedFlags, outputFormat, toJson, VALIDATION_GROUP, jsonFlag } from '../cli.mjs';
-import { formatLocation, type Formatter, type StyleOptions, formatMessage } from '../colors.mjs';
+import { formatLocation, type Formatter, type StyleOptions, formatMessage, formatSeverity, formatTally } from '../colors.mjs';
 import { usageText } from '../cli/help.mjs';
 import { sarifLog } from '../sarif.mjs';
 import { FRONTMATTER_EDGES_FLAG, resolveFrontmatterEdges, resolveSchemaFolder, SCHEMA_FOLDER_FLAG, VAULT_FLAG } from '../config.mjs';
@@ -24,11 +24,10 @@ async function readVault(vault: string): Promise<NoteInput[]> {
 
 function text(findings: VaultFinding[], notes: number, fmt: Formatter<StyleOptions>): string {
   // Errors red and warnings yellow, so the two stand apart at a glance; the rest is the plain line.
-  const severity = (f: VaultFinding) => (f.severity === 'error' ? fmt.error(f.severity) : fmt.warning(f.severity));
-  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${severity(f)} ${fmt.diagnosticCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`);
+  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${formatSeverity(fmt, f.severity)} ${fmt.diagnosticCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
-  const counts = `${plural(errors, 'error')} and ${plural(findings.length - errors, 'warning')} in ${plural(notes, 'note')}.`;
-  const summary = findings.length === 0 ? fmt.success(`No findings in ${plural(notes, 'note')}.`) : errors ? fmt.error(counts) : fmt.warning(counts);
+  const counts = { error: errors, warning: findings.length - errors };
+  const summary = formatTally(fmt, counts, findings.length === 0 ? `No findings in ${plural(notes, 'note')}.` : `${plural(errors, 'error')} and ${plural(counts.warning, 'warning')} in ${plural(notes, 'note')}.`);
   return `${[...lines, ...(lines.length ? [''] : []), summary].join('\n')}\n`;
 }
 
