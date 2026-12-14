@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileSelection, Graph, isSessionTarget, isSourceTarget, isSpecTarget, noteFormat, noteFrontmatter, noteMarkdown, parseAsciidoc, parseEdges, pathResolver, type Diagnostic, type Finding, type LinkResolver } from '@typedgraph/core';
+import { fileSelection, Graph, isSessionTarget, isSourceTarget, isSpecTarget, noteFormat, noteFrontmatter, noteMarkdown, parseAsciidoc, parseEdges, pathResolver, type Finding, type LatFinding, type LinkResolver } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
 import type { Project } from './project.mjs';
 
@@ -19,8 +19,8 @@ function linksSomewhere(project: Project, resolver: LinkResolver, from: string, 
 }
 
 export interface NoteCheck {
-  findings: Finding[];
-  warnings: Diagnostic[];
+  findings: LatFinding[];
+  warnings: Finding[];
 }
 
 /**
@@ -33,19 +33,20 @@ export interface NoteCheck {
 // @tg: implements:: [[openspec:asciidoc-notes#lat.md folder stays Markdown-only]]
 // @tg: implements:: [[openspec:tg-cli#Markdown notes outside the docs folder]] {confidence: partial}
 export function checkNotes(project: Project): NoteCheck {
-  const findings: Finding[] = [];
-  const warnings: Diagnostic[] = [];
+  const findings: LatFinding[] = [];
+  const warnings: Finding[] = [];
+  const link = (path: string, line: number | null, message: string, target?: string): LatFinding => ({ code: 'link', severity: 'error', file: path, line, ...(target === undefined ? {} : { target }), message });
   const { config } = project.config();
   for (const file of project.latAdocFiles()) {
-    warnings.push({ path: file, line: 0, column: 0, code: 'adoc-in-lat', message: `${project.latDirName}/ holds only Markdown; ${file} is not read as lat.md sections` });
+    warnings.push({ file: file, line: null, code: 'adoc-in-lat', severity: 'warning', message: `${project.latDirName}/ holds only Markdown; ${file} is not read as lat.md sections` });
   }
 
   const paths = project.noteFiles();
   const notes = fileSelection(config.notes);
   const code = fileSelection(config.code);
   const left = (exclude: string[] | undefined) => (exclude ? ' that "exclude" leaves in' : '');
-  if (notes.include?.length && !paths.length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX file needs an entry that ends in .mdx)` });
-  if (code.include?.length && !project.sourceFiles().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'code-empty', message: `"code" matches no code file${left(code.exclude)}: ${code.include.join(', ')}` });
+  if (notes.include?.length && !paths.length) warnings.push({ file: '.tg/config.json', line: null, code: 'notes-empty', severity: 'warning', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX file needs an entry that ends in .mdx)` });
+  if (code.include?.length && !project.sourceFiles().length) warnings.push({ file: '.tg/config.json', line: null, code: 'code-empty', severity: 'warning', message: `"code" matches no code file${left(code.exclude)}: ${code.include.join(', ')}` });
   const resolver = pathResolver(() => paths);
   const graph = new Graph(resolver, undefined, { linkEdges: true, parseYaml });
   for (const path of paths) {
@@ -54,8 +55,8 @@ export function checkNotes(project: Project): NoteCheck {
     graph.upsertNote({ path, text, frontmatter: fm.frontmatter, ...(fm.error && noteFormat(path) !== 'adoc' ? { frontmatterError: fm.error } : {}) });
   }
   for (const d of graph.diagnostics()) {
-    if (ERROR_CODES.has(d.code ?? '')) findings.push({ kind: 'link', file: d.path ?? '', line: d.line + 1, message: d.message });
-    else warnings.push(d);
+    if (ERROR_CODES.has(d.code)) findings.push(link(d.file ?? '', d.line, d.message));
+    else warnings.push({ ...d, severity: 'warning' });
   }
 
   for (const path of paths) {
@@ -68,15 +69,15 @@ export function checkNotes(project: Project): NoteCheck {
       if (e.hidden && annotated?.has(line)) continue;
       if (adoc && (e.type === 'includes' || (e.type === 'links_to' && /\.adoc$/i.test(e.target)))) {
         if (!existsSync(join(project.root, e.target))) {
-          findings.push({ kind: 'link', file: path, line, target: e.target, message: `${e.type === 'includes' ? 'include' : 'cross reference'} target "${e.target}" not found` });
+          findings.push(link(path, line, `${e.type === 'includes' ? 'include' : 'cross reference'} target "${e.target}" not found`, e.target));
         }
       } else if (isSourceTarget(e.target) && !(noteFormat(e.target) === 'mdx' && (linksSomewhere(project, resolver, path, e.target, e.subpath) || !existsSync(join(project.root, e.target))))) {
         // A page that is no note is code; one that does not exist may be planned, as a note may.
         const err = project.checkSourceLink(e.target, e.subpath);
-        if (err) findings.push({ kind: 'link', file: path, line, target: e.target, message: `broken link [[${e.target}${e.subpath ? `#${e.subpath}` : ''}]] — ${err}` });
+        if (err) findings.push(link(path, line, `broken link [[${e.target}${e.subpath ? `#${e.subpath}` : ''}]] — ${err}`, e.target));
       } else if (!adoc && !linksSomewhere(project, resolver, path, e.target, e.subpath)) {
         const written = `${e.target}${e.subpath ? `#${e.subpath}` : ''}`;
-        warnings.push({ path, line: e.line, column: 0, code: 'unresolved-link', message: `[[${written}]] matches no note or docs section` });
+        warnings.push({ file: path, line, code: 'unresolved-link', severity: 'warning', message: `[[${written}]] matches no note or docs section` });
       }
     }
   }

@@ -1,5 +1,5 @@
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Ctx, toJson } from '../cli.mjs';
-import { formatLocation, formatMessage } from '../colors.mjs';
+import { formatDiagnostic } from '../colors.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { runWrite, WriteInputError, type RunOptions, type WriteResult } from '../write.mjs';
 
@@ -37,7 +37,7 @@ function writeText(ctx: Ctx, r: WriteResult): string {
   // The diff is recomputed with colors; the JSON keeps it plain.
   for (const f of r.files) lines.push(fmt.muted(`base ${f.path} ${f.base}`));
   for (const f of r.files) lines.push(f.diff === '' ? '' : colored(ctx, f.diff));
-  for (const f of r.findings) lines.push(`- ${formatLocation(fmt, f.file, f.line || null)}: ${fmt.diagnosticCode(f.kind)} ${formatMessage(fmt, f.message)}`);
+  for (const f of r.findings) lines.push(formatDiagnostic(fmt, f));
   if (r.findings.length) lines.push(fmt.error(`${r.findings.length} finding${r.findings.length === 1 ? '' : 's'}; nothing written.`));
   else if (r.applied) lines.push(fmt.success(`Wrote ${r.files.map((f) => f.path).join(' and ')}.`));
   else lines.push(fmt.instructions(`Dry run: nothing written. Apply with --write --base ${r.files[0]?.base ?? ''}.`));

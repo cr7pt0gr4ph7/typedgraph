@@ -74,7 +74,7 @@ The command SHALL print findings as text by default, as a single JSON document w
 
 #### Scenario: JSON output
 - **WHEN** `--json` is given
-- **THEN** stdout is one JSON document with `ok`, counts by severity and the list of findings, and nothing else
+- **THEN** stdout is one JSON document with `ok`, counts by severity and the list of findings in the shape of [[openspec:tg-cli#Finding shape]], and nothing else
 
 #### Scenario: SARIF output
 - **WHEN** `--format sarif` is given
@@ -88,7 +88,7 @@ When the vault's `.tg/config.json` is not valid JSON or has an invalid key, `tg 
 - **THEN** it reports an `invalid-config` error on `.tg/config.json` and exits 1; with `--ignore invalid-config` it exits 0
 
 ### Requirement: Missing ontology
-With no schema notes, because the schema folder (`Types/` of the vault, or `--schema-folder`) is missing, is not a directory or holds no schema note (a markdown note directly inside it whose frontmatter parses as a YAML mapping), `tg validate` SHALL report one finding with code `missing-ontology`, severity error, the folder as its path and no line, and the "No ontology declared" message of `tg ontology` (`No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.`, or, when the folder holds markdown notes that are no schema notes, the message that names them, as [[openspec:tg-cli#Schema folder required]] describes). It SHALL be reported with `--schema-only` too, and `--only` and `--ignore` SHALL select it like any other code, so `--ignore missing-ontology` validates a vault without schemas. When `--only` hides it and `--ignore` does not name it, stderr SHALL carry the warning of `tg ontology check`, which says how to report or skip it.
+With no schema notes, because the schema folder (`Types/` of the vault, or `--schema-folder`) is missing, is not a directory or holds no schema note (a markdown note directly inside it whose frontmatter parses as a YAML mapping), `tg validate` SHALL report one finding with code `missing-ontology`, severity error, the folder as its `file` and no line, and the "No ontology declared" message of `tg ontology` (`No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.`, or, when the folder holds markdown notes that are no schema notes, the message that names them, as [[openspec:tg-cli#Schema folder required]] describes). It SHALL be reported with `--schema-only` too, and `--only` and `--ignore` SHALL select it like any other code, so `--ignore missing-ontology` validates a vault without schemas. When `--only` hides it and `--ignore` does not name it, stderr SHALL carry the warning of `tg ontology check`, which says how to report or skip it.
 
 #### Scenario: --only hides a missing ontology
 - **WHEN** `tg validate --schema-folder Typos --only edge-syntax` runs and there is no folder `Typos`

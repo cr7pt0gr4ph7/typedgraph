@@ -38,7 +38,7 @@ function build(notes: NoteInput[]): Graph {
 function check(notes: NoteInput[]): { set: SchemaSet; diagnostics: string[] } {
   const graph = build(notes);
   const set = schemasFromGraph(graph, 'Types/');
-  return { set, diagnostics: [...set.diagnostics, ...validateSchemas(graph, set)].map((d) => `${d.path}:${d.line ?? ''} ${d.message}`) };
+  return { set, diagnostics: [...set.diagnostics, ...validateSchemas(graph, set)].map((d) => `${d.file}:${d.line ?? ''} ${d.message}`) };
 }
 
 const builtin = () => load('builtin');
@@ -80,7 +80,7 @@ describe('built-in ontology', () => {
     const graph = tgGraph(set);
     const byLabel = (l: string) => [...graph.nodes()].filter((n) => n.labels.includes(l));
     for (const t of BUILTIN_TYPES) expect(byLabel(t).length, t).toBeGreaterThan(0);
-    expect(validateSchemas(graph, set).map((d) => `${d.path} ${d.code} ${d.message}`)).toEqual([]);
+    expect(validateSchemas(graph, set).map((d) => `${d.file} ${d.code} ${d.message}`)).toEqual([]);
     // Every property tg sets is declared, except the path and title the graph gives every node and, on elements, the element's own attributes.
     for (const t of BUILTIN_TYPES) {
       const declared = new Set(set.schemas.get(t)!.properties.map((p) => p.name));
@@ -96,7 +96,7 @@ describe('built-in ontology', () => {
   it('reports the properties tg always sets as missing on a note typed Section by hand', () => {
     const bare: NoteInput = { path: 'Notes/Loose.md', text: '---\ntype: Section\n---\nA section nobody parsed.\n', frontmatter: { type: 'Section' } };
     const found = check([...builtin(), bare]).diagnostics.filter((d) => d.startsWith('Notes/Loose.md'));
-    expect(found).toEqual(["Notes/Loose.md:0 Missing required property 'section' for type Section", "Notes/Loose.md:0 Missing required property 'file' for type Section", "Notes/Loose.md:0 Missing required property 'depth' for type Section", "Notes/Loose.md:0 Missing required property 'startLine' for type Section", "Notes/Loose.md:0 Missing required property 'endLine' for type Section"]);
+    expect(found).toEqual(["Notes/Loose.md: Missing required property 'section' for type Section", "Notes/Loose.md: Missing required property 'file' for type Section", "Notes/Loose.md: Missing required property 'depth' for type Section", "Notes/Loose.md: Missing required property 'startLine' for type Section", "Notes/Loose.md: Missing required property 'endLine' for type Section"]);
   });
 
   // @tg: verifies:: [[tests/builtin-ontology#Composes with every ontology]] {level: unit}

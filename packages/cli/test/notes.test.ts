@@ -92,8 +92,8 @@ it('warns about edge syntax that renders and about conflicting properties', asyn
   expect(r.code).toBe(0);
   expect(r.out).toContain('warning book/ch.adoc:7: Edge syntax outside a comment renders as a description list');
   expect(r.out).toContain("Property 'status' is set by the leading block");
-  const json = JSON.parse((await tg(dir, '--json', 'check')).out) as { warnings: { code: string }[] };
-  expect(json.warnings.map((w) => w.code).sort()).toEqual(['adoc-meta-conflict', 'adoc-visible-edge']);
+  const json = JSON.parse((await tg(dir, '--json', 'check')).out) as { findings: { code: string; severity: string }[] };
+  expect(json.findings.filter((f) => f.severity === 'warning').map((w) => w.code).sort()).toEqual(['adoc-meta-conflict', 'adoc-visible-edge']);
 });
 
 // @tg: verifies:: [[openspec:asciidoc-notes#lat.md folder stays Markdown-only#AsciiDoc in lat.md]] {level: integration}

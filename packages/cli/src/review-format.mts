@@ -1,4 +1,4 @@
-import { formatMessage, formatSeverity, type Formatter, type StyleOptions } from './colors.mjs';
+import { formatDiagnostic, type Formatter, type StyleOptions } from './colors.mjs';
 import type { Review, ReviewFinding } from './review.mjs';
 
 /** The first line of every review comment, so a bot can find and update its own comment. */
@@ -139,8 +139,8 @@ export function reviewMarkdown(r: Review, o: MarkdownOptions): string {
 export function reviewText(fmt: Formatter<StyleOptions>, r: Review): string {
   const lines: string[] = [];
   const loc = (file: string | null, line: number | null) => (file ? fmt.location(`${file}${line ? `:${line}` : ''}`) : '');
-  // Findings read as `tg drift` prints them, with the severity, code and message styles of `tg validate`.
-  for (const f of r.findings) lines.push(`${f.file ? `${loc(f.file, f.line)}  ` : ''}${formatSeverity(fmt, f.severity)} ${fmt.diagnosticCode(f.code)}  ${formatMessage(fmt, f.message)}`);
+  // Findings read as `tg validate` and `tg drift` print them.
+  for (const f of r.findings) lines.push(formatDiagnostic(fmt, f));
   const section = (title: string, rows: string[]) => {
     if (rows.length) lines.push('', fmt.heading(title), ...rows.map((x) => `  ${x}`));
   };

@@ -145,7 +145,7 @@ it('reports a broken .tg/config.json once in every scope', async () => {
   for (const scope of [[], ['md'], ['code-refs'], ['index'], ['sections']]) {
     const r = await tg(dir, 'check', ...scope, '--json');
     expect(r.code, scope.join()).toBe(1);
-    expect(JSON.parse(r.out).findings, scope.join()).toEqual([{ kind: 'link', file: '.tg/config.json', line: 0, message: '"schemaFolder" must be a folder path' }]);
+    expect(JSON.parse(r.out).findings, scope.join()).toEqual([{ code: 'link', severity: 'error', file: '.tg/config.json', line: null, message: '"schemaFolder" must be a folder path' }]);
   }
   writeFileSync(join(dir, '.tg/config.json'), '{}');
   for (const scope of ['code-refs', 'index', 'sections']) expect((await tg(dir, 'check', scope)).code, scope).toBe(0);

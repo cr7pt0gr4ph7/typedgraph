@@ -79,7 +79,7 @@ it('resolves a bare link to a chapter, reports a bare link matching both formats
   expect(out.find((e) => e.type === 'appears_in')!.target).toBe('book/ch03.adoc');
   expect(['Both.md', 'Both.adoc']).not.toContain(out.find((e) => e.type === 'also')!.target);
   expect(out.find((e) => e.type === 'exact')!.target).toBe('Both.adoc');
-  expect(index.diagnostics().filter((d) => d.code === 'ambiguous-link')).toMatchObject([{ path: 'Concepts/Metagraph.md', line: 1 }]);
+  expect(index.diagnostics().filter((d) => d.code === 'ambiguous-link')).toMatchObject([{ file: 'Concepts/Metagraph.md', line: 2 }]);
   index.destroy();
 });
 

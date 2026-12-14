@@ -126,7 +126,7 @@ describe('links across formats', () => {
       const see = g.outEdges('Other.md').find((e) => e.type === 'see')!;
       expect(['Metagraph.md', 'Metagraph.adoc']).not.toContain(see.target);
       const found = validateVault(notes.map((n) => ({ ...n, frontmatter: null })), { parseYaml });
-      expect(found.filter((f) => f.code === 'ambiguous-link')).toMatchObject([{ path: 'Other.md', line: 1 }]);
+      expect(found.filter((f) => f.code === 'ambiguous-link')).toMatchObject([{ file: 'Other.md', line: 1 }]);
       expect(found.find((f) => f.code === 'ambiguous-link')!.message).toMatch(/Metagraph\.md and Metagraph\.adoc/);
     });
 

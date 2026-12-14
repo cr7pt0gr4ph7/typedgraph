@@ -51,7 +51,7 @@ it('composes the core, code, spec and team ontologies tg writes with every galle
   const graph = new Graph(() => null);
   for (const n of byPath.values()) graph.upsertNote(n);
   const set = schemasFromGraph(graph, 'Types/');
-  expect([...set.diagnostics, ...validateSchemas(graph, set)].map((d) => `${d.path} ${d.message}`)).toEqual([]);
+  expect([...set.diagnostics, ...validateSchemas(graph, set)].map((d) => `${d.file} ${d.message}`)).toEqual([]);
   for (const t of ['Decision', 'Member', 'TeamAgent', 'Agent', 'Person', 'Stakeholder', 'Capability']) expect(set.schemas.has(t), t).toBe(true);
   expect(set.edgeTypes.has('contradicts')).toBe(true);
 });

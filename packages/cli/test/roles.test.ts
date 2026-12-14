@@ -341,8 +341,8 @@ describe('roles in tg ontology check', () => {
   // @tg: verifies:: [[openspec:tg-roles#Roles checked against the ontology#Empty role]] {level: integration}
   it('reports a role that sees nothing and a broken one, which --ignore leaves out', async () => {
     const root = project({ none: { purpose: 'x', select: [`MATCH (c:Constraint {title: 'No such'}) RETURN c`] }, bad: { purpose: 'x', selct: [] } });
-    const { findings } = JSON.parse((await tg(root, 'ontology', 'check', '--json')).out) as { findings: { kind: string; file: string; message: string }[] };
-    expect(findings.map((f) => [f.kind, f.file])).toEqual([['role-invalid', '.tg/config.json'], ['role-empty', '.tg/config.json']]);
+    const { findings } = JSON.parse((await tg(root, 'ontology', 'check', '--json')).out) as { findings: { code: string; file: string; message: string }[] };
+    expect(findings.map((f) => [f.code, f.file])).toEqual([['role-invalid', '.tg/config.json'], ['role-empty', '.tg/config.json']]);
     expect((await tg(root, 'ontology', 'check')).code).toBe(1);
     expect((await tg(root, 'ontology', 'check', '--ignore', 'role-empty,role-invalid')).code).toBe(0);
     const ignored = await tg(root, 'ontology', 'check', '--ignore', 'role-empty');
@@ -354,7 +354,7 @@ describe('roles in tg ontology check', () => {
   // @tg: verifies:: [[openspec:tg-roles#Roles checked against the ontology#Nothing of the type yet]] {level: integration}
   it('accepts an empty role while the project has nothing of a type it selects', async () => {
     const root = project({ early: { purpose: 'x', select: ['MATCH (c:Scenario) RETURN c'] } });
-    const roleKinds = async () => (JSON.parse((await tg(root, 'ontology', 'check', '--json')).out) as { findings: { kind: string }[] }).findings.map((f) => f.kind).filter((k) => k.startsWith('role-'));
+    const roleKinds = async () => (JSON.parse((await tg(root, 'ontology', 'check', '--json')).out) as { findings: { code: string }[] }).findings.map((f) => f.code).filter((k) => k.startsWith('role-'));
     write(root, { 'openspec/specs/auth/spec.md': '## Requirements\n\n### Requirement: Login\nUsers SHALL log in.\n' });
     expect(await roleKinds()).toEqual([]);
   });

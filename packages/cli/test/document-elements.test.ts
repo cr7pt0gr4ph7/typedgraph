@@ -113,8 +113,8 @@ it('reports document findings in tg ontology check', async () => {
 it('checks typed vault notes in tg validate', async () => {
   const dir = project({ 'Types/types.md': TYPES, 'Skills/Review.md': '---\ntype: Skill\n---\n# Review\n\nNo trigger.\n' });
   const r = await tg(dir, ['validate', '--json']);
-  const findings = (JSON.parse(r.out) as { findings: { code: string; path: string }[] }).findings;
-  expect(findings.map((f) => [f.code, f.path])).toEqual([['missing-element', 'Skills/Review.md']]);
+  const findings = (JSON.parse(r.out) as { findings: { code: string; file: string }[] }).findings;
+  expect(findings.map((f) => [f.code, f.file])).toEqual([['missing-element', 'Skills/Review.md']]);
 });
 
 // @lat: [[tests/document-elements#CLI#Code ontology describes itself]]

@@ -108,7 +108,7 @@ describe('schema graph', () => {
     const all = fileSet(ids.flatMap((id) => readdirSync(join(GALLERY, id, 'Types')).map((f) => join(GALLERY, id, 'Types', f))));
     for (const set of [all, meta]) {
       const g = schemaGraph(set);
-      expect(validateSchemas(g, meta).map((d) => `${d.path}: ${d.message}`)).toEqual([]);
+      expect(validateSchemas(g, meta).map((d) => `${d.file}: ${d.message}`)).toEqual([]);
       expect(rows(g, "MATCH (n) WHERE n.path STARTS WITH 'type:' OR n.path STARTS WITH 'edge:' OR n.path STARTS WITH 'file:' RETURN count(n)")[0]![0]).toBe(g.size.nodes);
     }
     // The schema ontology describes itself: tgs:SchemaType is a node of its own graph, typed tgs:SchemaType.

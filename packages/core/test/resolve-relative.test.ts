@@ -64,7 +64,7 @@ describe('validateVault with relative frontmatter links (#15)', () => {
   it('checks the target type of a relative link like any other link', () => {
     const wrong = validateVault(notes, { frontmatterEdges: true, parseYaml })
       .filter((f) => f.code === 'wrong-target-type')
-      .map((f) => f.path)
+      .map((f) => f.file)
       .sort();
     expect(wrong).toEqual(['topics/sub/q-relative.md', 'topics/sub/q-root.md']);
   });

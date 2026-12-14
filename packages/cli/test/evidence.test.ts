@@ -89,17 +89,20 @@ describe('evidence blocks', () => {
     const r = await tg(root, env, '--json', 'check');
     const out = JSON.parse(r.out);
     expect(r.code).toBe(0);
-    expect(out.findings).toEqual([]);
-    expect(out.info).toHaveLength(1);
-    expect(out.info[0].message).toContain('session:claude/5f1c2a9e#t11');
+    const info = out.findings.filter((f: { severity: string }) => f.severity === 'info');
+    expect(out.findings.filter((f: { severity: string }) => f.severity === 'error')).toEqual([]);
+    expect(info).toHaveLength(1);
+    expect(info[0]).toMatchObject({ code: 'evidence' });
+    expect(info[0].message).toContain('session:claude/5f1c2a9e#t11');
     expect((await tg(root, env, 'section', 'decisions#Keep refresh tokens in memory')).out).toContain('keep them in memory');
   });
 
   it('warns about a turn past the end of a cached session', async () => {
     const { root, env } = await setup({ cached: true, evidence: BLOCK.replace('#t11', '#t999') });
     const out = JSON.parse((await tg(root, env, '--json', 'check')).out);
-    expect(out.findings).toEqual([]);
-    expect(out.warnings.some((w: { message: string }) => /has \d+ turns/.test(w.message))).toBe(true);
+    const of = (severity: string) => out.findings.filter((f: { severity: string }) => f.severity === severity);
+    expect(of('error')).toEqual([]);
+    expect(of('warning').some((w: { message: string }) => /has \d+ turns/.test(w.message))).toBe(true);
   });
 
   // @tg: verifies:: [[openspec:tg-sessions#Evidence block#Session link in prose]]

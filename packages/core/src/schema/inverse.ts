@@ -1,5 +1,5 @@
-import { st, styledMessage, type StyledText } from '../styling.js';
-import type { Diagnostic } from '../edges/parse.js';
+import { st, styledMessage, type StyledText } from '../messages/styling.js';
+import type { Diagnostic } from '../messages/diagnostic.js';
 import type { Props } from '../edges/props.js';
 import type { Graph, GraphEdge, GraphNode, GraphView } from '../graph/graph.js';
 import type { SchemaSet } from './schema.js';
@@ -103,9 +103,8 @@ export function loneEnds(view: CanonicalView): Diagnostic[] {
     if (!other || other.stub || view.node(from)?.stub) continue;
     const back = nameFrom(e, to, sem);
     out.push({
-      path: from,
-      line: e.line,
-      column: 0,
+      file: from,
+      line: e.line > 0 ? e.line + 1 : null,
       code: 'missing-inverse',
       ...styledMessage(st`Edge '${st.edge(e.written?.type ?? e.type)}' to ${title(to)} is written only here; ${title(to)} has no '${e.sign < 0 ? '-' : ''}${st.edge(back)}:: [[${title(from)}]]' (${st.cmd('tg sync')} ${st.flag('--write')} adds it)`),
     });
@@ -180,9 +179,8 @@ export function buildView(graph: GraphView, sem: EdgeSemantics): CanonicalView {
       const diff = propDiff(keep.props, other.props);
       if (diff.length) {
         diagnostics.push({
-          path: writtenAt(other),
-          line: other.line,
-          column: 0,
+          file: writtenAt(other),
+          line: other.line > 0 ? other.line + 1 : null,
           code: 'inverse-mismatch',
           ...styledMessage(st`Edge '${st.edge(g.type)}' from ${String(label(keep.source))} to ${String(label(keep.target))} is written on both ends with different properties (${st.join(diff, '; ')}); both ends must agree`),
         });
@@ -205,9 +203,8 @@ export function buildView(graph: GraphView, sem: EdgeSemantics): CanonicalView {
     const neg = left(denied);
     for (const other of [...neg.b.slice(0, pos.a.length), ...neg.a.slice(0, pos.b.length)]) {
       diagnostics.push({
-        path: writtenAt(other),
-        line: other.line,
-        column: 0,
+        file: writtenAt(other),
+        line: other.line > 0 ? other.line + 1 : null,
         code: 'inverse-mismatch',
         ...styledMessage(st`Edge '${st.edge(g.type)}' between ${String(label(g.ends[0]))} and ${String(label(g.ends[1]))} is asserted on one end and denied on the other; both ends must agree`),
       });

@@ -1,4 +1,5 @@
-import { edgeLine, LINK_EDGE_TYPE, type Diagnostic, type ParsedEdge } from './edges/parse.js';
+import { edgeLine, LINK_EDGE_TYPE, type ParsedEdge } from './edges/parse.js';
+import type { Diagnostic } from './messages/diagnostic.js';
 import { noteFormat } from './notes.js';
 import { frontmatterClose } from './schema/frontmatter.js';
 
@@ -322,5 +323,5 @@ export function mdxPropsDiagnostics(path: string, text: string, markdown: string
   // A block inside a comment is still there after the conversion, and is read.
   const masked = (n: number) => MASKED_PROPS.test(lines[n] ?? '') && !MASKED_PROPS.test(read[n] ?? '');
   const at = new Set(edges.filter((e) => e.type !== LINK_EDGE_TYPE && masked(e.line)).map((e) => e.line));
-  return [...at].map((line) => ({ path, line, column: lines[line]!.search(MASKED_PROPS), code: 'mdx-edge-props', message: 'MDX reads `{…}` after an edge as JavaScript, so its properties are not read; write the braces as `\\{` and `\\}`' }));
+  return [...at].map((line) => ({ file: path, line: line + 1, column: lines[line]!.search(MASKED_PROPS) + 1, code: 'mdx-edge-props', message: 'MDX reads `{…}` after an edge as JavaScript, so its properties are not read; write the braces as `\\{` and `\\}`' }));
 }

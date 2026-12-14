@@ -6,7 +6,7 @@ export type { Frontmatter, LeadingIssue, ParsedMarkdown, Section, WikiRef } from
 export { tgComments, withoutTgComments } from './latmd/comments.js';
 export { extOf, isSourceTarget, LAT_SOURCE_EXTENSIONS, SOURCE_EXTENSIONS, splitTarget, TG_SOURCE_EXTENSIONS, toPosix } from './latmd/links.js';
 export { checkLattice } from './latmd/check.js';
-export type { CheckInput, CheckScope, Finding, FindingKind } from './latmd/check.js';
+export type { CheckInput, CheckScope, FindingKind, LatFinding } from './latmd/check.js';
 export { buildSearchDocs, CHUNKER_VERSION, DEFAULT_MIN_SIMILARITY, exactMatches, fuseRanks, identifierTokens, LexicalIndex, queryIdentifier, rankSections, sectionChunks, tokenize, vectorRank } from './latmd/search.js';
 export type { ListName, RankedHit, SearchDoc, SearchHit } from './latmd/search.js';
 export { buildLatGraph } from './latmd/graph.js';

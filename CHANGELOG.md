@@ -4,6 +4,11 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+### Changed
+
+- **One finding shape (breaking for `--json`).** Every command that reports findings now gives each one the same fields in `--json`, in its MCP tool's structured content and in SARIF: `code`, `severity` (`error`, `warning` or `info`), `file`, a 1-based `line` (null for a whole file), an optional `column` and `message`, plus fields of its own such as the `target` of `tg check` or the `source` and `target` of `tg drift`. `kind` is now `code` in `tg check`, `tg ontology check`, `tg okf check`, `tg export`, `tg record` and `tg link`, every finding gains a `severity`, and `path` is now `file` in `tg validate`. `tg check --json` lists its warnings and infos in `findings` beside the errors, instead of in `warnings` and `info`, and `tg okf check --json` and `tg export --format okf --json` list errors and warnings in `findings` instead of `errors` and `warnings`. In the core library, `Diagnostic` moves to `messages/diagnostic.ts`, its `path` is now `file` and its `line` is 1-based and nullable; `VaultFinding` is now `Finding`, and the `Finding` of `checkLattice` is now `LatFinding`.
+- **Diagnostic colors and layout.** `tg drift`, `tg review`, `tg record` and `tg link` print their findings as `tg validate` does, `file:line: severity code: message`, with the same colors: gray locations and codes, red errors, yellow warnings and highlighted links. The count line of `tg drift` and the verdict of `tg review` turn red with errors and yellow with only warnings.
+
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.

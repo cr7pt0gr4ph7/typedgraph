@@ -7,7 +7,7 @@ const note = (path: string, frontmatter: Record<string, unknown> | null = null, 
 describe('validateVault without schema notes', () => {
   it('puts a missing-ontology error on the schema folder first, also with schemaOnly', () => {
     const notes = [note('a.md', { type: 'Task' })];
-    const expected = { code: MISSING_ONTOLOGY, severity: 'error', path: 'Types', line: null, message: noOntologyMessage('Types/') };
+    const expected = { code: MISSING_ONTOLOGY, severity: 'error', file: 'Types', line: null, message: noOntologyMessage('Types/') };
     expect(validateVault(notes)[0]).toEqual(expected);
     expect(validateVault(notes, { schemaOnly: true })).toEqual([expected]);
     expect(expected.message).toBe('No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.');
@@ -16,7 +16,7 @@ describe('validateVault without schema notes', () => {
   it('names the configured folder and ignores notes below it or that are not markdown', () => {
     const notes = [note('Schemas/sub/Task.md', { schema: {} }), note('Schemas/Task.adoc', { schema: {} })];
     const found = validateVault(notes, { schemaFolder: 'Schemas' });
-    expect(found.filter((f) => f.code === MISSING_ONTOLOGY).map((f) => [f.path, f.message])).toEqual([['Schemas', noOntologyMessage('Schemas/')]]);
+    expect(found.filter((f) => f.code === MISSING_ONTOLOGY).map((f) => [f.file, f.message])).toEqual([['Schemas', noOntologyMessage('Schemas/')]]);
   });
 
   it('counts only notes whose frontmatter parses as a YAML mapping', () => {

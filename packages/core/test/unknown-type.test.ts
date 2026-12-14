@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_TYPES, Graph, readSchemaNote, schemaSetFromNotes, severityOf, validateSchemas, validateVault, type NoteInput, type SchemaSet } from '../src/index.js';
 
 const setOf = (notes: Record<string, Record<string, unknown>>): SchemaSet => schemaSetFromNotes(Object.entries(notes).map(([p, fm]) => readSchemaNote(p, fm)));
-const unknown = (set: SchemaSet) => set.diagnostics.filter((d) => d.code === 'unknown-type').map((d) => `${d.path}: ${d.message}`);
+const unknown = (set: SchemaSet) => set.diagnostics.filter((d) => d.code === 'unknown-type').map((d) => `${d.file}: ${d.message}`);
 
 function vault(notes: NoteInput[]): Graph {
   const paths = new Set(notes.map((n) => n.path));
@@ -51,7 +51,7 @@ describe('unknown-type', () => {
       note('Ada.md', 'Person', '- worksAt:: [[Acme]]\n'),
       note('Acme.md', 'Company', '- employs:: [[Ada]]\n'),
     ]);
-    const codes = validateSchemas(graph, set).map((d) => `${d.path}:${d.code}`);
+    const codes = validateSchemas(graph, set).map((d) => `${d.file}:${d.code}`);
     expect(codes).toEqual(['Acme.md:wrong-source-type']);
   });
 
@@ -61,7 +61,7 @@ describe('unknown-type', () => {
   it('reports each written type of a note that no schema declares, and still applies the declared ones', () => {
     const notes = [{ path: 'Types/People.md', text: '', frontmatter: { schemas: { Person: { properties: { name: { kind: 'text', required: true } } } } } }, note('Bob.md', ['Person', 'Robot']), note('R2.md', 'Robot')];
     const set = setOf({ 'Types/People.md': notes[0]!.frontmatter! });
-    const found = validateSchemas(vault(notes), set).map((d) => `${d.path}:${d.code}:${d.message}`);
+    const found = validateSchemas(vault(notes), set).map((d) => `${d.file}:${d.code}:${d.message}`);
     expect(found).toEqual([
       "Bob.md:unknown-type:Type 'Robot' is not a declared type",
       "Bob.md:missing-property:Missing required property 'name' for type Person, Robot",
@@ -106,7 +106,7 @@ describe('unknown-type', () => {
     expect(severityOf('unknown-type')).toBe('warning');
     const notes: NoteInput[] = [{ path: 'Types/People.md', text: '', frontmatter: PEOPLE }, note('Bob.md', 'Robot')];
     const all = validateVault(notes).filter((f) => f.code === 'unknown-type');
-    expect(all.map((f) => [f.path, f.line, f.severity])).toEqual([['Bob.md', null, 'warning'], ...Array(5).fill(['Types/People.md', null, 'warning'])]);
+    expect(all.map((f) => [f.file, f.line, f.severity])).toEqual([['Bob.md', null, 'warning'], ...Array(5).fill(['Types/People.md', null, 'warning'])]);
     expect(validateVault(notes, { schemaOnly: true }).filter((f) => f.code === 'unknown-type')).toHaveLength(5);
   });
 });

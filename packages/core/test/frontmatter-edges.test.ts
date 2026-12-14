@@ -101,7 +101,7 @@ describe('frontmatter edges', () => {
     ];
     expect(validateVault(notes).map((f) => f.code)).toEqual([]);
     const found = validateVault(notes, { frontmatterEdges: true });
-    expect(found.map((f) => [f.code, f.path])).toEqual([['wrong-target-type', 'Bad.md']]);
+    expect(found.map((f) => [f.code, f.file])).toEqual([['wrong-target-type', 'Bad.md']]);
   });
 
   describe('with edge properties', () => {
@@ -175,9 +175,9 @@ describe('frontmatter edges', () => {
         diagnostics,
       );
       expect(summary(edges)).toEqual([['works_at', 'Acme', { since: 2020 }]]);
-      expect(diagnostics.map((d) => [d.path, d.line, d.code, d.message])).toEqual([
-        ['People/Bob.md', 0, 'edge-syntax', "Frontmatter edge 'works_at' has no link in `works_at`; it declares no edge"],
-        ['People/Bob.md', 0, 'edge-syntax', "Frontmatter edge 'works_at' property 'role' is a mapping; edge properties hold text, numbers, booleans and lists, so it is dropped"],
+      expect(diagnostics.map((d) => [d.file, d.line, d.code, d.message])).toEqual([
+        ['People/Bob.md', 1, 'edge-syntax', "Frontmatter edge 'works_at' has no link in `works_at`; it declares no edge"],
+        ['People/Bob.md', 1, 'edge-syntax', "Frontmatter edge 'works_at' property 'role' is a mapping; edge properties hold text, numbers, booleans and lists, so it is dropped"],
       ]);
     });
 
@@ -190,7 +190,7 @@ describe('frontmatter edges', () => {
       expect([...fm.edges()]).toEqual([...inline.edges()]);
       expect(fm.diagnostics().map((d) => d.code)).toEqual(['edge-syntax']);
       // The vault has no schema notes, so validateVault also reports missing-ontology on Types; only the edge finding matters here.
-      expect(validateVault([note('Bob.md', { works_at: { _: 'Acme' } })], { frontmatterEdges: true }).filter((f) => f.code !== 'missing-ontology').map((f) => [f.code, f.path])).toEqual([['edge-syntax', 'Bob.md']]);
+      expect(validateVault([note('Bob.md', { works_at: { _: 'Acme' } })], { frontmatterEdges: true }).filter((f) => f.code !== 'missing-ontology').map((f) => [f.code, f.file])).toEqual([['edge-syntax', 'Bob.md']]);
     });
   });
 });

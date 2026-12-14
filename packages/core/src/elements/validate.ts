@@ -5,24 +5,20 @@ import { mergeSchemas, type ElementSchema, type PropertySchema, type SchemaSet, 
 import { resolveElementDecl } from './nodes.js';
 import { scanHeadings, type ElementOccurrence } from './scan.js';
 import type { Graph } from '../graph/graph.js';
-import type { Diagnostic } from '../edges/parse.js';
-import { st, styledMessage, type StyledPart, type StyledText } from '../styling.js';
+import { compareDiagnostics, type Diagnostic } from '../messages/diagnostic.js';
+import { st, styledMessage, type StyledText } from '../messages/styling.js';
 
 export type DocumentFindingKind = 'missing-element' | 'too-many-elements' | 'missing-attribute' | 'attribute-value-not-allowed' | 'unclosed-element' | 'missing-section';
 
-/** A place where a document does not have the shape its type declares. */
-export interface DocumentFinding {
-  kind: DocumentFindingKind;
-  /** Project-relative path with extension. */
+/**
+ * A place where a document does not have the shape its type declares: a diagnostic on the project-relative path with
+ * extension, with no line when it is about a whole note, and the `scope` whose type declares the shape.
+ */
+export type DocumentFinding = Diagnostic<DocumentFindingKind> & {
   file: string;
-  /** 1-based line. */
-  line: number;
   /** The section, requirement or record whose type declares the shape. */
   scope: string;
-  message: string;
-  /** `message` as styled pieces, for colored output. */
-  messageParts?: StyledPart[];
-}
+};
 
 /** One typed part of a document: a lat.md section below the title, or a spec requirement or record. */
 interface Scope {
@@ -157,7 +153,8 @@ function checkScope(scope: Scope, set: SchemaSet, out: DocumentFinding[]): void 
   const schema: TypeSchema | null = mergeSchemas(scope.labels, set.schemas, set.aliases);
   if (!schema || (!schema.elements?.length && !schema.sections?.length)) return;
   const push: Push = (kind, line, message) => {
-    out.push({ kind, file: scope.file, line, scope: scope.id, ...styledMessage(message) });
+    // Line 0 is a whole note of a vault, which has no line of its own.
+    out.push({ code: kind, file: scope.file, line: line > 0 ? line : null, scope: scope.id, ...styledMessage(message) });
   };
   const name = st`'${st.section(scope.id.slice(scope.id.lastIndexOf('#') + 1))}' (${st.type(schema.type)})`;
   for (const h of schema.sections ?? []) {
@@ -169,12 +166,9 @@ function checkScope(scope: Scope, set: SchemaSet, out: DocumentFinding[]): void 
   checkCounts(all, push);
 }
 
-const byPlace = (a: DocumentFinding, b: DocumentFinding) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message);
-
 /**
  * Document findings for the notes of a vault graph: each typed Markdown note is
- * one document of its type; lines are 0-based like other diagnostics; a missing element or
- * heading is a note-level finding at line 0.
+ * one document of its type; a missing element or heading is a note-level finding with no line.
  */
 // @tg: implements:: [[openspec:document-elements#Document shape validation]]
 export function noteDocumentDiagnostics(graph: Graph, set: SchemaSet): Diagnostic[] {
@@ -186,7 +180,7 @@ export function noteDocumentDiagnostics(graph: Graph, set: SchemaSet): Diagnosti
     if (!outline) continue;
     checkScope({ id: n.id, labels: n.labels, file: n.id, line: 0, endLine: Number.MAX_SAFE_INTEGER, elements: outline.elements, headings: outline.headings }, set, out);
   }
-  return out.sort(byPlace).map((f) => ({ path: f.file, line: f.line > 0 ? f.line - 1 : 0, column: 0, message: f.message, messageParts: f.messageParts, code: f.kind }));
+  return out.sort(compareDiagnostics).map(({ scope: _scope, ...d }) => d);
 }
 
 /**
@@ -200,5 +194,5 @@ export function checkDocuments(index: LatIndex, specs: SpecIndex | null | undefi
   if (!set || set.schemas.size === 0) return [];
   const out: DocumentFinding[] = [];
   for (const scope of [...latScopes(index), ...(specs ? specScopes(specs) : [])]) checkScope(scope, set, out);
-  return out.sort(byPlace);
+  return out.sort(compareDiagnostics);
 }

@@ -106,9 +106,9 @@ describe('edge embeds', () => {
     const warnings = idx.warnings(graph);
     expect(withoutStyles(warnings)).toEqual([
       {
-        path: 'Notes.md',
-        line: 1,
-        column: 0,
+        file: 'Notes.md',
+        line: 2,
+        column: 1,
         message: '{{edge: Alice -knows-> Bob . since}} refers to an unpinned edge in Alice.md line 1; add {id: "alice-knows-bob"} to keep the reference stable',
         code: 'embed',
       },

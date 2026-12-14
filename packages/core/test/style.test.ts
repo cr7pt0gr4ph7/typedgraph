@@ -114,7 +114,7 @@ describe('visualization config', () => {
     const schema = schemaSources({ Person: { color: 'not-a-color', icon: 'nope' } }, () => false);
     const s = resolveNodeStyle(['Person'], [...schema.sources, settings({ Person: { color: 'green' } })]);
     expect(s.color).toBe('green');
-    expect(schema.diagnostics.map((d) => [d.path, d.message])).toEqual([
+    expect(schema.diagnostics.map((d) => [d.file, d.message])).toEqual([
       ['Types/Person.md', "Ignored color 'not-a-color' for type Person in schema Types/Person.md: expected a CSS color"],
       ['Types/Person.md', "Ignored icon 'nope' for type Person in schema Types/Person.md: expected a known icon name"],
     ]);
