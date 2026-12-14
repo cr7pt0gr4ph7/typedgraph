@@ -7,6 +7,10 @@ import { run } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
+import { driftText } from '../src/commands/drift.mjs';
+import type { Drift, DriftFinding } from '../src/drift.mjs';
+import { reviewText } from '../src/review-format.mjs';
+import type { Review } from '../src/review.mjs';
 
 const SGR = /\x1b\[[0-9;]*m/;
 
@@ -133,6 +137,47 @@ it('colors severities, codes, the names in messages and the summary of validate'
   // JSON keeps its shape: plain messages, no styled parts.
   const json = JSON.parse((await tg(dir, 'validate', '--json')).out) as { findings: Record<string, unknown>[] };
   expect(json.findings.every((f) => !('messageParts' in f) && typeof f.message === 'string')).toBe(true);
+});
+
+const driftFinding = (f: Partial<DriftFinding>): DriftFinding => ({
+  code: 'stale-doc', severity: 'warning', message: 'm', file: null, line: null, source: 's', target: 't', sourceCommit: null,
+  targetCommit: null, fingerprint: null, suggestion: null, ticket: null, until: null, supersededBy: [], ...f,
+});
+const driftRun = (findings: DriftFinding[]): Drift => ({
+  version: 1, asOf: '2026-12-14', base: null, history: 'full', skipped: 0,
+  checked: { implements: 2, docLinks: 1, contradictions: 1 },
+  counts: { error: findings.filter((f) => f.severity === 'error').length, warning: findings.filter((f) => f.severity === 'warning').length },
+  findings,
+});
+
+// @lat: [[tests/cli-core#Colored findings#Colored drift]]
+// @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored drift]] {level: unit}
+it('colors drift findings and its count line as validate does', () => {
+  const plainFmt = createFormatter(PALETTE, false);
+  const r = driftRun([
+    driftFinding({ code: 'contradiction-expired', severity: 'error', message: 'past [[dec#A]] deadline', file: 'lat.md/dec.md', line: 4 }),
+    driftFinding({ message: 'docs older', file: 'src/a.ts', line: null }),
+  ]);
+  const out = driftText(F, r);
+  expect(out).toContain(`${F.location('lat.md/dec.md:4')}  ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}  past ${F.wikiLink('[[dec#A]]')} deadline`);
+  expect(out).toContain(`${F.location('src/a.ts')}  ${F.warning('warning')} ${F.diagnosticCode('stale-doc')}  docs older`);
+  expect(out).toContain(F.error('1 error, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
+  expect(stripVTControlCharacters(out)).toBe(driftText(plainFmt, r));
+  expect(driftText(F, driftRun([driftFinding({})]))).toContain(F.warning('0 errors, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
+});
+
+// @lat: [[tests/cli-core#Colored findings#Colored review]]
+// @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored review]] {level: unit}
+it('colors review findings as drift does and its verdict by the worst severity', () => {
+  const base = {
+    version: 1, base: 'abcdef0123', head: null, asOf: '2026-12-14', approvers: null, touched: [], constraints: [], lost: [], tests: [],
+    docEdges: { added: [], removed: [] }, proposed: [], traceGaps: [], projectGaps: 0, skipped: 0,
+  } as unknown as Review;
+  const warn = { ...base, blocking: false, counts: { error: 0, warning: 1 }, findings: [{ code: 'decided-by-no-handle', severity: 'warning', message: 'no login', file: 'lat.md/d.md', line: 3, source: 's', target: 't' }] } as Review;
+  const out = reviewText(F, warn);
+  expect(out).toContain(`${F.location('lat.md/d.md:3')}  ${F.warning('warning')} ${F.diagnosticCode('decided-by-no-handle')}  no login`);
+  expect(out).toContain(`${F.warning('Nothing blocks')}, 1 warning since`);
+  expect(stripVTControlCharacters(out)).toBe(reviewText(createFormatter(PALETTE, false), warn));
 });
 
 // @lat: [[tests/cli-core#Colored ontology listing#Heading keys]]

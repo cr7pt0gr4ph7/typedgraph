@@ -1,7 +1,7 @@
 import { flag } from './cli/args.mjs';
 import { similarCommands } from './cli/suggest.mjs';
 import { UsageError } from './cli/usage-error.mjs';
-import type { Formatter, StyleOptions } from './colors.mjs';
+import { formatSeverity, type Formatter, type StyleOptions } from './colors.mjs';
 import { MISSING_ONTOLOGY } from './schema-folder.mjs';
 
 /** `--only`, shared by the commands that report findings with codes (`validate`, `ontology check`). */
@@ -41,5 +41,5 @@ export function codeFilter(only: readonly string[] | undefined, ignore: readonly
 export function hiddenOntologyWarning(filter: CodeFilter, message: string, fmt: Formatter<StyleOptions>): string | null {
   if (!filter.only || filter.only.has(MISSING_ONTOLOGY) || filter.ignore.has(MISSING_ONTOLOGY)) return null;
   const only = [...filter.only, MISSING_ONTOLOGY].join(',');
-  return `${fmt.warning('warning')} ${message} --only hides the ${MISSING_ONTOLOGY} finding: report it with --only ${only}, or pass --ignore ${MISSING_ONTOLOGY} to skip it without this warning.\n`;
+  return `${formatSeverity(fmt, 'warning')} ${message} --only hides the ${MISSING_ONTOLOGY} finding: report it with --only ${only}, or pass --ignore ${MISSING_ONTOLOGY} to skip it without this warning.\n`;
 }
