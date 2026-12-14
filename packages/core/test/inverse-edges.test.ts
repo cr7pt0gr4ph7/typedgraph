@@ -166,7 +166,7 @@ describe('inverse edge declarations', () => {
       { path: 'Types/B.md', text: '', frontmatter: { edgeTypes: { part_of: { from: 'Part', to: 'Whole', inverseEdge: 'has_part', properties: { count: { kind: 'number' } } }, swapped: { from: 'A', to: 'B', inverseEdge: 'swapped_of' }, swapped_of: { from: 'A', to: 'B' } } } },
     ]);
     const set = schemasFromGraph(g, 'Types/');
-    expect(set.diagnostics.map((d) => [d.code, d.path])).toEqual([
+    expect(set.diagnostics.map((d) => [d.code, d.file])).toEqual([
       ['inverse-duplicate', 'Types/B.md'],
       // Ends that do not swap are a different declaration.
       ['inverse-conflict', 'Types/B.md'],
@@ -205,7 +205,7 @@ describe('canonical edge view', () => {
     const set = schemasFromGraph(differ, 'Types/');
     const diagnostics = canonicalView(differ, set).diagnostics;
     expect(diagnostics.map(({ messageParts: _, ...d }) => d)).toEqual([
-      { path: 'Acme.md', line: 1, column: 0, code: 'inverse-mismatch', message: `Edge 'worksAt' from Ada to Acme is written on both ends with different properties (role: "engineer" vs "manager"); both ends must agree` },
+      { file: 'Acme.md', line: 2, code: 'inverse-mismatch', message: `Edge 'worksAt' from Ada to Acme is written on both ends with different properties (role: "engineer" vs "manager"); both ends must agree` },
     ]);
     // The names in the message are styled for colored output.
     expect(diagnostics[0]!.messageParts!.filter((p) => typeof p !== 'string')).toEqual([
@@ -222,7 +222,7 @@ describe('canonical edge view', () => {
   it('reports one end asserting an edge the other denies', () => {
     const g = vault([ontology, note('Ada.md', 'Person', '- worksAt:: [[Acme]]'), note('Acme.md', 'Company', '- -hasEmployee:: [[Ada]]')]);
     const view = canonicalView(g, schemasFromGraph(g, 'Types/'));
-    expect(view.diagnostics.map((d) => [d.path, d.code])).toEqual([['Acme.md', 'inverse-mismatch']]);
+    expect(view.diagnostics.map((d) => [d.file, d.code])).toEqual([['Acme.md', 'inverse-mismatch']]);
     expect(view.size.edges).toBe(2);
   });
 
@@ -281,7 +281,7 @@ describe('validation with inverse edges', () => {
       note('Globex.md', 'Company'),
     ]);
     const diags = validateSchemas(g, schemasFromGraph(g, 'Types/')).filter((d) => d.code !== 'missing-inverse');
-    expect(diags.map((d) => [d.path, d.code, d.message])).toEqual([
+    expect(diags.map((d) => [d.file, d.code, d.message])).toEqual([
       ['Initech.md', 'too-many-edges', "Edge type 'worksAt' allows one edge for Person, found 2"],
       ['Initech.md', 'edge-value-not-allowed', "Edge property 'role' value 'intern' is not one of: engineer, manager"],
       ['Initech.md', 'wrong-target-type', "Edge 'hasEmployee' expects target type Person, found Company"],
@@ -295,7 +295,7 @@ describe('validation with inverse edges', () => {
   it('lets an edge written from the other end satisfy a required edge', () => {
     const o: NoteInput = { ...ontology, frontmatter: { ...ontology.frontmatter, schemas: { Person: { edges: { worksAt: { target: 'Company', required: true } } }, Company: { edges: ['hasEmployee'] } } } };
     const g = vault([o, note('Ada.md', 'Person'), note('Bob.md', 'Person'), note('Acme.md', 'Company', '- hasEmployee:: [[Ada]]')]);
-    expect(validateSchemas(g, schemasFromGraph(g, 'Types/')).filter((d) => d.code !== 'missing-inverse').map((d) => [d.path, d.code])).toEqual([['Bob.md', 'missing-edge']]);
+    expect(validateSchemas(g, schemasFromGraph(g, 'Types/')).filter((d) => d.code !== 'missing-inverse').map((d) => [d.file, d.code])).toEqual([['Bob.md', 'missing-edge']]);
   });
 
   // @tg: verifies:: [[tests/inverse-edges#Lone ends reported]] {level: unit}
@@ -311,9 +311,9 @@ describe('validation with inverse edges', () => {
     ]);
     const lone = validateSchemas(g, schemasFromGraph(g, 'Types/')).filter((d) => d.code === 'missing-inverse');
     // Not reported: the friendship written on both ends, the self-loop, and the edge to a missing note.
-    expect(lone.map((d) => [d.path, d.line, d.message])).toEqual([
-      ['Ada.md', 0, "Edge 'worksAt' to Acme is written only here; Acme has no 'hasEmployee:: [[Ada]]' (tg sync --write adds it)"],
-      ['Acme.md', 1, "Edge 'hasEmployee' to Cy is written only here; Cy has no '-worksAt:: [[Acme]]' (tg sync --write adds it)"],
+    expect(lone.map((d) => [d.file, d.line, d.message])).toEqual([
+      ['Ada.md', null, "Edge 'worksAt' to Acme is written only here; Acme has no 'hasEmployee:: [[Ada]]' (tg sync --write adds it)"],
+      ['Acme.md', 2, "Edge 'hasEmployee' to Cy is written only here; Cy has no '-worksAt:: [[Acme]]' (tg sync --write adds it)"],
     ]);
   });
 });

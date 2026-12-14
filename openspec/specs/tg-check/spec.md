@@ -84,8 +84,8 @@ The system SHALL require each directory in `lat.md/` that has children to have a
 - **THEN** `tg check` reports `new` as missing from `tests.md`, shows the line to add and exits 1
 
 ### Requirement: Check JSON report
-`tg check --json` SHALL print one JSON document holding `ok`, `findings`, `warnings`, the number of scanned files per extension and the elapsed time, and SHALL use the same exit codes as text output.
+`tg check --json` SHALL print one JSON document holding `ok`, `findings` (the errors, then the warnings and infos, each in the shape of [[openspec:tg-cli#Finding shape]]), the number of scanned files per extension and the elapsed time, and SHALL use the same exit codes as text output.
 
 #### Scenario: JSON with findings
 - **WHEN** `tg check --json` runs on a project with one broken link
-- **THEN** stdout is one JSON document with `ok` false and that link in `findings`, and the exit code is 1
+- **THEN** stdout is one JSON document with `ok` false and that link in `findings` with code `link` and severity `error`, and the exit code is 1

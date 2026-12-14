@@ -38,9 +38,9 @@ it('exits 0 on a conformant bundle and 1 on conformance errors', async () => {
   const bad = folder({ 'a.md': '# No frontmatter\n', 'b.md': '---\ntitle: B\n---\n' });
   const r = await tg(bad, 'okf', 'check', '--json');
   expect(r.code).toBe(1);
-  const json = JSON.parse(r.out) as { ok: boolean; errors: { kind: string }[] };
+  const json = JSON.parse(r.out) as { ok: boolean; findings: { code: string; severity: string }[] };
   expect(json.ok).toBe(false);
-  expect(json.errors.map((e) => e.kind)).toEqual(['missing-frontmatter', 'missing-type']);
+  expect(json.findings.filter((f) => f.severity === 'error').map((e) => e.code)).toEqual(['missing-frontmatter', 'missing-type']);
   expect((await tg(bad, 'okf')).code).toBe(2);
 });
 
@@ -57,9 +57,9 @@ it('exports a vault as a verified OKF bundle with a change report', async () => 
   const out = mkdtempSync(join(tmpdir(), 'tg-okf-out-'));
   const r = await tg(v, 'export', out, '--format', 'okf', '--default-type', 'Concept', '--json');
   expect(r.code).toBe(0);
-  const json = JSON.parse(r.out) as { format: string; attachments: number; report: { kind: string; count: number }[]; errors: unknown[] };
+  const json = JSON.parse(r.out) as { format: string; attachments: number; report: { kind: string; count: number }[]; findings: unknown[] };
   expect(json.format).toBe('okf');
-  expect(json.errors).toEqual([]);
+  expect(json.findings).toEqual([]);
   expect(json.attachments).toBe(1);
   const count = (k: string) => json.report.find((e) => e.kind === k)?.count ?? 0;
   expect(count('default-type')).toBe(1);
@@ -87,8 +87,8 @@ it('rejects a concept whose frontmatter is not a YAML mapping, and says "not val
   const dir = folder({ 'a.md': '---\n- a\n- b\n---\n# A\n', 'b.md': '---\ntype: [unclosed\n---\n# B\n' });
   const r = await tg(dir, 'okf', 'check', '--json');
   expect(r.code).toBe(1);
-  const errors = JSON.parse(r.out).errors as { file: string; kind: string; message: string }[];
+  const errors = (JSON.parse(r.out).findings as { file: string; code: string; severity: string; message: string }[]).filter((f) => f.severity === 'error');
   expect(errors).toHaveLength(2);
-  expect(errors[0]).toEqual(expect.objectContaining({ file: 'a.md', kind: 'invalid-frontmatter', message: 'frontmatter is not a YAML mapping' }));
-  expect(errors[1]).toEqual(expect.objectContaining({ file: 'b.md', kind: 'invalid-frontmatter', message: expect.stringMatching(/^frontmatter is not valid YAML: \S/) }));
+  expect(errors[0]).toEqual(expect.objectContaining({ file: 'a.md', code: 'invalid-frontmatter', message: 'frontmatter is not a YAML mapping' }));
+  expect(errors[1]).toEqual(expect.objectContaining({ file: 'b.md', code: 'invalid-frontmatter', message: expect.stringMatching(/^frontmatter is not valid YAML: \S/) }));
 });

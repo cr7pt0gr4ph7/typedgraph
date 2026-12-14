@@ -158,7 +158,7 @@ describe('type inheritance', () => {
     expect(graph.node('Ben.md')!.labels).toEqual(['Employee', 'Person']);
     expect(graph.node('Ann.md')!.labels).toEqual(['Person']);
     // A note written as the concrete supertype is fine; a subtype note is checked against what it inherits.
-    expect(validateSchemas(graph, schemas).map((d) => `${d.path} ${d.code}`)).toEqual(['Cy.md missing-property']);
+    expect(validateSchemas(graph, schemas).map((d) => `${d.file} ${d.code}`)).toEqual(['Cy.md missing-property']);
     const engine = new BuiltinEngine(graph);
     expect(engine.run('MATCH (p:Person) RETURN p.title ORDER BY p.title').rows).toEqual([['Ann'], ['Ben'], ['Cy']]);
     // The written type tells the concrete supertype's own notes apart.
@@ -211,7 +211,7 @@ describe('type inheritance', () => {
       note('P1.md', 'Patent', 'heldBy:: [[Alice]]\nheldBy:: [[P1]]\nowns:: [[Alice]]'),
     ]);
     const diags = validateSchemas(graph, schemasFromGraph(graph, 'Types/'));
-    expect(diags.map((d) => `${d.path}:${d.line}:${d.code}`).sort()).toEqual(['P1.md:1:wrong-target-type', 'P1.md:2:edge-not-allowed', 'P1.md:2:wrong-source-type', 'P1.md:2:wrong-target-type']);
+    expect(diags.map((d) => `${d.file}:${d.line}:${d.code}`).sort()).toEqual(['P1.md:2:wrong-target-type', 'P1.md:3:edge-not-allowed', 'P1.md:3:wrong-source-type', 'P1.md:3:wrong-target-type']);
   });
 
   // @tg: verifies:: [[tests/type-inheritance#Inherited properties validated]] {level: unit}
@@ -228,7 +228,7 @@ describe('type inheritance', () => {
   // @tg: verifies:: [[openspec:schema-notes#Abstract types#Note of an abstract type]]
   it('reports a note whose written type is abstract as an error, naming the subtypes', () => {
     const findings = validateVault([legalNote, note('Somebody.md', 'LegalEntity', '', { name: 'X' }), note('Alice.md', 'Person', '', { name: 'A', email: 'a' })]);
-    expect(withoutStyles(findings)).toEqual([{ code: 'abstract-type', severity: 'error', path: 'Somebody.md', line: null, message: "Type 'LegalEntity' is abstract; use one of its subtypes (Person, Company, GeneralLegalEntity)" }]);
+    expect(withoutStyles(findings)).toEqual([{ code: 'abstract-type', severity: 'error', file: 'Somebody.md', line: null, message: "Type 'LegalEntity' is abstract; use one of its subtypes (Person, Company, GeneralLegalEntity)" }]);
   });
 
   // @tg: verifies:: [[tests/type-inheritance#Abstract types not offered]] {level: unit}

@@ -1,9 +1,9 @@
 import { existsSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { validateVault, type VaultFinding, type NoteInput } from '@typedgraph/core';
+import { validateVault, type Finding, type NoteInput } from '@typedgraph/core';
 import { listNotes, parseYaml, readNote } from '@typedgraph/node-vault';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, flags, formatFlag, register, type Ctx, type ParsedFlags, outputFormat, toJson, VALIDATION_GROUP, jsonFlag } from '../cli.mjs';
-import { formatLocation, type Formatter, type StyleOptions, formatMessage, formatSeverity, formatTally } from '../colors.mjs';
+import { formatDiagnostic, formatTally, type Formatter, type StyleOptions } from '../colors.mjs';
 import { usageText } from '../cli/help.mjs';
 import { sarifLog } from '../sarif.mjs';
 import { FRONTMATTER_EDGES_FLAG, resolveFrontmatterEdges, resolveSchemaFolder, SCHEMA_FOLDER_FLAG, VAULT_FLAG } from '../config.mjs';
@@ -22,9 +22,9 @@ async function readVault(vault: string): Promise<NoteInput[]> {
   return Promise.all(files.map(async (f) => (await readNote(vault, f.path)).note));
 }
 
-function text(findings: VaultFinding[], notes: number, fmt: Formatter<StyleOptions>): string {
+function text(findings: Finding[], notes: number, fmt: Formatter<StyleOptions>): string {
   // Errors red and warnings yellow, so the two stand apart at a glance; the rest is the plain line.
-  const lines = findings.map((f) => `${formatLocation(fmt, f.path ?? '(settings)', f.line)}: ${formatSeverity(fmt, f.severity)} ${fmt.diagnosticCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`);
+  const lines = findings.map((f) => formatDiagnostic(fmt, f, { layout: 'severity', nullFile: '(settings)' }));
   const errors = findings.filter((f) => f.severity === 'error').length;
   const counts = { error: errors, warning: findings.length - errors };
   const summary = formatTally(fmt, counts, findings.length === 0 ? `No findings in ${plural(notes, 'note')}.` : `${plural(errors, 'error')} and ${plural(counts.warning, 'warning')} in ${plural(notes, 'note')}.`);
@@ -33,9 +33,8 @@ function text(findings: VaultFinding[], notes: number, fmt: Formatter<StyleOptio
 
 /** SARIF 2.1.0 for GitHub code scanning; locations are relative to the working directory. */
 // @tg: implements:: [[openspec:tg-validate#Output formats]]
-function sarif(findings: VaultFinding[], vault: string, cwd: string): string {
-  const uri = (p: string) => relative(cwd, join(vault, p)).split(sep).join('/');
-  return sarifLog(findings.map((f) => ({ code: f.code, severity: f.severity, message: f.message, uri: f.path === null ? null : uri(f.path), line: f.line })), VALIDATE_DIAGNOSTICS);
+function sarif(findings: Finding[], vault: string, cwd: string): string {
+  return sarifLog(findings, VALIDATE_DIAGNOSTICS, { uri: (p) => relative(cwd, join(vault, p)).split(sep).join('/') });
 }
 
 // @tg: implements:: [[cli#Vault validation]] {since: "2026-10-09", reviewed: "fp:09879a780d82"}

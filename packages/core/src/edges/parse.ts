@@ -1,4 +1,4 @@
-import type { StyledPart } from '../styling.js';
+import type { Diagnostic } from '../messages/diagnostic.js';
 import { parseProps, PropsSyntaxError, type Props, type PropValue } from './props.js';
 import { frontmatterClose } from '../schema/frontmatter.js';
 
@@ -19,17 +19,6 @@ export interface ParsedEdge {
   heading: string | null;
   /** True for an edge read from a `<!-- tg:evidence` block. */
   evidence?: true;
-}
-
-export interface Diagnostic {
-  path: string | null;
-  line: number;
-  column: number;
-  message: string;
-  /** Stable finding code such as `edge-syntax` or a TGS diagnostic name; see `severityOf`. */
-  code?: string;
-  /** `message` as styled pieces, for colored output; absent for plain messages. Never serialized by the CLI. */
-  messageParts?: StyledPart[];
 }
 
 export interface ParseResult {
@@ -136,7 +125,7 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
           props = parseProps(rest).props;
         } catch (err) {
           if (!(err instanceof PropsSyntaxError)) throw err;
-          diagnostics.push({ path, line: n, column: line.indexOf(rest) + err.offset, message: `Malformed edge property block: ${err.message}`, code: 'edge-syntax' });
+          diagnostics.push({ file: path, line: n + 1, column: line.indexOf(rest) + err.offset + 1, message: `Malformed edge property block: ${err.message}`, code: 'edge-syntax' });
         }
       }
       for (const link of links.links) edges.push({ type: m[2]!, sign: m[1] === '-' ? -1 : 1, ...link, props: { ...props }, line: n, heading, evidence: true });
@@ -168,9 +157,9 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
       } catch (err) {
         if (!(err instanceof PropsSyntaxError)) throw err;
         diagnostics.push({
-          path,
-          line: n,
-          column: valueStart + restOffset + err.offset,
+          file: path,
+          line: n + 1,
+          column: valueStart + restOffset + err.offset + 1,
           message: `Malformed edge property block: ${err.message}`,
           code: 'edge-syntax',
         });
@@ -256,7 +245,7 @@ const isMapping = (v: unknown): v is Record<string, unknown> => typeof v === 'ob
 // @lat: [[edge-syntax#Frontmatter edges#Edge properties in frontmatter]]
 // @tg: implements:: [[openspec:edge-parsing#Frontmatter edge properties]]
 function frontmatterEdgeEntry(type: string, entry: Record<string, unknown>, path: string | null, diagnostics: Diagnostic[]): ParsedEdge[] {
-  const report = (message: string) => diagnostics.push({ path, line: 0, column: 0, message, code: 'edge-syntax' });
+  const report = (message: string) => diagnostics.push({ file: path, line: 1, message, code: 'edge-syntax' });
   // `_` names the target even when a property shares the edge type's name.
   const targetKey = '_' in entry ? '_' : type in entry ? type : null;
   // Without one it is an ordinary structured property, such as a schema note's `edgeTypes`.

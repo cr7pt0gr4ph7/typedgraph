@@ -87,19 +87,20 @@ export class DiagnosticsModal extends Modal {
     }
     const byPath = new Map<string, Diagnostic[]>();
     for (const d of this.diagnostics) {
-      const k = d.path ?? '(unknown)';
+      const k = d.file ?? '(unknown)';
       byPath.set(k, [...(byPath.get(k) ?? []), d]);
     }
     for (const [path, list] of [...byPath].sort(([a], [b]) => a.localeCompare(b))) {
       this.contentEl.createEl('h4', { text: path });
       const ul = this.contentEl.createEl('ul', { cls: 'obsigraph-diagnostics' });
-      for (const d of list.sort((a, b) => a.line - b.line)) {
+      for (const d of list.sort((a, b) => (a.line ?? 0) - (b.line ?? 0))) {
         const li = ul.createEl('li');
-        const a = li.createEl('a', { text: `Line ${d.line + 1}: ${d.message}`, href: '#' });
+        const a = li.createEl('a', { text: d.line === null ? d.message : `Line ${d.line}: ${d.message}`, href: '#' });
         a.addEventListener('click', (e) => {
           e.preventDefault();
           this.close();
-          this.openAt(path, d.line);
+          // Diagnostic lines are 1-based; the editor counts from 0.
+          this.openAt(path, (d.line ?? 1) - 1);
         });
       }
     }

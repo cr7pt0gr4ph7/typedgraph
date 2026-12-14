@@ -1,7 +1,8 @@
 import { markdownTarget } from '../edges/parse.js';
 import { mapProse, outsideCode } from '../latmd/export.js';
 import { splitFrontmatter } from '../schema/frontmatter.js';
-import { st, styledMessage, type StyledPart, type StyledText } from '../styling.js';
+import { st, styledMessage, type StyledText } from '../messages/styling.js';
+import type { Finding } from '../messages/diagnostic.js';
 import type { OkfNote } from './export.js';
 
 export type OkfFindingKind =
@@ -16,18 +17,8 @@ export type OkfFindingKind =
   | 'missing-description'
   | 'legacy-timestamp';
 
-export interface OkfFinding {
-  /** Bundle-relative path. */
-  file: string;
-  /** 1-based; 1 for frontmatter-level findings. */
-  line: number;
-  kind: OkfFindingKind;
-  /** Errors break conformance (OKF section 11); warnings are soft guidance. */
-  severity: 'error' | 'warning';
-  message: string;
-  /** `message` as styled pieces, for colored output. */
-  messageParts?: StyledPart[];
-}
+/** An OKF conformance finding: errors break conformance (OKF section 11), warnings are soft guidance. Lines are 1-based. */
+export type OkfFinding = Finding<OkfFindingKind> & { file: string; line: number };
 
 const MD_LINK = /(!?)\[(?:[^[\]\n]|\[[^\]\n]*\])*\]\(\s*(<[^>\n]*>|[^)\s]*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
 const WIKI = /(?<!!)\[\[[^\]\n]+\]\]/g;
@@ -48,8 +39,8 @@ const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1).toLowerC
 export function checkOkf(files: OkfNote[]): OkfFinding[] {
   const out: OkfFinding[] = [];
   const known = new Set(files.map((f) => f.path.toLowerCase()));
-  const push = (file: string, line: number, kind: OkfFindingKind, severity: OkfFinding['severity'], message: StyledText) => {
-    out.push({ file, line, kind, severity, ...styledMessage(message) });
+  const push = (path: string, line: number, code: OkfFindingKind, severity: 'error' | 'warning', message: StyledText) => {
+    out.push({ code, severity, file: path, line, ...styledMessage(message) });
   };
 
   for (const f of [...files].sort((a, b) => a.path.localeCompare(b.path))) {

@@ -45,7 +45,7 @@ function runExport(ctx: Ctx, outArg: string, vault: string, folder: string, flag
       : [`Exported ${counts.types} type${counts.types === 1 ? '' : 's'} and ${counts.edgeTypes} edge type${counts.edgeTypes === 1 ? '' : 's'} from ${folder} to ${relative(ctx.cwd, out)} as ${owl ? 'OWL' : 'SHACL'}.`];
   if (set.diagnostics.length) {
     lines.push('', `${set.diagnostics.length} schema diagnostic${set.diagnostics.length === 1 ? '' : 's'}:`);
-    for (const d of set.diagnostics) lines.push(`  ${d.path}: ${d.message}`);
+    for (const d of set.diagnostics) lines.push(`  ${d.file}: ${d.message}`);
   }
   if (owl) {
     lines.push('', owl.losses.length ? `Loss report (${owl.losses.length} thing${owl.losses.length === 1 ? '' : 's'} OWL does not express):` : 'Loss report: everything was expressed in OWL.');

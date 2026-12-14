@@ -1,5 +1,5 @@
 import { WriteStream } from "node:tty";
-import { STYLE_KEYS, type StyledPart, type StyleKey, type StyleKeys } from "@typedgraph/core";
+import { STYLE_KEYS, type Diagnostic, type Severity, type StyledPart, type StyleKey, type StyleKeys } from "@typedgraph/core";
 import { readFileSync } from "node:fs";
 import { InspectColor, styleText } from "node:util";
 import brightTheme from "./themes/bright.json" with { type: "json" };
@@ -259,8 +259,7 @@ export function formatFinding(fmt: Formatter<StyleOptions>, file: string, line: 
   return `${formatLocation(fmt, file, line)}: ${formatMessage(fmt, message, parts)}`;
 }
 
-/** The severities a finding can have; `info` leaves the exit code unchanged, as `warning` usually does. */
-export type Severity = 'error' | 'warning' | 'info';
+export type { Severity };
 
 /**
  * A finding's severity word as `tg validate` shows it: `error` in the error style, `warning` in the warning style and
@@ -279,4 +278,32 @@ export function formatSeverity(fmt: Formatter<StyleOptions>, severity: Severity)
 // @tg: implements:: [[openspec:tg-cli#Colored findings]]
 export function formatTally(fmt: Formatter<StyleOptions>, counts: { error: number; warning: number }, text: string): string {
   return counts.error ? fmt.error(text) : counts.warning ? fmt.warning(text) : fmt.success(text);
+}
+
+/**
+ * How `formatDiagnostic` lays a finding out:
+ * - `severity`, the layout of `tg validate`, `tg drift`, `tg review`, `tg record` and `tg link`:
+ *   `file:line: severity code: message`, without the location when the finding has no file (unless `nullFile` names one);
+ * - `list`, the lat.md layout of `tg check`, `tg ontology check` and `tg okf check`: `- file:line: message`, with
+ *   `bullet` in place of `- ` and the further lines of a message indented under it;
+ * - `labeled`, the layout of the warnings of `tg check`: `severity file:line: message`.
+ */
+export type FindingLayout = { layout: 'severity'; nullFile?: string } | { layout: 'list'; bullet?: string } | { layout: 'labeled' };
+
+/**
+ * One finding as text, in the styles of `tg validate`: the location gray, the severity red, yellow or in the
+ * instructions style, the code gray and the message through `formatMessage`. Only pieces are wrapped, so without
+ * color the text is exactly the plain one.
+ */
+// @tg: implements:: [[openspec:tg-cli#Colored findings]]
+export function formatDiagnostic(fmt: Formatter<StyleOptions>, f: Diagnostic, layout: FindingLayout = { layout: 'severity' }): string {
+  if (layout.layout === 'list') {
+    const [first, ...rest] = f.message.split('\n');
+    const parts = rest.length ? undefined : f.messageParts;
+    return [`${layout.bullet ?? '- '}${formatFinding(fmt, f.file ?? '', f.line, first!, parts)}`, ...rest.map((l) => `  ${highlightLinks(fmt, l)}`)].join('\n');
+  }
+  if (layout.layout === 'labeled') return `${formatSeverity(fmt, f.severity ?? 'warning')} ${formatFinding(fmt, f.file ?? '', f.line, f.message, f.messageParts)}`;
+  const file = f.file ?? layout.nullFile;
+  const where = file === undefined ? '' : `${formatLocation(fmt, file, f.line)}: `;
+  return `${where}${formatSeverity(fmt, f.severity ?? 'warning')} ${fmt.diagnosticCode(f.code)}: ${formatMessage(fmt, f.message, f.messageParts)}`;
 }

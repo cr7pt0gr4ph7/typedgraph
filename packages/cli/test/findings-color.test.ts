@@ -152,15 +152,16 @@ const driftRun = (findings: DriftFinding[]): Drift => ({
 
 // @lat: [[tests/cli-core#Colored findings#Colored drift]]
 // @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored drift]] {level: unit}
-it('colors drift findings and its count line as validate does', () => {
+it('lays out and colors drift findings and its count line as validate does', () => {
   const plainFmt = createFormatter(PALETTE, false);
   const r = driftRun([
     driftFinding({ code: 'contradiction-expired', severity: 'error', message: 'past [[dec#A]] deadline', file: 'lat.md/dec.md', line: 4 }),
     driftFinding({ message: 'docs older', file: 'src/a.ts', line: null }),
   ]);
   const out = driftText(F, r);
-  expect(out).toContain(`${F.location('lat.md/dec.md:4')}  ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}  past ${F.wikiLink('[[dec#A]]')} deadline`);
-  expect(out).toContain(`${F.location('src/a.ts')}  ${F.warning('warning')} ${F.diagnosticCode('stale-doc')}  docs older`);
+  expect(out).toContain(`${F.location('lat.md/dec.md:4')}: ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}: past ${F.wikiLink('[[dec#A]]')} deadline`);
+  expect(out).toContain(`${F.location('src/a.ts')}: ${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: docs older`);
+  expect(driftText(F, driftRun([driftFinding({ message: 'no file' })]))).toContain(`${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: no file`);
   expect(out).toContain(F.error('1 error, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
   expect(stripVTControlCharacters(out)).toBe(driftText(plainFmt, r));
   expect(driftText(F, driftRun([driftFinding({})]))).toContain(F.warning('0 errors, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
@@ -168,14 +169,14 @@ it('colors drift findings and its count line as validate does', () => {
 
 // @lat: [[tests/cli-core#Colored findings#Colored review]]
 // @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored review]] {level: unit}
-it('colors review findings as drift does and its verdict by the worst severity', () => {
+it('lays out and colors review findings as validate does and its verdict by the worst severity', () => {
   const base = {
     version: 1, base: 'abcdef0123', head: null, asOf: '2026-12-14', approvers: null, touched: [], constraints: [], lost: [], tests: [],
     docEdges: { added: [], removed: [] }, proposed: [], traceGaps: [], projectGaps: 0, skipped: 0,
   } as unknown as Review;
   const warn = { ...base, blocking: false, counts: { error: 0, warning: 1 }, findings: [{ code: 'decided-by-no-handle', severity: 'warning', message: 'no login', file: 'lat.md/d.md', line: 3, source: 's', target: 't' }] } as Review;
   const out = reviewText(F, warn);
-  expect(out).toContain(`${F.location('lat.md/d.md:3')}  ${F.warning('warning')} ${F.diagnosticCode('decided-by-no-handle')}  no login`);
+  expect(out).toContain(`${F.location('lat.md/d.md:3')}: ${F.warning('warning')} ${F.diagnosticCode('decided-by-no-handle')}: no login`);
   expect(out).toContain(`${F.warning('Nothing blocks')}, 1 warning since`);
   expect(stripVTControlCharacters(out)).toBe(reviewText(createFormatter(PALETTE, false), warn));
 });

@@ -1,5 +1,6 @@
 import { specEntries, traceRequirements, type Graph, type RequirementTrace } from '@typedgraph/core';
 import { z } from 'zod';
+import { diagnosticShape } from './finding-schema.mjs';
 import { computeDrift, DRIFT_CODES, type Drift } from './drift.mjs';
 import { diffChanges, GitError, isWorkTree, mergeBase, resolveRef, showFile, type FileChange } from './git.mjs';
 import { computeImpact, type Impact } from './impact.mjs';
@@ -13,11 +14,9 @@ export const REVIEW_CODES = [...DRIFT_CODES, 'decided-by-unapproved', 'decided-b
 export type ReviewCode = (typeof REVIEW_CODES)[number];
 
 const finding = z.object({
+  ...diagnosticShape,
   code: z.enum(REVIEW_CODES),
   severity: z.enum(['error', 'warning']),
-  message: z.string(),
-  file: z.string().nullable(),
-  line: z.number().nullable(),
   source: z.string(),
   target: z.string(),
 });

@@ -5,6 +5,7 @@ import {
   appendBlock,
   buildLatGraph,
   checkDocuments,
+  compareDiagnostics,
   checkLattice,
   edgeInsertion,
   evidenceBlock,
@@ -28,6 +29,7 @@ import {
 } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
 import { z } from 'zod';
+import { diagnosticShape } from './finding-schema.mjs';
 import { checkOntology } from './commands/ontology.mjs';
 import { resolveTemplatesFolder } from './config.mjs';
 import { unifiedDiff } from './diff.mjs';
@@ -38,7 +40,8 @@ import { anchorSessions, readManifest, readTurns } from './sessions-cache.mjs';
 
 const fileOut = z.object({ path: z.string(), created: z.boolean(), base: z.string(), diff: z.string() });
 const edgeOut = z.object({ type: z.string(), sign: z.number(), source: z.string(), target: z.string(), props: z.record(z.string(), z.unknown()) });
-const findingOut = z.object({ kind: z.string(), file: z.string(), line: z.number(), message: z.string() });
+/** A finding that stops the write: always an error. */
+const findingOut = z.object({ ...diagnosticShape, severity: z.literal('error') });
 
 /** The `--json` output of `tg record` and `tg link`, version 1; the MCP tools publish it as `outputSchema`. */
 export const writeShape = {
@@ -246,14 +249,14 @@ export function planRecord(project: Project, o: RecordOptions): Plan {
   const path = placeRecord(project, type, o.file);
   checkScope(project, path);
   const findings: Finding[] = [];
-  if (!isKnownType(type, project.schemas())) findings.push({ kind: 'unknown-type', file: path, line: 1, message: `type '${type}' is not in the ontology; run tg ontology to see the declared types` });
+  if (!isKnownType(type, project.schemas())) findings.push({ code: 'unknown-type', severity: 'error', file: path, line: 1, message: `type '${type}' is not in the ontology; run tg ontology to see the declared types` });
 
   const before = project.text(path);
   const sections = before === null ? [] : parseMarkdown(path, before).flat;
   const depths = sections.map((s) => s.depth).filter((d) => d >= 2);
   const depth = depths.length ? Math.min(...depths) : 2;
   const same = sections.find((s) => s.depth === depth && s.heading.trim().toLowerCase() === title.toLowerCase());
-  if (same) findings.push({ kind: 'duplicate-title', file: path, line: same.startLine, message: `${path} already has a section titled '${title}'` });
+  if (same) findings.push({ code: 'duplicate-title', severity: 'error', file: path, line: same.startLine, message: `${path} already has a section titled '${title}'` });
 
   const template = project.text(`${resolveTemplatesFolder(project.root, undefined).folder}${type}.md`);
   const body = o.body !== undefined ? o.body : template ? shapeTemplate(template, title, depth) : '';
@@ -333,9 +336,7 @@ function checkAll(project: Project): Checked {
   const set = project.schemas();
   const graph = docGraph(project);
   const findings: Finding[] = [
-    ...lattice.map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
-    ...checkOntology(graph, set).map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
-    ...checkDocuments(index, project.specIndex(), set).map((d) => ({ kind: d.kind, file: d.file, line: d.line, message: d.message })),
+    ...[...lattice, ...checkOntology(graph, set), ...checkDocuments(index, project.specIndex(), set)].map(({ code, file, line, message }): Finding => ({ code, severity: 'error', file, line, message })),
   ];
   return { findings, graph };
 }
@@ -397,7 +398,7 @@ export function validatePlan(root: string, plan: Plan, opts: { refuseDecidedBy?:
   const b = checkAll(edited);
 
   const count = new Map<string, number>();
-  const fkey = (f: Finding) => `${f.file}\0${f.kind}\0${f.message}`;
+  const fkey = (f: Finding) => `${f.file}\0${f.code}\0${f.message}`;
   for (const f of a.findings) count.set(fkey(f), (count.get(fkey(f)) ?? 0) + 1);
   const findings = [...plan.findings];
   for (const f of b.findings) {
@@ -412,7 +413,7 @@ export function validatePlan(root: string, plan: Plan, opts: { refuseDecidedBy?:
 
   let section = plan.section;
   if (plan.title !== null) section = edited.index().sections().find((s) => s.filePath === plan.files[0]!.path && s.heading.trim() === plan.title)?.id ?? null;
-  return { findings: findings.sort((x, y) => x.file.localeCompare(y.file) || x.line - y.line), added, section };
+  return { findings: findings.sort(compareDiagnostics), added, section };
 }
 
 // ---- applying -----------------------------------------------------------------------------------------------------
@@ -466,11 +467,11 @@ export function runWrite(project: Project, plan: Plan, o: RunOptions): WriteResu
   if (!o.write || v.findings.length) return result;
   const primary = plan.files[0]!;
   if (o.base !== undefined && o.base !== sha256(primary.before)) {
-    result.findings.push({ kind: 'stale-base', file: primary.path, line: 0, message: `${primary.path} changed since dry run; run it again without --write` });
+    result.findings.push({ code: 'stale-base', severity: 'error', file: primary.path, line: null, message: `${primary.path} changed since dry run; run it again without --write` });
     return result;
   }
   const stale = applyPlan(project.root, plan.files);
-  if (stale) result.findings.push({ kind: 'stale-base', file: primary.path, line: 0, message: stale });
+  if (stale) result.findings.push({ code: 'stale-base', severity: 'error', file: primary.path, line: null, message: stale });
   else result.applied = true;
   return result;
 }

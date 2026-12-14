@@ -2,7 +2,7 @@ import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { checkOkf } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VALIDATION_GROUP, type Ctx, jsonFlag } from '../cli.mjs';
-import { formatFinding } from '../colors.mjs';
+import { formatDiagnostic } from '../colors.mjs';
 import { readOkfNotes } from '../okf.mjs';
 
 // @tg: implements:: [[openspec:okf-compat#OKF conformance check]] {reviewed: "fp:5d2cfc8d895a"}
@@ -40,15 +40,15 @@ function checkFolder(ctx: Ctx, args: string[]): number {
   const errors = findings.filter((f) => f.severity === 'error');
   const warnings = findings.filter((f) => f.severity === 'warning');
   if (ctx.json) {
-    ctx.out(`${toJson({ ok: errors.length === 0, files: notes.length, errors, warnings }, ctx.jsonFormat)}\n`);
+    ctx.out(`${toJson({ ok: errors.length === 0, files: notes.length, findings }, ctx.jsonFormat)}\n`);
     return errors.length ? EXIT_FINDINGS : EXIT_OK;
   }
   const { fmt } = ctx;
   const lines = [fmt.summary(`Checked ${notes.length} markdown file${notes.length === 1 ? '' : 's'} against OKF v0.2`)];
-  for (const f of errors) lines.push(`- ${formatFinding(fmt, f.file, f.line, f.message, f.messageParts)}`);
+  for (const f of errors) lines.push(formatDiagnostic(fmt, f, { layout: 'list' }));
   const shown = ctx.verbose ? warnings : warnings.slice(0, 20);
   if (warnings.length) lines.push('', `${fmt.warning(`${warnings.length} warning${warnings.length === 1 ? '' : 's'}`)} (consumers must tolerate these):`);
-  for (const f of shown) lines.push(`  ${formatFinding(fmt, f.file, f.line, f.message, f.messageParts)}`);
+  for (const f of shown) lines.push(formatDiagnostic(fmt, f, { layout: 'list', bullet: '  ' }));
   if (shown.length < warnings.length) lines.push(`  ${fmt.instructions(`... and ${warnings.length - shown.length} more (use --verbose)`)}`);
   lines.push('', errors.length ? fmt.error(`${errors.length} conformance error${errors.length === 1 ? '' : 's'}`) : fmt.success('Conformant with OKF v0.2'));
   ctx.out(`${lines.join('\n')}\n`);

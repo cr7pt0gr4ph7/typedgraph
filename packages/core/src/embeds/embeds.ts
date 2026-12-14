@@ -1,6 +1,7 @@
 import { noteFormat } from '../notes.js';
-import { st, styledMessage } from '../styling.js';
-import type { Diagnostic, Sign } from '../edges/parse.js';
+import { st, styledMessage } from '../messages/styling.js';
+import type { Sign } from '../edges/parse.js';
+import type { Diagnostic } from '../messages/diagnostic.js';
 import type { PropValue } from '../edges/props.js';
 import { titleOf, type Graph, type GraphEdge } from '../graph/graph.js';
 
@@ -154,7 +155,7 @@ export class EmbedIndex {
     const out: Diagnostic[] = [];
     for (const [path, list] of this.byPath) {
       for (const occ of list) {
-        const at = { path, line: occ.line, column: occ.column, code: 'embed' };
+        const at = { file: path, line: occ.line + 1, column: occ.column + 1, code: 'embed' };
         if (!occ.embed) {
           out.push({ ...at, message: `Malformed edge embed ${occ.raw}: ${occ.error}` });
           continue;

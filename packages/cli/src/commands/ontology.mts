@@ -1,5 +1,5 @@
-import { buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemantics, isKnownType, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, type StyledPart, type StyledText } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag } from '../cli.mjs';
+import { buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemantics, isKnownType, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, compareDiagnostics, type Finding, type StyledText } from '@typedgraph/core';
 import { usageText } from '../cli/help.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { readSchemaNotes } from './schema.mjs';
@@ -238,18 +238,13 @@ function runList(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded, 
   return EXIT_OK;
 }
 
-export interface OntologyFinding {
-  kind: 'abstract-type' | 'unknown-type' | 'unknown-edge' | 'inverse-mismatch' | 'wrong-source' | 'wrong-target' | 'undeclared-property' | 'value-not-allowed' | 'missing-element' | 'too-many-elements' | 'missing-attribute' | 'attribute-value-not-allowed' | 'unclosed-element' | 'missing-section';
-  file: string;
-  line: number;
-  edge: string;
-  message: string;
-  /** `message` as styled pieces, for colored output; left out of `--json`. */
-  messageParts?: StyledPart[];
-}
+export type OntologyCode = 'abstract-type' | 'unknown-type' | 'unknown-edge' | 'inverse-mismatch' | 'wrong-source' | 'wrong-target' | 'undeclared-property' | 'value-not-allowed' | 'missing-element' | 'too-many-elements' | 'missing-attribute' | 'attribute-value-not-allowed' | 'unclosed-element' | 'missing-section';
+
+/** A typed edge, type or document the ontology does not allow: always an error, with the edge type it concerns (empty for none). */
+export type OntologyFinding = Finding<OntologyCode> & { file: string; edge: string };
 
 /** A finding of `tg ontology check`: an ontology finding, or the missing ontology itself, on the schema folder with no line. */
-type CheckFinding = Omit<OntologyFinding, 'kind' | 'line'> & { kind: OntologyFinding['kind'] | typeof MISSING_ONTOLOGY; line: number | null };
+type CheckFinding = Finding<OntologyCode | typeof MISSING_ONTOLOGY> & { file: string; edge: string };
 
 class OntologyError extends Error {
   constructor(message: string) {
@@ -285,11 +280,13 @@ export function suggestEdgeName(name: string, declared: Iterable<string>): strin
 /** Ontology types of a node as written: its labels without the generic `Section` and the supertypes the hierarchy adds. */
 const writtenTypesOf = (graph: Graph, n: GraphNode | undefined): string[] => (n ? graph.writtenLabels(n.id).filter((l) => !GENERIC_LABELS.has(l)) : []);
 
-function where(graph: Graph, sourceId: string, line: number): { file: string; line: number } {
+function where(graph: Graph, sourceId: string, line: number | null): { file: string; line: number | null } {
   const n = graph.node(sourceId);
   const file = String(n?.props.file ?? n?.props.path ?? sourceId);
   return { file, line };
 }
+
+const ERROR = { severity: 'error' } as const;
 
 /** Typed edges in docs and code that the ontology does not allow. */
 // @tg: implements:: [[openspec:tg-cli#Ontology check]]
@@ -303,7 +300,7 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
   // A doc typed with an abstract type: reported once per file and type, at the first node that has it.
   const seen = new Set<string>();
   // A type name in a declaration that no schema declares (TGS 0.8), at the schema note.
-  for (const d of set.diagnostics) if (d.code === 'unknown-type') out.push({ kind: 'unknown-type', file: d.path ?? '', line: 1, edge: '', message: d.message, ...(d.messageParts ? { messageParts: d.messageParts } : {}) });
+  for (const d of set.diagnostics) if (d.code === 'unknown-type') out.push({ ...d, code: 'unknown-type', ...ERROR, file: d.file ?? '', line: 1, edge: '' });
   for (const n of graph.nodes()) {
     for (const t of writtenTypesOf(graph, n)) {
       // A doc typed with a type the ontology does not declare: reported once per file and type, like an abstract one.
@@ -314,7 +311,7 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
         seen.add(`${at.file}\0${t}`);
         const hint = suggestEdgeName(t, set.declared.keys());
         const m = st`type '${st.type(t)}' is not in the ontology${hint ? st`; did you mean '${st.type(hint)}'?` : ''}`;
-        out.push({ kind: 'unknown-type', ...at, edge: '', ...styledMessage(m) });
+        out.push({ code: 'unknown-type', ...ERROR, ...at, edge: '', ...styledMessage(m) });
         continue;
       }
       if (!set.schemas.get(t)?.abstract) continue;
@@ -323,13 +320,13 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
       seen.add(`${at.file}\0${t}`);
       const subs = subtypesOf(t, set);
       const m = st`type '${st.type(t)}' is abstract; use one of its subtypes${subs.length ? st` (${st.join(subs.map(st.type))})` : ''}`;
-      out.push({ kind: 'abstract-type', ...at, edge: '', ...styledMessage(m) });
+      out.push({ code: 'abstract-type', ...ERROR, ...at, edge: '', ...styledMessage(m) });
     }
   }
   for (const e of graph.edges()) {
     if (STRUCTURAL.has(e.type)) continue;
     const at = where(graph, e.source, e.line);
-    const push = (kind: OntologyFinding['kind'], m: StyledText) => out.push({ kind, ...at, edge: e.type, ...styledMessage(m) });
+    const push = (code: OntologyCode, m: StyledText) => out.push({ code, ...ERROR, ...at, edge: e.type, ...styledMessage(m) });
     const types = (names: string[], separator?: string) => st.join(names.map(st.type), separator);
     if (!declared.has(e.type)) {
       const hint = suggestEdgeName(e.type, declared);
@@ -360,8 +357,9 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
     }
   }
   // Both ends of one edge written, and disagreeing.
-  if (!isPlain(sem)) for (const d of canonicalView(graph, set).diagnostics) out.push({ kind: 'inverse-mismatch', ...where(graph, d.path ?? '', d.line), edge: '', message: d.message, ...(d.messageParts ? { messageParts: d.messageParts } : {}) });
-  return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message));
+  // The edges of a lat.md graph carry 1-based lines, which canonicalView reads as 0-based ones and shifts by one.
+  if (!isPlain(sem)) for (const d of canonicalView(graph, set).diagnostics) out.push({ ...d, code: 'inverse-mismatch', ...ERROR, ...where(graph, d.file ?? '', d.line === null ? null : d.line - 1), edge: '' });
+  return out.sort(compareDiagnostics);
 }
 
 // @tg: implements:: [[openspec:tg-cli#Ontology check]] {reviewed: "fp:b468defc9656"}
@@ -379,14 +377,14 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
     throw e;
   }
   const graph = buildLatGraph(project.index(), { code: { mode: 'annotated', files: project.codeSources() }, specs: project.specIndex(), schemas: set }).graph;
-  const documents = checkDocuments(project.index(), project.specIndex(), set).map((d): OntologyFinding => ({ kind: d.kind, file: d.file, line: d.line, edge: '', message: d.message, ...(d.messageParts ? { messageParts: d.messageParts } : {}) }));
+  const documents = checkDocuments(project.index(), project.specIndex(), set).map(({ scope: _scope, ...d }): OntologyFinding => ({ ...d, ...ERROR, edge: '' }));
   const { fmt } = ctx;
-  const missing: CheckFinding[] = hasSchemaNotes ? [] : [{ kind: MISSING_ONTOLOGY, file: folder.replace(/\/$/, '') || '.', line: null, edge: '', message: noOntology ?? '' }];
+  const missing: CheckFinding[] = hasSchemaNotes ? [] : [{ code: MISSING_ONTOLOGY, ...ERROR, file: folder.replace(/\/$/, '') || '.', line: null, edge: '', message: noOntology ?? '' }];
   // The missing ontology comes first; the rest by file, line and message.
   const findings = [
     ...missing,
-    ...[...checkOntology(graph, set), ...documents].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message)),
-  ].filter((f) => filter.keeps(f.kind));
+    ...[...checkOntology(graph, set), ...documents].sort(compareDiagnostics),
+  ].filter((f) => filter.keeps(f.code));
   // Hidden by --only alone, a missing ontology still gets a word on stderr; --ignore missing-ontology silences it.
   if (!hasSchemaNotes && filter.only && !filter.only.has(MISSING_ONTOLOGY) && !filter.ignore.has(MISSING_ONTOLOGY)) {
     const only = [...filter.only, MISSING_ONTOLOGY].join(',');

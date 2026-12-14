@@ -121,7 +121,7 @@ describe('example vault', () => {
     extended.upsertNote({ path: 'People/Erin.md', text: '', frontmatter: { type: 'Engineer', role: 'engineer' } });
     expect(extended.node('People/Erin.md')!.labels).toEqual(['Engineer', 'Person']);
     expect(new BuiltinEngine(extended).run('MATCH (p:Person) WHERE p.title = "Erin" RETURN labels(p)').rows).toEqual([[['Engineer', 'Person']]]);
-    expect(validateSchemas(extended, schemasFromGraph(extended, 'Types')).filter((d) => d.path === 'People/Erin.md')).toEqual([]);
+    expect(validateSchemas(extended, schemasFromGraph(extended, 'Types')).filter((d) => d.file === 'People/Erin.md')).toEqual([]);
   });
 
   // @tg: verifies:: [[tests/example-vault#Deliberate diagnostics only]] {since: "2026-10-04", level: unit}
@@ -129,10 +129,10 @@ describe('example vault', () => {
   // @tg: verifies:: [[openspec:example-vault#Deliberate diagnostics only#Diagnostics listed]]
   it('reports exactly the deliberate schema and syntax problems', () => {
     const issues = validateSchemas(graph, schemasFromGraph(graph, 'Types'));
-    const where = issues.map((d) => d.path).sort();
+    const where = issues.map((d) => d.file).sort();
     expect(where).toEqual(['People/Dave.md', 'People/Mallory.md']);
     expect(issues.map((d) => d.message).join('\n')).toMatch(/role[\s\S]*sells_to|sells_to[\s\S]*role/);
-    expect(graph.diagnostics().map((d) => d.path)).toEqual([PLAYGROUND]);
+    expect(graph.diagnostics().map((d) => d.file)).toEqual([PLAYGROUND]);
     expect([...graph.nodes()].filter((n) => n.stub).map((n) => n.id).sort()).toEqual(['Eve', 'Globex', 'Property Graphs 101']);
   });
 });

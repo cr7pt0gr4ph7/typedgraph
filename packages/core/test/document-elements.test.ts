@@ -284,7 +284,7 @@ describe('validation', () => {
   it('reports a typed section without a required element', () => {
     const index = lattice({ 'lat.md/skills.md': doc('Skill', 'Skills', '## Review\n\nReviews a diff.\n\n## Ship\n\nShips.\n\n<when_to_use>\nWhen asked to ship.\n</when_to_use>\n') });
     const findings = checkDocuments(index, null, ontology()).filter((f) => f.file === 'lat.md/skills.md');
-    expect(findings.map((f) => [f.kind, f.scope, f.message])).toEqual([['missing-element', 'lat.md/skills#Skills#Review', "'Review' (Skill) has no <when_to_use>: When an agent should load the skill"]]);
+    expect(findings.map((f) => [f.code, f.scope, f.message])).toEqual([['missing-element', 'lat.md/skills#Skills#Review', "'Review' (Skill) has no <when_to_use>: When an agent should load the skill"]]);
   });
 
   // @lat: [[tests/document-elements#Validation#Attribute value not allowed]]
@@ -296,8 +296,8 @@ describe('validation', () => {
       '## Cache\n\nCaching.\n\n<summary>\na\n</summary>\n\n<summary>\nb\n</summary>\n\n<option id="x" outcome="maybe">\nx\n</option>\n\n<option>\n',
     );
     const req = doc('Requirement', 'Reqs', '## Sum\n\nAdds.\n\n<example>\n<input>1, 2</input>\n</example>\n');
-    const kinds = checkDocuments(lattice({ 'lat.md/more.md': text, 'lat.md/reqs.md': req }), null, ontology()).filter((f) => f.file !== 'lat.md/decisions.md').map((f) => `${f.kind}@${f.line}`);
-    expect(kinds).toEqual(['too-many-elements@16', 'attribute-value-not-allowed@20', 'unclosed-element@24', 'missing-attribute@24', 'missing-element@12']);
+    const kinds = checkDocuments(lattice({ 'lat.md/more.md': text, 'lat.md/reqs.md': req }), null, ontology()).filter((f) => f.file !== 'lat.md/decisions.md').map((f) => `${f.code}@${f.line}`);
+    expect(kinds).toEqual(['too-many-elements@16', 'attribute-value-not-allowed@20', 'missing-attribute@24', 'unclosed-element@24', 'missing-element@12']);
   });
 
   // @lat: [[tests/document-elements#Validation#Missing ADR heading]]
@@ -309,10 +309,10 @@ describe('validation', () => {
     ]);
     // Records are also Decisions, so they must hold the <summary> the test ontology requires of a Decision.
     const findings = checkDocuments(new LatIndex([]), specs, ontology());
-    expect(findings.map((f) => [f.kind, f.file])).toEqual([
+    expect(findings.map((f) => [f.code, f.file])).toEqual([
       ['missing-element', 'docs/adr/0001-a.md'],
-      ['missing-section', 'docs/adr/0002-b.md'],
       ['missing-element', 'docs/adr/0002-b.md'],
+      ['missing-section', 'docs/adr/0002-b.md'],
     ]);
   });
 
@@ -322,7 +322,7 @@ describe('validation', () => {
     const g = new Graph(() => null);
     g.upsertNote({ path: 'Skills/Review.md', text: '---\ntype: Skill\n---\n# Review\n\nNo trigger.\n', frontmatter: { type: 'Skill' } });
     g.upsertNote({ path: 'Skills/Ship.md', text: '---\ntype: Skill\n---\n# Ship\n\n<when_to_use>\nShipping.\n</when_to_use>\n', frontmatter: { type: 'Skill' } });
-    expect(noteDocumentDiagnostics(g, set).map((d) => [d.path, d.code, d.line])).toEqual([['Skills/Review.md', 'missing-element', 0]]);
+    expect(noteDocumentDiagnostics(g, set).map((d) => [d.file, d.code, d.line])).toEqual([['Skills/Review.md', 'missing-element', null]]);
   });
 });
 
@@ -372,7 +372,7 @@ describe('element scope', () => {
     const findings = checkDocuments(lattice({ 'lat.md/runbooks.md': doc('Runbook', 'Runbooks', body) }), null, RUNBOOK).filter((f) => f.file === 'lat.md/runbooks.md');
     // The wrapped <rollback> counts for the document; the step without a <check> is reported at the step; the
     // <rollback> inside a step is the document's second; the top-level <check> is undeclared there, so it is text.
-    expect(findings.map((f) => `${f.kind}@${f.line}`)).toEqual(['missing-element@18', 'too-many-elements@24']);
+    expect(findings.map((f) => `${f.code}@${f.line}`)).toEqual(['missing-element@18', 'too-many-elements@24']);
     expect(findings[0]!.message).toBe('<step> has no <check>');
   });
 

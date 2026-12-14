@@ -25,7 +25,7 @@ describe('type aliases', () => {
     expect(one.types[0]!.aliases).toEqual(['ADR']);
     const many = readSchemaNote('Types/All.md', { schemas: { Decision: { aliases: ['ADR', 'Choice', 'ADR', 'Decision'] } } });
     expect(many.types[0]!.aliases).toEqual(['ADR', 'Choice']);
-    expect(withoutStyles(many.diagnostics)).toEqual([{ path: 'Types/All.md', line: 0, column: 0, message: "Type 'Decision': Alias 'Decision' is the type's own name; ignored", code: 'invalid-declaration' }]);
+    expect(withoutStyles(many.diagnostics)).toEqual([{ file: 'Types/All.md', line: null, message: "Type 'Decision': Alias 'Decision' is the type's own name; ignored", code: 'invalid-declaration' }]);
     const bad = readSchemaNote('Types/All.md', { schemas: { Decision: { aliases: { x: 1 } } } });
     expect(bad.types[0]!.aliases).toBeUndefined();
     expect(codes(bad.diagnostics)).toEqual(['invalid-declaration']);
@@ -55,7 +55,7 @@ describe('type aliases', () => {
     const raw = vault(notes);
     const set = schemasFromGraph(raw, 'Types/');
     expect(raw.node('adr.md')!.labels).toEqual(['ADR']);
-    expect(withoutStyles(validateSchemas(raw, set))).toEqual([{ path: 'adr.md', line: 0, column: 0, code: 'missing-property', message: "Missing required property 'status' for type Decision" }]);
+    expect(withoutStyles(validateSchemas(raw, set))).toEqual([{ file: 'adr.md', line: null, code: 'missing-property', message: "Missing required property 'status' for type Decision" }]);
     expect(mergeSchemas(['ADR'], set.schemas, set.aliases)!.type).toBe('Decision');
     expect(mergeSchemas(['ADR'], set.schemas)).toBeNull();
   });
@@ -75,8 +75,8 @@ describe('type aliases', () => {
     expect(set.schemas.get('Option')!.aliases).toEqual(['Pick']);
     expect(Object.fromEntries(set.aliases)).toEqual({ Choice: 'Decision', Pick: 'Option' });
     expect(withoutStyles(set.diagnostics)).toEqual([
-      { path: 'Types/A.md', line: 0, column: 0, code: 'duplicate-declaration', message: "Alias 'ADR' of type 'Decision' clashes with the type 'ADR' in Types/B.md; using Types/B.md" },
-      { path: 'Types/B.md', line: 0, column: 0, code: 'duplicate-declaration', message: "Alias 'Choice' of type 'Option' clashes with the alias of 'Decision' in Types/A.md; using Types/A.md" },
+      { file: 'Types/A.md', line: null, code: 'duplicate-declaration', message: "Alias 'ADR' of type 'Decision' clashes with the type 'ADR' in Types/B.md; using Types/B.md" },
+      { file: 'Types/B.md', line: null, code: 'duplicate-declaration', message: "Alias 'Choice' of type 'Option' clashes with the alias of 'Decision' in Types/A.md; using Types/A.md" },
     ]);
     // An alias that names a type declared later, in the same note: the type still wins.
     const same = schemaSetFromNotes([readSchemaNote('Types/A.md', { schemas: { Agent: { aliases: 'Person' }, Person: {} } })]);
@@ -176,7 +176,7 @@ describe('type aliases', () => {
     const graph = buildLatGraph(index, { schemas: set }).graph;
     expect(graph.node('lat.md/adrs#ADRs#Tokens')!.labels).toEqual(['Section', 'Decision']);
     expect(validateSchemas(graph, set)).toEqual([]);
-    expect(checkDocuments(index, null, set).map((f) => f.kind)).toEqual(['missing-element']);
+    expect(checkDocuments(index, null, set).map((f) => f.code)).toEqual(['missing-element']);
   });
 
   // @tg: verifies:: [[tests/schema-notes#Type aliases#Aliases follow the schema folder]] {since: "0.33.0", level: unit}

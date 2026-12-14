@@ -1,6 +1,6 @@
 import { relative, join, sep } from 'node:path';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, TRACEABILITY_GROUP, formatFlag, outputFormat, toJson, jsonFlag } from '../cli.mjs';
-import { formatLocation, formatMessage, formatSeverity, formatTally, type Formatter, type StyleOptions } from '../colors.mjs';
+import { formatDiagnostic, formatTally, type Formatter, type StyleOptions } from '../colors.mjs';
 import { computeDrift, DRIFT_RULES, DriftInputError, findingFingerprint, type Drift } from '../drift.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { sarifLog } from '../sarif.mjs';
@@ -12,9 +12,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
   const lines: string[] = [];
   for (const f of r.findings) {
-    // Severity, code and message styled as `tg validate` styles them; the layout stays drift's own.
-    const where = f.file ? `${formatLocation(fmt, f.file, f.line || null)}  ` : '';
-    lines.push(`${where}${formatSeverity(fmt, f.severity)} ${fmt.diagnosticCode(f.code)}  ${formatMessage(fmt, f.message)}`);
+    lines.push(formatDiagnostic(fmt, f));
     if (f.suggestion && (f.code === 'stale-intent' || f.code === 'reviewed-invalid')) lines.push(`  ${fmt.muted('once re-read:')} ${f.suggestion}`);
   }
   if (r.history === 'none') lines.push(fmt.muted('Not a git work tree: stale-intent and stale-doc need history and were skipped.'));
@@ -68,8 +66,7 @@ export const drift = command({
     }
     if (format === 'json') ctx.out(`${toJson(r, jsonFormat)}\n`);
     else if (format === 'sarif') {
-      const uri = (p: string) => relative(ctx.cwd, join(project.root, p)).split(sep).join('/');
-      ctx.out(sarifLog(r.findings.map((f) => ({ code: f.code, severity: f.severity, message: f.message, uri: f.file === null ? null : uri(f.file), line: f.line, fingerprint: findingFingerprint(f) })), DRIFT_RULES));
+      ctx.out(sarifLog(r.findings, DRIFT_RULES, { uri: (p) => relative(ctx.cwd, join(project.root, p)).split(sep).join('/'), fingerprint: findingFingerprint }));
     } else ctx.out(driftText(ctx.fmt, r));
     return r.counts.error || (flags.get('strict') && r.counts.warning) ? EXIT_FINDINGS : EXIT_OK;
   },

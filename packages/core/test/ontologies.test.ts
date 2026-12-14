@@ -49,7 +49,7 @@ function build(notes: NoteInput[]): Graph {
 function check(notes: NoteInput[]) {
   const graph = build(notes);
   const set = schemasFromGraph(graph, 'Types/');
-  return { set, diagnostics: [...set.diagnostics, ...validateSchemas(graph, set)].map((d) => `${d.path}:${d.line ?? ''} ${d.message}`) };
+  return { set, diagnostics: [...set.diagnostics, ...validateSchemas(graph, set)].map((d) => `${d.file}:${d.line ?? ''} ${d.message}`) };
 }
 
 describe('ontology gallery', () => {

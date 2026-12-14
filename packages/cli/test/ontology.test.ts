@@ -174,7 +174,7 @@ it('reports an edge whose source type the edge type does not allow, and undeclar
     'lat.md/glossary.md': doc('Concept', 'Glossary', '## Session\n\nA signed-in period of use.\n\n- supersedes:: [[decisions#Regional storage]]\n'),
   });
   const r = await tg(dir, ['ontology', 'check', '--json']);
-  const messages = (JSON.parse(r.out) as { findings: { kind: string; message: string }[] }).findings.map((f) => `${f.kind}: ${f.message}`);
+  const messages = (JSON.parse(r.out) as { findings: { code: string; message: string }[] }).findings.map((f) => `${f.code}: ${f.message}`);
   expect(messages).toContain("wrong-source: 'supersedes' starts at Decision, not Concept");
   expect(messages).toContain("value-not-allowed: 'motivated_by' property 'weight' is decisive; allowed: primary, secondary");
   expect(messages).toContain("undeclared-property: 'motivated_by' declares no property 'owner' (declared: since, weight)");
@@ -207,7 +207,7 @@ it('reports a missing ontology as the first finding of the check', async () => {
   expect(text).toEqual({ code: 1, out: `- Types: ${NO_ONTOLOGY}\n\n1 finding.\n`, err: '' });
   const json = await tgSplit(dir, ['ontology', 'check', '--json']);
   expect(json.code).toBe(1);
-  expect(JSON.parse(json.out).findings).toEqual([{ kind: 'missing-ontology', file: 'Types', line: null, edge: '', message: NO_ONTOLOGY }]);
+  expect(JSON.parse(json.out).findings).toEqual([{ code: 'missing-ontology', severity: 'error', file: 'Types', line: null, edge: '', message: NO_ONTOLOGY }]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology check#Selecting findings by code]] {since: "2026-12-09", level: unit}
@@ -215,7 +215,7 @@ it('reports a missing ontology as the first finding of the check', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Selecting findings by code]]
 it('selects check findings with --only and --ignore', async () => {
   const dir = project({ ...ONTOLOGY, ...DOCS, 'lat.md/decisions.md': doc('Decison', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivatedBy:: [[constraints#GDPR]]\n') });
-  const kinds = async (...flags: string[]) => JSON.parse((await tgSplit(dir, ['ontology', 'check', '--json', ...flags])).out).findings.map((f: { kind: string }) => f.kind);
+  const kinds = async (...flags: string[]) => JSON.parse((await tgSplit(dir, ['ontology', 'check', '--json', ...flags])).out).findings.map((f: { code: string }) => f.code);
   expect(await kinds()).toEqual(['unknown-type', 'unknown-edge']);
   expect(await kinds('--only', 'unknown-edge')).toEqual(['unknown-edge']);
   expect(await kinds('--ignore', 'unknown-edge')).toEqual(['unknown-type']);
@@ -294,8 +294,8 @@ it('accepts an inverse name in tg ontology check and reports ends that disagree'
   const ok = await tg(project(parts('- part_of:: [[parts#Car]] {count: 4}\n')), ['ontology', 'check']);
   expect(ok.out).toContain('All typed edges agree with the ontology');
   const bad = await tg(project(parts('- part_of:: [[parts#Car]] {count: 3}\n')), ['ontology', 'check', '--json']);
-  const findings = (JSON.parse(bad.out) as { findings: { kind: string; file: string }[] }).findings;
-  expect(findings.map((f) => [f.kind, f.file])).toEqual([['inverse-mismatch', 'lat.md/parts.md']]);
+  const findings = (JSON.parse(bad.out) as { findings: { code: string; file: string }[] }).findings;
+  expect(findings.map((f) => [f.code, f.file])).toEqual([['inverse-mismatch', 'lat.md/parts.md']]);
   const listed = await tg(project(parts('')), ['ontology']);
   expect(listed.out).toContain('inverse: part_of (Concept → Concept)');
   expect(listed.out).toContain('symmetric: holds in both directions');
@@ -317,7 +317,7 @@ it('reports a doc typed with an undeclared type and an endpoint that names one',
   const types = ONTOLOGY['Types/code-types.md'].replace('to: [Constraint, Concept, Decision]', 'to: [Constraint, Concept, Decison]');
   const dir = project({ ...DOCS, 'Types/code-types.md': types, 'lat.md/constraints.md': doc('Constriant', 'Constraints', '## GDPR\n\nPersonal data stays in the EU.\n\n## Retention\n\nLogs go after 30 days.\n') });
   const r = await tg(dir, ['ontology', 'check', '--json']);
-  const findings = (JSON.parse(r.out) as { findings: { kind: string; file: string; message: string }[] }).findings.filter((f) => f.kind === 'unknown-type');
+  const findings = (JSON.parse(r.out) as { findings: { code: string; file: string; message: string }[] }).findings.filter((f) => f.code === 'unknown-type');
   expect(findings.map((f) => `${f.file}: ${f.message}`)).toEqual([
     "lat.md/constraints.md: type 'Constriant' is not in the ontology; did you mean 'Constraint'?",
     "Types/code-types.md: Edge type 'motivated_by': `to` names 'Decison', which is not a declared type",

@@ -194,7 +194,7 @@ describe('stub re-resolution', () => {
 });
 
 describe('invalid frontmatter', () => {
-  const yamlErrors = (graph: Graph, path: string) => graph.diagnostics().filter((d) => d.path === path && d.code === 'frontmatter-yaml');
+  const yamlErrors = (graph: Graph, path: string) => graph.diagnostics().filter((d) => d.file === path && d.code === 'frontmatter-yaml');
   /** A note as node-vault's readNote hands it over: properties and error from the shared reader. */
   const read = (path: string, text: string): NoteInput => {
     const r = noteFrontmatter(path, text, parseYaml);
@@ -212,7 +212,7 @@ describe('invalid frontmatter', () => {
     graph.upsertNote(read('ch.adoc', '////\nCopyright 2024 Someone\n////\n= T\n'));
     graph.upsertNote({ path: 'host.adoc', text: '= T\n', frontmatter: null, frontmatterError: 'frontmatter is not a YAML mapping' });
 
-    expect(yamlErrors(graph, 'bad.md')).toEqual([expect.objectContaining({ line: 0, message: 'Frontmatter is not valid YAML: unexpected end; the note is read without properties.' })]);
+    expect(yamlErrors(graph, 'bad.md')).toEqual([expect.objectContaining({ line: null, message: 'Frontmatter is not valid YAML: unexpected end; the note is read without properties.' })]);
     expect(yamlErrors(graph, 'good.md')).toEqual([]);
     // the AsciiDoc parser reports the block; the host's copy of the same error is not repeated
     expect(read('ch.adoc', '////\nCopyright 2024 Someone\n////\n= T\n').frontmatterError).toMatch(/\S/);

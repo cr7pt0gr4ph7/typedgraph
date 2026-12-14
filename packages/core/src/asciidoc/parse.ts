@@ -1,10 +1,11 @@
-import { parseEdges, type Diagnostic, type ParsedEdge, LINK_EDGE_TYPE } from '../edges/parse.js';
+import { parseEdges, type ParsedEdge, LINK_EDGE_TYPE } from '../edges/parse.js';
+import type { Diagnostic } from '../messages/diagnostic.js';
 import type { Props } from '../edges/props.js';
 import { frontmatterClose, splitFrontmatter } from '../schema/frontmatter.js';
 import { oneLineYaml, parseMapping, type YamlParser } from './meta.js';
 import { scanLines, type ScannedLine } from './scan.js';
 import { noteFormat } from '../notes.js';
-import { st, styledMessage, type StyledText } from '../styling.js';
+import { st, styledMessage, type StyledText } from '../messages/styling.js';
 
 export interface AsciidocOptions {
   /** YAML parser for the leading block and `:tg-*:` values; without one a small flat-YAML reader is used. */
@@ -196,7 +197,8 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
   const sections: AsciidocSection[] = [];
   const attrs = new Map<string, string>();
   const unsetAttrs = new Set<string>();
-  const warn = (n: number, message: StyledText, code: string) => warnings.push({ path, line: n, column: 0, ...styledMessage(message), code });
+  // `n` is a 0-based line, or null for a warning about the whole file.
+  const warn = (n: number | null, message: StyledText, code: string) => warnings.push({ file: path, line: n === null ? null : n + 1, ...styledMessage(message), code });
 
   // ---- leading property block ----
   let block: Record<string, unknown> | null = null;
@@ -221,7 +223,7 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
         block = parseMapping(yaml.join('\n'), options.parseYaml);
       } catch (e) {
         metaError = (e as Error).message;
-        warn(first, `The leading //// block is read as properties but is not valid YAML (${metaError}). Add a blank //// block first or move the banner below the title.`, 'frontmatter-yaml');
+        warn(first > 0 ? first : null, `The leading //// block is read as properties but is not valid YAML (${metaError}). Add a blank //// block first or move the banner below the title.`, 'frontmatter-yaml');
       }
     }
   }
@@ -250,7 +252,7 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
   };
   const queueEdges = (payload: string, n: number) => {
     const r = parseEdges(payload, path);
-    for (const d of r.diagnostics) warnings.push({ ...d, line: n });
+    for (const d of r.diagnostics) warnings.push({ ...d, line: n + 1 });
     if (r.edges.length === 0 && r.diagnostics.length === 0) warn(n, `'@tg:' comment holds no edge: ${payload.trim()}`, 'edge-syntax');
     for (const e of r.edges) pending.push({ edge: { ...e, line: n, heading: null, props: { ...e.props } } });
   };
@@ -427,7 +429,7 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
   for (const [k, v] of Object.entries(attrProps)) {
     if (block && k in block && JSON.stringify(block[k]) !== JSON.stringify(v)) conflicts.push(k);
   }
-  for (const k of conflicts) warn(0, st`Property '${st.prop(k)}' is set by the leading block and by ${st.prop(`:tg-${k}:`)}; the block wins`, 'adoc-meta-conflict');
+  for (const k of conflicts) warn(null, st`Property '${st.prop(k)}' is set by the leading block and by ${st.prop(`:tg-${k}:`)}; the block wins`, 'adoc-meta-conflict');
   const merged: Record<string, unknown> = { ...attrProps, ...(block ?? {}) };
   const meta = block || Object.keys(attrProps).length ? merged : null;
 

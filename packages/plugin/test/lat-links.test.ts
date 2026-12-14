@@ -27,7 +27,7 @@ it('reports source links instead of opening them, and surfaces broken links as d
   expect(latLinkTarget(index, 'src/config.ts#getConfigDir')).toEqual({ kind: 'code', file: 'src/config.ts', symbol: 'getConfigDir' });
   const d = latDiagnostics(index);
   expect(d.map((x) => x.message)).toEqual([expect.stringContaining('broken link [[nowhere#x]]')]);
-  expect(d[0]).toMatchObject({ path: 'lat.md/architecture.md', line: 10 });
+  expect(d[0]).toMatchObject({ file: 'lat.md/architecture.md', line: 11 });
 });
 
 // @tg: verifies:: [[tests/tg-vault#Read in place#tg.md folder]] {since: "2026-10-14", level: unit}

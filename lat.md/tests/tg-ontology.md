@@ -65,7 +65,7 @@ Declared edges with allowed endpoints and properties pass with exit 0, plain wik
 
 ### Check without an ontology
 
-Without schema notes the check reports one `missing-ontology` finding on `Types` with no line, in text and as `kind` in `--json`, and exits 1.
+Without schema notes the check reports one `missing-ontology` finding on `Types` with no line, in text and as its `code` in `--json`, and exits 1.
 
 ### Selecting findings by code
 

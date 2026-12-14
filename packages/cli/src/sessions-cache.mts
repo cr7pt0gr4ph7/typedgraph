@@ -14,6 +14,7 @@ import {
   tally,
   toEpisodes,
   type AgentId,
+  type Finding,
   type AnchorSession,
   type Episode,
   type ReadResult,
@@ -489,14 +490,11 @@ export function sumCounts(entries: readonly Record<string, number>[]): Record<st
   return out;
 }
 
-/** A finding about evidence or the cache that is not an error: `info` leaves the exit code unchanged, as does `warning`. */
-export interface EvidenceNote {
-  severity: 'info' | 'warning';
-  path: string;
-  line: number;
-  column: number;
-  message: string;
-}
+/**
+ * A finding about evidence (`evidence`) or the cache (`unindexed-transcript`) that is not an error: `info` leaves the
+ * exit code unchanged, as does `warning`.
+ */
+export type EvidenceNote = Finding<'evidence' | 'unindexed-transcript'> & { severity: 'info' | 'warning'; file: string };
 
 /**
  * Evidence anchors checked against the local cache: a session that is not cached is info (a teammate may lack it),
@@ -514,13 +512,13 @@ export function evidenceNotes(root: string, files: Iterable<[string, { edges: re
       const anchor = e.subpath ? `${e.target}#${e.subpath}` : e.target;
       if (!isSessionTarget(anchor)) continue;
       const r = resolveAnchor(anchor, sessions);
-      if (r.kind === 'missing') out.push({ severity: 'info', path, line: e.line + 1, column: 0, message: `[[${anchor}]] is not in this machine's session cache; its quote stands as written` });
-      else if (r.kind === 'range' || r.kind === 'ambiguous') out.push({ severity: 'warning', path, line: e.line + 1, column: 0, message: `[[${anchor}]] — ${r.message}` });
+      if (r.kind === 'missing') out.push({ code: 'evidence', severity: 'info', file: path, line: e.line + 1, message: `[[${anchor}]] is not in this machine's session cache; its quote stands as written` });
+      else if (r.kind === 'range' || r.kind === 'ambiguous') out.push({ code: 'evidence', severity: 'warning', file: path, line: e.line + 1, message: `[[${anchor}]] — ${r.message}` });
     }
   }
   const s = sessionsSettings(root, env);
   if (s.enabled) {
-    for (const u of nearDeletion(s, env)) out.push({ severity: 'warning', path: u.path, line: 0, column: 0, message: `transcript not indexed; its agent deletes it in about ${Math.max(0, u.daysLeft!)} days; run tg sessions index` });
+    for (const u of nearDeletion(s, env)) out.push({ code: 'unindexed-transcript', severity: 'warning', file: u.path, line: null, message: `transcript not indexed; its agent deletes it in about ${Math.max(0, u.daysLeft!)} days; run tg sessions index` });
   }
   return out;
 }

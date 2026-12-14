@@ -1,3 +1,4 @@
+import type { Finding } from '../messages/diagnostic.js';
 import type { Annotation } from '../code/annotations.js';
 import { isSpecTarget, type SpecIndex } from '../openspec/index.js';
 import { ELEMENT_MARK, type LatIndex } from './index.js';
@@ -7,7 +8,8 @@ import { leadingParagraphIssue, MAX_LEADING_LENGTH, flattenSections, specEntries
 
 export type FindingKind = 'link' | 'code-ref' | 'index' | 'section' | 'annotation' | 'element' | 'evidence';
 
-export interface Finding {
+/** A finding as the checks below build it, with a 1-based line (0 for none); `checkLattice` turns it into a `LatFinding`. */
+interface Raw {
   kind: FindingKind;
   /** Project-relative path, or a directory for index findings. */
   file: string;
@@ -15,6 +17,9 @@ export interface Finding {
   target?: string;
   message: string;
 }
+
+/** A `tg check` finding: always an error, on a project-relative path (a folder for an index finding), with the link target it concerns. */
+export type LatFinding = Finding<FindingKind> & { file: string; target?: string };
 
 export interface CheckInput {
   index: LatIndex;
@@ -50,8 +55,8 @@ function ambiguousMessage(target: string, candidates: string[], suggested: strin
 }
 
 /** Markdown links: every `[[target]]` in every lattice file must reach a section, or an existing source file and symbol. */
-function checkLinks(input: CheckInput): Finding[] {
-  const out: Finding[] = [];
+function checkLinks(input: CheckInput): Raw[] {
+  const out: Raw[] = [];
   const { index } = input;
   for (const ref of index.refs()) {
     const file = `${ref.file}.md`;
@@ -100,8 +105,8 @@ function checkLinks(input: CheckInput): Finding[] {
 
 /** Code references: every `@lat:` and `@tg:` target must resolve, and every `require-code-mention` leaf must be mentioned. */
 // @tg: implements:: [[openspec:tg-annotations#Annotation validation]]
-function checkCodeRefs(input: CheckInput): Finding[] {
-  const out: Finding[] = [];
+function checkCodeRefs(input: CheckInput): Raw[] {
+  const out: Raw[] = [];
   const { index } = input;
   const mentioned = new Set<string>();
   for (const a of input.annotations) {
@@ -157,8 +162,8 @@ function specTargetError(specs: SpecIndex | null, target: string): string | null
 // @tg: implements:: [[cli#Requirement trace]] {since: "2026-10-08"}
 // @lat: [[cli#Requirement trace]]
 // @tg: implements:: [[openspec:tg-check#Check]]
-function checkSpecFrontmatter(input: CheckInput): Finding[] {
-  const out: Finding[] = [];
+function checkSpecFrontmatter(input: CheckInput): Raw[] {
+  const out: Raw[] = [];
   if (input.specs === undefined) return out;
   const specs = input.specs;
   for (const [path, parsed] of input.index.files) {
@@ -194,8 +199,8 @@ function immediate(paths: string[]): string[] {
 }
 
 /** Directory index files: each folder needs `<folder>/<folder>.md` listing its children as `- [[name]] — description`. */
-function checkIndex(input: CheckInput): Finding[] {
-  const out: Finding[] = [];
+function checkIndex(input: CheckInput): Raw[] {
+  const out: Raw[] = [];
   const { latDirName: lat, latEntries } = input;
   for (const p of latEntries) {
     const name = p.slice(p.lastIndexOf('/') + 1);
@@ -234,7 +239,7 @@ function checkIndex(input: CheckInput): Finding[] {
 
 /** Element ids: an `id` attribute names one element per file, so `file#^id` has one target. */
 // @tg: implements:: [[openspec:document-elements#Addressing by id]]
-function checkElements(input: CheckInput): Finding[] {
+function checkElements(input: CheckInput): Raw[] {
   return input.index.duplicateElements().map((e) => ({
     kind: 'element' as const,
     file: e.filePath,
@@ -244,8 +249,8 @@ function checkElements(input: CheckInput): Finding[] {
   }));
 }
 
-function checkSections(input: CheckInput): Finding[] {
-  const out: Finding[] = [];
+function checkSections(input: CheckInput): Raw[] {
+  const out: Raw[] = [];
   for (const [path, parsed] of input.index.files) {
     for (const s of flattenSections(parsed.roots)) {
       const issue = leadingParagraphIssue(s);
@@ -274,8 +279,8 @@ export const MAX_EVIDENCE_QUOTE = 200;
  * is the CLI's to check.
  */
 // @tg: implements:: [[openspec:tg-sessions#Evidence block]]
-export function checkEvidence(input: CheckInput): Finding[] {
-  const out: Finding[] = [];
+export function checkEvidence(input: CheckInput): Raw[] {
+  const out: Raw[] = [];
   for (const [path, f] of input.index.files) {
     for (const e of f.edges) {
       const target = e.subpath ? `${e.target}#${e.subpath}` : e.target;
@@ -302,11 +307,11 @@ export type CheckScope = 'md' | 'code-refs' | 'index' | 'sections';
 /** Run every check, in lat.md's order: links, code references, index files, section structure. */
 // @tg: implements:: [[openspec:tg-check#Check]]
 // @tg: implements:: [[openspec:tg-check#Parity with lat.md]]
-export function checkLattice(input: CheckInput, scopes: CheckScope[] = ['md', 'code-refs', 'index', 'sections']): Finding[] {
-  const out: Finding[] = [];
+export function checkLattice(input: CheckInput, scopes: CheckScope[] = ['md', 'code-refs', 'index', 'sections']): LatFinding[] {
+  const out: Raw[] = [];
   if (scopes.includes('md')) out.push(...checkLinks(input), ...checkSpecFrontmatter(input), ...checkEvidence(input));
   if (scopes.includes('code-refs')) out.push(...checkCodeRefs(input));
   if (scopes.includes('index')) out.push(...checkIndex(input));
   if (scopes.includes('sections')) out.push(...checkSections(input), ...checkElements(input));
-  return out;
+  return out.map(({ kind, file, line, target, message }) => ({ code: kind, severity: 'error', file, line: line || null, ...(target === undefined ? {} : { target }), message }));
 }

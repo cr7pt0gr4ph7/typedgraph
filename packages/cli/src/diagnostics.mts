@@ -1,5 +1,5 @@
 import { MAX_LEADING_LENGTH, type FindingKind, type OkfFindingKind } from '@typedgraph/core';
-import type { OntologyFinding } from './commands/ontology.mjs';
+import type { OntologyCode } from './commands/ontology.mjs';
 import { DRIFT_RULES, type DriftCode } from './drift.mjs';
 import type { ReviewCode } from './review.mjs';
 import { st, type StyledText } from './cli/styling.mjs';
@@ -10,19 +10,21 @@ import { st, type StyledText } from './cli/styling.mjs';
  * all, and SARIF output takes its rule descriptions from here.
  */
 
-/** `tg check`: the `kind` of each finding in `--json` output. */
-export const CHECK_DIAGNOSTICS: Record<FindingKind, StyledText> = {
+/** `tg check`: the `code` of each finding in `--json` output. */
+export const CHECK_DIAGNOSTICS: Record<FindingKind | 'adoc-in-lat' | 'unindexed-transcript', StyledText> = {
   link: st`A wiki link in a lat.md file, or an entry of a frontmatter list, reaches no section, element, file or spec; or ${st.loc('.tg/config.json')} is broken`,
   'code-ref': 'An @lat comment reaches no section, or a section that requires a code mention has none',
   annotation: 'An @tg comment reaches no section, element, requirement or code symbol',
   index: st`A folder of ${st.loc('lat.md/')} lacks its index file, the index misses entries or lists files that do not exist, or a file is not markdown`,
   section: `A section has no leading paragraph, or one longer than ${MAX_LEADING_LENGTH} characters`,
   element: 'An element id is used twice in one file, so links reach only the first',
-  evidence: st`A ${st.value('session:')} link outside a ${st.value('<!-- tg:evidence -->')} block, an evidence line that is not a session anchor, or one whose quote is missing or longer than 200 characters`,
+  evidence: st`A ${st.value('session:')} link outside a ${st.value('<!-- tg:evidence -->')} block, an evidence line that is not a session anchor, or one whose quote is missing or longer than 200 characters; as info, an evidence anchor this machine's session cache lacks`,
+  'adoc-in-lat': st`An AsciiDoc file in ${st.loc('lat.md/')}, which holds only Markdown (warning)`,
+  'unindexed-transcript': 'A project transcript its agent deletes soon is not in the session cache (warning)',
 };
 
-/** `tg ontology check`: the `kind` of each finding in `--json` output. */
-export const ONTOLOGY_DIAGNOSTICS: Record<OntologyFinding['kind'] | 'missing-ontology', string> = {
+/** `tg ontology check`: the `code` of each finding in `--json` output. */
+export const ONTOLOGY_DIAGNOSTICS: Record<OntologyCode | 'missing-ontology', string> = {
   'missing-ontology': 'No ontology declared: the schema folder is missing or holds no schema notes',
   'abstract-type': 'A document is typed with an abstract type, which is only for inheritance',
   'unknown-type': 'A document, or a schema declaration, names a type the ontology does not declare',
@@ -40,7 +42,7 @@ export const ONTOLOGY_DIAGNOSTICS: Record<OntologyFinding['kind'] | 'missing-ont
   'missing-section': 'A document has no heading its type requires',
 };
 
-/** `tg okf check` and `tg export --format okf`: the `kind` of each finding in `--json` output. */
+/** `tg okf check` and `tg export --format okf`: the `code` of each finding in `--json` output. */
 export const OKF_DIAGNOSTICS: Record<OkfFindingKind, StyledText> = {
   'missing-frontmatter': 'A concept has no YAML frontmatter block',
   'invalid-frontmatter': 'The frontmatter of a concept is not valid YAML',
@@ -134,5 +136,5 @@ export const DIAGNOSTICS: readonly { title: string; codes: Record<string, Styled
   { title: 'tg validate (usable with --only and --ignore)', codes: VALIDATE_DIAGNOSTICS },
   { title: 'tg drift', codes: DRIFT_DIAGNOSTICS },
   { title: 'tg review (plus the codes of tg drift)', codes: REVIEW_DIAGNOSTICS },
-  { title: 'tg record and tg link (plus the kinds of tg check and tg ontology check)', codes: WRITE_DIAGNOSTICS },
+  { title: 'tg record and tg link (plus the codes of tg check and tg ontology check)', codes: WRITE_DIAGNOSTICS },
 ];

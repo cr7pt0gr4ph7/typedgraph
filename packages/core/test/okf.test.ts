@@ -201,7 +201,7 @@ describe('OKF check', () => {
   it('treats broken links, wikilinks and missing descriptions as warnings', () => {
     const findings = checkOkf([note('a.md', '---\ntype: Metric\n---\nSee [b](/b.md) and [[c]].\n')]);
     expect(findings.filter((f) => f.severity === 'error')).toEqual([]);
-    expect(findings.map((f) => f.kind).sort()).toEqual(['broken-link', 'missing-description', 'wikilink']);
+    expect(findings.map((f) => f.code).sort()).toEqual(['broken-link', 'missing-description', 'wikilink']);
   });
 
   // @tg: verifies:: [[tests/okf-compat#Check#Missing type rejected]] {since: "2026-10-06", level: unit}
@@ -214,7 +214,7 @@ describe('OKF check', () => {
       note('list.md', '---\ntype: [A, B]\ndescription: Y.\n---\n'),
     ])
       .filter((f) => f.severity === 'error')
-      .map((f) => `${f.file} ${f.kind}`);
+      .map((f) => `${f.file} ${f.code}`);
     expect(kinds).toEqual(['bad.md invalid-frontmatter', 'list.md type-not-string', 'none.md missing-frontmatter', 'untyped.md missing-type']);
   });
 
@@ -226,7 +226,7 @@ describe('OKF check', () => {
       note('sub/index.md', '---\nokf_version: "0.2"\n---\n# Sub\n'),
       note('log.md', '# Log\n\n## 2026-05-22\n* **Update**: x\n\n## May 15\n* y\n'),
     ]).filter((f) => f.severity === 'error');
-    expect(errors.map((f) => `${f.file}:${f.line} ${f.kind}`)).toEqual(['index.md:1 index-frontmatter', 'log.md:6 log-date', 'sub/index.md:1 index-frontmatter']);
+    expect(errors.map((f) => `${f.file}:${f.line} ${f.code}`)).toEqual(['index.md:1 index-frontmatter', 'log.md:6 log-date', 'sub/index.md:1 index-frontmatter']);
     expect(checkOkf([note('index.md', '---\nokf_version: "0.2"\n---\n# Root\n')])).toEqual([]);
   });
 });

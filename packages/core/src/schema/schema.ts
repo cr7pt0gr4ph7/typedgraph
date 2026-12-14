@@ -1,9 +1,10 @@
-import { isEdgeTypeName, markdownTarget, type Diagnostic } from '../edges/parse.js';
+import { isEdgeTypeName, markdownTarget } from '../edges/parse.js';
+import type { Diagnostic } from '../messages/diagnostic.js';
 import { titleOf, type Graph, type GraphNode } from '../graph/graph.js';
 import { canonicalView, edgeSemantics, edgesFrom, isPlain, loneEnds, writtenAt } from './inverse.js';
 import { toYaml } from './frontmatter.js';
 import { ID_KINDS, type IdKind, type IdRule } from './ids.js';
-import { plain as plainText, st, styledMessage, type StyledText } from '../styling.js';
+import { plain as plainText, st, styledMessage, type StyledText } from '../messages/styling.js';
 
 export type PropertyKind = 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'link' | 'list';
 // @tg: implements:: [[openspec:schema-notes#Property declarations]]
@@ -222,7 +223,7 @@ type Diag = (message: StyledText, code?: string) => void;
 export function readSchemaNote(path: string, frontmatter: Record<string, unknown> | null | undefined): SchemaNote {
   const fm = frontmatter ?? {};
   const out: SchemaNote = { path, types: [], edgeTypes: [], prefixes: {}, diagnostics: [] };
-  const diag: Diag = (message, code = 'invalid-declaration') => out.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(message), code });
+  const diag: Diag = (message, code = 'invalid-declaration') => out.diagnostics.push({ file: path, line: null, ...styledMessage(message), code });
 
   let strict = false;
   if (fm.tgs !== undefined) {
@@ -279,7 +280,7 @@ export function readSchemaNote(path: string, frontmatter: Record<string, unknown
 export function readSchema(path: string, frontmatter: Record<string, unknown> | null | undefined): { schema: TypeSchema; diagnostics: Diagnostic[] } {
   const diagnostics: Diagnostic[] = [];
   const raw = frontmatter?.schema;
-  const diag: Diag = (message, code = 'invalid-declaration') => diagnostics.push({ path, line: 0, column: 0, ...styledMessage(message), code });
+  const diag: Diag = (message, code = 'invalid-declaration') => diagnostics.push({ file: path, line: null, ...styledMessage(message), code });
   if (raw !== undefined && raw !== null && !isRecord(raw)) diag('`schema` must be a mapping');
   const schema = readTypeBlock(titleOf(path), path, isRecord(raw) ? raw : {}, true, diag, false);
   return { schema, diagnostics };
@@ -679,7 +680,7 @@ export function schemaSetFromNotes(notes: SchemaNote[]): SchemaSet {
   const set: SchemaSet = { schemas: new Map(), declared: new Map(), supertypes: new Map(), aliases: new Map(), edgeTypes: new Map(), prefixes: { ...BUILTIN_PREFIXES }, diagnostics: [] };
   const userPrefix = new Map<string, string>();
   const dup = (what: string, name: StyledText, first: string, path: string) =>
-    set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(st`${what} '${name}' is declared in both ${st.loc(first)} and ${st.loc(path)}; using ${st.loc(first)}`), code: 'duplicate-declaration' });
+    set.diagnostics.push({ file: path, line: null, ...styledMessage(st`${what} '${name}' is declared in both ${st.loc(first)} and ${st.loc(path)}; using ${st.loc(first)}`), code: 'duplicate-declaration' });
   const sorted = [...notes].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   for (const note of sorted) {
     set.diagnostics.push(...note.diagnostics);
@@ -706,7 +707,7 @@ export function schemaSetFromNotes(notes: SchemaNote[]): SchemaSet {
   // Aliases after every type is known, so a declared type name wins over an alias wherever it is declared.
   // @tg: implements:: [[architecture#^types-win]] {since: "0.33.0", reviewed: "fp:bd4c17e8e166"}
   const clash = (alias: string, type: string, prev: StyledText, prevPath: string, path: string) =>
-    set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(st`Alias '${st.type(alias)}' of type '${st.type(type)}' clashes with the ${prev} in ${st.loc(prevPath)}; using ${prevPath === path ? 'the first declaration' : st.loc(prevPath)}`), code: 'duplicate-declaration' });
+    set.diagnostics.push({ file: path, line: null, ...styledMessage(st`Alias '${st.type(alias)}' of type '${st.type(type)}' clashes with the ${prev} in ${st.loc(prevPath)}; using ${prevPath === path ? 'the first declaration' : st.loc(prevPath)}`), code: 'duplicate-declaration' });
   for (const note of sorted) {
     for (const t of note.types) {
       if (!t.aliases || set.schemas.get(t.type) !== t) continue;
@@ -728,7 +729,7 @@ export function schemaSetFromNotes(notes: SchemaNote[]): SchemaSet {
   const check = (uri: string | null, subject: StyledText, path: string) => {
     if (!uri) return;
     const r = expandIri(uri, set.prefixes);
-    if ('error' in r) set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(st`${subject} has uri '${st.propValue(uri)}': ${r.error}`), code: r.error.startsWith('unknown prefix') ? 'unknown-prefix' : 'invalid-declaration' });
+    if ('error' in r) set.diagnostics.push({ file: path, line: null, ...styledMessage(st`${subject} has uri '${st.propValue(uri)}': ${r.error}`), code: r.error.startsWith('unknown prefix') ? 'unknown-prefix' : 'invalid-declaration' });
   };
   for (const t of set.schemas.values()) {
     check(t.uri, st`Type '${st.type(t.type)}'`, t.path);
@@ -774,7 +775,7 @@ function resolveAliasReferences(set: SchemaSet): void {
     if (!names?.some((n) => set.aliases.has(n))) return names;
     for (const n of names) {
       const p = set.aliases.get(n);
-      if (p) set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(st`${where} names '${st.type(n)}', an alias of '${st.type(p)}'; use the primary name '${st.type(p)}'`), code: 'type-alias' });
+      if (p) set.diagnostics.push({ file: path, line: null, ...styledMessage(st`${where} names '${st.type(n)}', an alias of '${st.type(p)}'; use the primary name '${st.type(p)}'`), code: 'type-alias' });
     }
     return primaryTypes(names, set.aliases);
   };
@@ -789,7 +790,7 @@ function resolveAliasReferences(set: SchemaSet): void {
     const where = st`Type '${st.type(name)}'`;
     const fixedIs = t.is && fix(t.is, st`${where}: \`is\``, t.path);
     // `is` naming the type through one of its own aliases is a self-reference.
-    if (fixedIs && fixedIs.includes(name)) set.diagnostics.push({ path: t.path, line: 0, column: 0, ...styledMessage(st`${where}: \`is\` names the type itself`), code: 'inheritance-cycle' });
+    if (fixedIs && fixedIs.includes(name)) set.diagnostics.push({ file: t.path, line: null, ...styledMessage(st`${where}: \`is\` names the type itself`), code: 'inheritance-cycle' });
     const is = fixedIs?.filter((n) => n !== name);
     const edges = t.edges?.map((r) => {
       const targets = fix(r.targets, st`${where}: edge '${st.edge(r.type)}'`, t.path);
@@ -830,7 +831,7 @@ export function isKnownType(name: string, set: Pick<SchemaSet, 'declared'>): boo
 function checkTypeNames(set: SchemaSet): void {
   if (set.declared.size === 0) return;
   const check = (names: readonly string[] | null | undefined, path: string, where: StyledText) => {
-    for (const n of names ?? []) if (!isKnownType(n, set)) set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(st`${where} names '${st.type(n)}', which is not a declared type`), code: 'unknown-type' });
+    for (const n of names ?? []) if (!isKnownType(n, set)) set.diagnostics.push({ file: path, line: null, ...styledMessage(st`${where} names '${st.type(n)}', which is not a declared type`), code: 'unknown-type' });
   };
   const elements = (list: readonly ElementSchema[] | undefined, path: string, owner: StyledText) => {
     for (const el of list ?? []) {
@@ -858,7 +859,7 @@ function checkTypeNames(set: SchemaSet): void {
 // @tg: implements:: [[openspec:schema-notes#Inheritance diagnostics]]
 function resolveInheritance(set: SchemaSet): void {
   for (const [name, t] of set.schemas) set.declared.set(name, t);
-  const report = (t: TypeSchema, code: string, message: StyledText) => set.diagnostics.push({ path: t.path, line: 0, column: 0, ...styledMessage(st`Type '${st.type(t.type)}': ${message}`), code });
+  const report = (t: TypeSchema, code: string, message: StyledText) => set.diagnostics.push({ file: t.path, line: null, ...styledMessage(st`Type '${st.type(t.type)}': ${message}`), code });
   // Direct supertypes that may be used: declared and not the type itself. Abstract or not, any type can be a supertype.
   const bases = new Map<string, string[]>();
   for (const t of set.declared.values()) {
@@ -974,7 +975,7 @@ export function concreteTypes(set: Pick<SchemaSet, 'schemas'>): TypeSchema[] {
 // @tg: implements:: [[openspec:schema-notes#Inverse edge declarations]]
 function checkInverses(set: SchemaSet): void {
   const claimed = new Map<string, EdgeTypeSchema>();
-  const report = (path: string, message: StyledText, code: string) => set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(message), code });
+  const report = (path: string, message: StyledText, code: string) => set.diagnostics.push({ file: path, line: null, ...styledMessage(message), code });
   const drop = (e: EdgeTypeSchema, message: StyledText) => {
     report(e.path, st`Edge type '${st.edge(e.type)}': ${message}; inverseEdge ignored`, 'inverse-conflict');
     const copy: EdgeTypeSchema = { ...e };
@@ -1069,7 +1070,8 @@ const show = (v: unknown) => (typeof v === 'string' ? v : JSON.stringify(v));
 export function validateSchemas(graph: Graph, set: SchemaSet): Diagnostic[] {
   const out: Diagnostic[] = [];
   if (set.schemas.size === 0 && set.edgeTypes.size === 0) return out;
-  const at = (path: string, line: number, code: string, message: StyledText) => out.push({ path, line, column: 0, ...styledMessage(message), code });
+  // `line` is 0-based as edges carry it; 0 is the frontmatter or the whole note, which a finding gives no line.
+  const at = (path: string, line: number, code: string, message: StyledText) => out.push({ file: path, line: line > 0 ? line + 1 : null, ...styledMessage(message), code });
   const types = (names: readonly string[], separator?: string) => st.join(names.map(st.type), separator);
   const sem = edgeSemantics(set);
   // Endpoints, properties and counts are checked on the canonical edges; which names a note may write, on the edges as written.

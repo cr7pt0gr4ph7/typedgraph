@@ -25,7 +25,7 @@ interface Json {
   ok: boolean;
   notes: number;
   counts: { error: number; warning: number };
-  findings: { code: string; severity: string; path: string; line: number | null; message: string }[];
+  findings: { code: string; severity: string; file: string; line: number | null; message: string }[];
 }
 const json = (out: string) => JSON.parse(out) as Json;
 
@@ -78,7 +78,7 @@ describe('tg validate', () => {
     expect(res.code).toBe(1);
     const r = json(res.out);
     expect(r.ok).toBe(false);
-    expect(r.findings.map((f) => [f.code, f.severity, f.path, f.line])).toEqual([
+    expect(r.findings.map((f) => [f.code, f.severity, f.file, f.line])).toEqual([
       ['missing-ontology', 'error', 'Types', null],
       ['edge-syntax', 'warning', 'Alice.md', 4],
       ['embed', 'warning', 'Alice.md', 6],
@@ -100,12 +100,12 @@ describe('tg validate', () => {
     expect(text.out).toContain('1 error and 0 warnings');
     expect((await tg(v, 'validate', '--schema-only')).code).toBe(1);
     const other = json((await tg(folder({ 'Types/Person.md': PERSON }), 'validate', '--json', '--schema-folder', 'Schemas')).out);
-    expect(other.findings.map((f) => [f.code, f.path])).toEqual([['missing-ontology', 'Schemas']]);
+    expect(other.findings.map((f) => [f.code, f.file])).toEqual([['missing-ontology', 'Schemas']]);
     // Notes without frontmatter, or whose frontmatter does not parse as a YAML mapping, are no schema notes.
     const unreadable = folder({ 'Types/plain.md': '# Notes\n', 'Types/broken.md': '---\nschemas: [unclosed\n---\n', 'Types/list.md': '---\n- a\n---\n' });
     expect(json((await tg(unreadable, 'validate', '--json')).out).findings[0]).toMatchObject({
       code: 'missing-ontology',
-      path: 'Types',
+      file: 'Types',
       message: 'No ontology declared: Types/ has 3 markdown notes, but none of them is a schema note: broken.md has frontmatter that is not valid YAML, list.md has frontmatter that is not a YAML mapping, plain.md has no frontmatter. A schema note declares its types in YAML frontmatter: fix the notes meant as schema notes, or run tg init to install one of the packaged ontologies.',
     });
     expect(json((await tg(folder({ 'Types/plain.md': '# Notes\n', 'Types/Person.md': PERSON }), 'validate', '--json')).out).findings.map((f) => f.code)).not.toContain('missing-ontology');
@@ -115,13 +115,13 @@ describe('tg validate', () => {
   // @lat: [[tests/tg-validate#Finding codes]]
   // @tg: verifies:: [[openspec:tg-validate#Finding codes and severities#Code on every finding]]
   // @tg: verifies:: [[openspec:tg-validate#Finding codes and severities#Declaration error]]
-  it('gives every finding a code, a severity, a path and a 1-based line', async () => {
+  it('gives every finding a code, a severity, a file and a 1-based line', async () => {
     const r = json((await tg(people(), 'validate', '--json')).out);
-    expect(r.findings[0]).toEqual({ code: 'edge-not-allowed', severity: 'warning', path: 'Alice.md', line: 7, message: expect.stringContaining('owns') });
+    expect(r.findings[0]).toEqual({ code: 'edge-not-allowed', severity: 'warning', file: 'Alice.md', line: 7, message: expect.stringContaining('owns') });
     const bad = folder({ 'Types/Thing.md': '---\nschema:\n  edges: 5\n---\n' });
     const d = await tg(bad, 'validate', '--json');
     expect(d.code).toBe(1);
-    expect(json(d.out).findings).toEqual([{ code: 'invalid-declaration', severity: 'error', path: 'Types/Thing.md', line: null, message: expect.any(String) }]);
+    expect(json(d.out).findings).toEqual([{ code: 'invalid-declaration', severity: 'error', file: 'Types/Thing.md', line: null, message: expect.any(String) }]);
   });
 
   // @tg: verifies:: [[tests/tg-validate#Exit codes]] {since: "2026-10-09", level: unit}
@@ -167,7 +167,7 @@ describe('tg validate', () => {
       'Alice.md': 'knows:: [[Bob]] {since: }\n',
     });
     const s = json((await tg(dup, 'validate', '--json', '--schema-only')).out);
-    expect(s.findings.map((f) => [f.code, f.path])).toEqual([['duplicate-declaration', 'Types/B.md']]);
+    expect(s.findings.map((f) => [f.code, f.file])).toEqual([['duplicate-declaration', 'Types/B.md']]);
   });
 
   // @tg: verifies:: [[tests/tg-validate#Frontmatter edges flag]] {since: "2026-10-13", level: unit}
@@ -181,7 +181,7 @@ describe('tg validate', () => {
     });
     expect(json((await tg(v, 'validate', '--json')).out).findings).toEqual([]);
     const f = json((await tg(v, 'validate', '--json', '--frontmatter-edges')).out).findings;
-    expect(f.map((x) => [x.code, x.path])).toEqual([['wrong-target-type', 'Bad.md']]);
+    expect(f.map((x) => [x.code, x.file])).toEqual([['wrong-target-type', 'Bad.md']]);
   });
 
   // @lat: [[tests/tg-validate#Frontmatter edges from the config]]
@@ -239,7 +239,7 @@ describe('inverse edges', () => {
     });
     const r = await tg(dir, 'validate', '--json');
     expect(r.code).toBe(1);
-    expect(json(r.out).findings.map((f) => [f.code, f.severity, f.path])).toEqual([
+    expect(json(r.out).findings.map((f) => [f.code, f.severity, f.file])).toEqual([
       ['inverse-mismatch', 'warning', 'Acme.md'],
       ['missing-inverse', 'warning', 'Bob.md'],
       ['inverse-conflict', 'error', 'Types/Edges.md'],
@@ -261,7 +261,7 @@ it('reports edge type and inverse names no edge line can carry as invalid-name w
   });
   const r = await tg(dir, 'validate', '--json');
   expect(r.code).toBe(0);
-  expect(json(r.out).findings.map((f) => [f.code, f.severity, f.path])).toEqual([
+  expect(json(r.out).findings.map((f) => [f.code, f.severity, f.file])).toEqual([
     ['invalid-name', 'warning', 'Types/Edges.md'],
     ['invalid-name', 'warning', 'Types/Edges.md'],
   ]);
@@ -281,7 +281,7 @@ it('reports invalid YAML once per note, for Markdown and AsciiDoc alike', async 
   const r = await tg(dir, 'validate', '--json', '--ignore', 'missing-ontology');
   expect(r.code).toBe(0);
   const found = json(r.out).findings.filter((f) => f.code === 'frontmatter-yaml');
-  expect(found.map((f) => [f.path, f.severity])).toEqual([
+  expect(found.map((f) => [f.file, f.severity])).toEqual([
     ['Broken.md', 'warning'],
     ['ch.adoc', 'warning'],
     ['List.md', 'warning'],

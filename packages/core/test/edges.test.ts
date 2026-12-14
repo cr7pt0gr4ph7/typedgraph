@@ -68,7 +68,7 @@ describe('edge parsing', () => {
     expect(edges).toHaveLength(1);
     expect(edges[0]).toMatchObject({ type: 'knows', target: 'Bob', props: {} });
     expect(diagnostics).toHaveLength(1);
-    expect(diagnostics[0]).toMatchObject({ path: 'Alice.md', line: 1 });
+    expect(diagnostics[0]).toMatchObject({ file: 'Alice.md', line: 2 });
     expect(diagnostics[0]!.message).toMatch(/Malformed edge property block/);
   });
 

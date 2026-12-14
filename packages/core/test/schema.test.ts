@@ -83,7 +83,7 @@ describe('schema notes', () => {
   it('treats an unknown kind as text and reports it', () => {
     const r = readSchema('Types/Person.md', { schema: { properties: { mood: { kind: 'emotion' } } } });
     expect(r.schema.properties[0]!.kind).toBe('text');
-    expect(withoutStyles(r.diagnostics)).toEqual([{ path: 'Types/Person.md', line: 0, column: 0, message: "Property 'mood' has unknown kind 'emotion'; treated as text", code: 'unknown-kind' }]);
+    expect(withoutStyles(r.diagnostics)).toEqual([{ file: 'Types/Person.md', line: null, message: "Property 'mood' has unknown kind 'emotion'; treated as text", code: 'unknown-kind' }]);
   });
 
   // @tg: verifies:: [[tests/schema-notes#Disallowed edge reported]] {since: "2026-10-03", level: unit}
@@ -99,7 +99,7 @@ describe('schema notes', () => {
     ]);
     const diags = validateSchemas(graph, schemasFromGraph(graph, 'Types/'));
     expect(withoutStyles(diags)).toEqual([
-      { path: 'Alice.md', line: 1, column: 0, message: "Edge type 'owns' is not allowed for Person (allowed: knows, worksAt)", code: 'edge-not-allowed' },
+      { file: 'Alice.md', line: 2, message: "Edge type 'owns' is not allowed for Person (allowed: knows, worksAt)", code: 'edge-not-allowed' },
     ]);
   });
 
@@ -109,7 +109,7 @@ describe('schema notes', () => {
   it('reports a missing required property but keeps the node', () => {
     const graph = vault([person({ properties: { born: { kind: 'date', required: true } } }), { path: 'Alice.md', text: '', frontmatter: { type: 'Person' } }]);
     const diags = validateSchemas(graph, schemasFromGraph(graph, 'Types/'));
-    expect(withoutStyles(diags)).toEqual([{ path: 'Alice.md', line: 0, column: 0, message: "Missing required property 'born' for type Person", code: 'missing-property' }]);
+    expect(withoutStyles(diags)).toEqual([{ file: 'Alice.md', line: null, message: "Missing required property 'born' for type Person", code: 'missing-property' }]);
     expect(graph.node('Alice.md')).toBeDefined();
   });
 
@@ -234,7 +234,7 @@ describe('typed graph schema (TGS) declarations', () => {
     ]);
     const set = schemasFromGraph(graph, 'Types/');
     expect(set.schemas.get('Person')!.path).toBe('Types/A.md');
-    expect(withoutStyles(set.diagnostics)).toEqual([{ path: 'Types/B.md', line: 0, column: 0, message: "Type 'Person' is declared in both Types/A.md and Types/B.md; using Types/A.md", code: 'duplicate-declaration' }]);
+    expect(withoutStyles(set.diagnostics)).toEqual([{ file: 'Types/B.md', line: null, message: "Type 'Person' is declared in both Types/A.md and Types/B.md; using Types/A.md", code: 'duplicate-declaration' }]);
   });
 
   // @tg: verifies:: [[tests/schema-notes#Identifiers expanded]] {since: "2026-10-06", level: unit}
@@ -252,7 +252,7 @@ describe('typed graph schema (TGS) declarations', () => {
     const set = schemasFromGraph(graph, 'Types/');
     expect(set.prefixes.ex).toBe('https://example.org/');
     expect(expandIri('owl:Thing', set.prefixes)).toEqual({ iri: 'http://www.w3.org/2002/07/owl#Thing' });
-    expect(withoutStyles(set.diagnostics)).toEqual([{ path: 'Types/Org.md', line: 0, column: 0, message: "Type 'Other' has uri 'zz:Other': unknown prefix 'zz'", code: 'unknown-prefix' }]);
+    expect(withoutStyles(set.diagnostics)).toEqual([{ file: 'Types/Org.md', line: null, message: "Type 'Other' has uri 'zz:Other': unknown prefix 'zz'", code: 'unknown-prefix' }]);
   });
 
   // @tg: verifies:: [[tests/schema-notes#TGS version handling]] {since: "2026-10-06", level: unit}
@@ -291,12 +291,12 @@ describe('TGS validation', () => {
       note('Alice.md', { type: 'Person', status: 'retired', nick: ['a', 'b'] }, 'worksAt:: [[Acme]] {role: dev}\nworksAt:: [[Beta]] {role: dev}'),
       note('Bob.md', { type: 'Person', status: 'active' }),
     ]);
-    const msgs = validateSchemas(graph, schemasFromGraph(graph, 'Types/')).map((d) => `${d.path}:${d.line} ${d.message}`);
+    const msgs = validateSchemas(graph, schemasFromGraph(graph, 'Types/')).map((d) => `${d.file}:${d.line} ${d.message}`);
     expect(msgs).toEqual([
-      "Alice.md:0 Property 'status' value 'retired' is not one of: active, alumni",
-      "Alice.md:0 Property 'nick' holds a list but is not declared many for type Person",
-      'Alice.md:1 Edge type \'worksAt\' allows one edge for Person, found 2',
-      "Bob.md:0 Missing required edge 'worksAt' for type Person",
+      "Alice.md:null Property 'status' value 'retired' is not one of: active, alumni",
+      "Alice.md:null Property 'nick' holds a list but is not declared many for type Person",
+      'Alice.md:2 Edge type \'worksAt\' allows one edge for Person, found 2',
+      "Bob.md:null Missing required edge 'worksAt' for type Person",
     ]);
   });
 
@@ -313,8 +313,8 @@ describe('TGS validation', () => {
     ]);
     const diags = validateSchemas(graph, schemasFromGraph(graph, 'Types/'));
     expect(withoutStyles(diags)).toEqual([
-      { path: 'Alice.md', line: 0, column: 0, message: "Missing required property 'role' on edge 'worksAt'", code: 'missing-edge-property' },
-      { path: 'Carol.md', line: 0, column: 0, message: "Edge property 'role' value 'cto' is not one of: dev, ops", code: 'edge-value-not-allowed' },
+      { file: 'Alice.md', line: null, message: "Missing required property 'role' on edge 'worksAt'", code: 'missing-edge-property' },
+      { file: 'Carol.md', line: null, message: "Edge property 'role' value 'cto' is not one of: dev, ops", code: 'edge-value-not-allowed' },
     ]);
     expect(graph.edges().next().value).toBeDefined();
   });
@@ -330,7 +330,7 @@ describe('TGS validation', () => {
       note('Alice at Acme.md', { type: 'edge', from: '[[Alice]]', to: '[[Acme]]', edgeType: 'worksAt', since: 2020 }),
     ]);
     expect(withoutStyles(validateSchemas(graph, schemasFromGraph(graph, 'Types/')))).toEqual([
-      { path: 'Alice at Acme.md', line: 0, column: 0, message: "Missing required property 'role' on edge 'worksAt'", code: 'missing-edge-property' },
+      { file: 'Alice at Acme.md', line: null, message: "Missing required property 'role' on edge 'worksAt'", code: 'missing-edge-property' },
     ]);
   });
 
@@ -346,10 +346,10 @@ describe('TGS validation', () => {
       note('Alice.md', { type: 'Person' }, 'worksAt:: [[Bob]] {role: dev}'),
       note('Acme.md', { type: 'Company' }, 'worksAt:: [[Bob]] {role: dev}'),
     ]);
-    const msgs = validateSchemas(graph, schemasFromGraph(graph, 'Types/')).map((d) => `${d.path}:${d.line} ${d.message}`);
+    const msgs = validateSchemas(graph, schemasFromGraph(graph, 'Types/')).map((d) => `${d.file}:${d.line} ${d.message}`);
     expect(msgs).toEqual([
-      "Alice.md:0 Edge 'worksAt' expects target type Company, found Person",
-      "Acme.md:0 Edge 'worksAt' expects source type Person, found Company",
+      "Alice.md:null Edge 'worksAt' expects target type Company, found Person",
+      "Acme.md:null Edge 'worksAt' expects source type Person, found Company",
     ]);
   });
 });

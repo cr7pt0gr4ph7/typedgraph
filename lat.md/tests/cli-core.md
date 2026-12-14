@@ -510,6 +510,10 @@ Review findings are styled as drift's, and the verdict `Nothing blocks` is yello
 
 `formatMessage` styles each styled piece of a message (built with `st`) by its style key and highlights links in the plain runs; without color, or when the parts do not spell the message, it prints the plain message.
 
+## Finding shape
+
+The `--json` findings of `check`, `ontology check`, `okf check` and `validate` all carry `code`, `severity`, `file`, `line` and `message`, and none `kind` or `path`, as [[cli#Findings]] describes.
+
 ## Color themes
 
 How `--theme` picks the styles of the colored output, described in [[cli#Color output]].

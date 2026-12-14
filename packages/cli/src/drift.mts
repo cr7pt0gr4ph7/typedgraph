@@ -1,5 +1,6 @@
 import { FINGERPRINT, formatProps, scanFile, sha256Hex, symbolFingerprint, type Annotation, type AnnotationEdge, type Graph } from '@typedgraph/core';
 import { z } from 'zod';
+import { diagnosticShape } from './finding-schema.mjs';
 import { blameFile, diffChanges, GitError, isWorkTree, mergeBase, shallowCommits, WORKING_TREE, type FileChange, type LineOrigin, type LineRange } from './git.mjs';
 import { annotationSymbol, intentGraph, isSection, resolveAnnotationTarget } from './intent.mjs';
 import type { Project } from './project.mjs';
@@ -20,12 +21,11 @@ export const DRIFT_RULES: Record<DriftCode, string> = {
 };
 
 const finding = z.object({
+  ...diagnosticShape,
   code: z.enum(DRIFT_CODES),
   severity: z.enum(['error', 'warning']),
-  message: z.string(),
   /** Where to act: the annotation line for code edges, the edge line for doc edges. */
   file: z.string().nullable(),
-  line: z.number().nullable(),
   source: z.string(),
   target: z.string(),
   /** The newest commit on the source and target side, or `working tree`; null for checks without history. */

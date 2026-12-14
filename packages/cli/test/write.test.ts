@@ -224,7 +224,7 @@ describe('tg record and tg link', () => {
       const { code, r } = await json(dir, 'link', 'concepts#Ledger', 'supersedes', 'decisions#Long-lived sessions', '--write');
       expect(code).toBe(1);
       expect(r.applied).toBe(false);
-      expect(r.findings.map((f) => f.kind)).toEqual(['wrong-source']);
+      expect(r.findings.map((f) => f.code)).toEqual(['wrong-source']);
       expect(read(dir, 'lat.md/concepts.md')).toBe(before);
     });
 
@@ -248,8 +248,8 @@ describe('tg record and tg link', () => {
 
     it('reports an undeclared type and a title already in the file', async () => {
       const dir = project();
-      expect((await json(dir, 'record', 'Widget', '--title', 'W', '--summary', 'S.', '--file', 'lat.md/widgets.md')).r.findings.map((f) => f.kind)).toContain('unknown-type');
-      expect((await json(dir, 'record', 'Decision', '--title', 'Long-lived sessions', '--summary', 'Again.')).r.findings.map((f) => f.kind)).toEqual(['duplicate-title']);
+      expect((await json(dir, 'record', 'Widget', '--title', 'W', '--summary', 'S.', '--file', 'lat.md/widgets.md')).r.findings.map((f) => f.code)).toContain('unknown-type');
+      expect((await json(dir, 'record', 'Decision', '--title', 'Long-lived sessions', '--summary', 'Again.')).r.findings.map((f) => f.code)).toEqual(['duplicate-title']);
     });
   });
 
@@ -271,7 +271,7 @@ describe('tg record and tg link', () => {
       const dir = project();
       const { code, r } = await json(dir, ...RECORD, '--body', 'Why.\n\n- supersedes:: [[constraints#Session limit]]', '--write');
       expect(code).toBe(1);
-      expect(r.findings.map((f) => f.kind)).toEqual(['wrong-target']);
+      expect(r.findings.map((f) => f.code)).toEqual(['wrong-target']);
       expect(r.added.map((e) => e.type)).toEqual(['supersedes']);
       expect(read(dir, 'lat.md/decisions.md')).toBe(DECISIONS);
     });

@@ -86,7 +86,7 @@ function declarations(set: SchemaSet) {
 
 const diagnosticsOf = (ds: Diagnostic[]) =>
   ds
-    .map((d) => ({ path: d.path, line: d.line ? d.line + 1 : null, diagnostic: d.code }))
+    .map((d) => ({ path: d.file, line: d.line, diagnostic: d.code }))
     .sort((a, b) => `${a.path}:${String(a.line).padStart(5, '0')}:${a.diagnostic}`.localeCompare(`${b.path}:${String(b.line).padStart(5, '0')}:${b.diagnostic}`));
 
 const cases = readdirSync(join(SPEC, 'examples')).sort();

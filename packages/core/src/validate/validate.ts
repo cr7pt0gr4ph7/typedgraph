@@ -1,6 +1,5 @@
-import type { StyledPart } from '../styling.js';
 import type { YamlParser } from '../asciidoc/meta.js';
-import type { Diagnostic } from '../edges/parse.js';
+import { compareDiagnostics, type Diagnostic, type Finding, type Severity } from '../messages/diagnostic.js';
 import { EmbedIndex } from '../embeds/embeds.js';
 import { Graph, type NoteInput } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
@@ -9,26 +8,9 @@ import { splitFrontmatter } from '../schema/frontmatter.js';
 import { styleSourcesFromSchemas, type IconCheck } from '../style/style.js';
 import { noteDocumentDiagnostics } from '../elements/validate.js';
 
-export type Severity = 'error' | 'warning';
-
-/** A diagnostic with a stable code, a severity and a 1-based line, for `tg validate` and CI. */
-export interface VaultFinding {
-  code: string;
-  severity: Severity;
-  /** Vault-relative note path, or null for a finding about plugin settings. */
-  path: string | null;
-  /** 1-based line, or null for a note-level finding. */
-  line: number | null;
-  message: string;
-  /** `message` as styled pieces, for colored output; absent for plain messages. */
-  messageParts?: StyledPart[];
-}
 
 /** Declaration problems and a missing ontology make the schema unusable; everything else is advisory. */
 const ERROR_CODES = new Set(['invalid-declaration', 'unsupported-version', 'duplicate-declaration', 'unknown-base-type', 'inheritance-cycle', 'property-conflict', 'abstract-type', 'inverse-conflict', 'missing-ontology']);
-
-/** Codes whose line always points into the note body, even line 0. */
-const LINE_CODES = new Set(['edge-syntax', 'embed', 'annotation', 'lat-link', 'ambiguous-link', 'adoc-include', 'adoc-visible-edge', 'too-many-elements', 'missing-attribute', 'attribute-value-not-allowed', 'unclosed-element']);
 
 /** Severity of a finding code; unknown codes are warnings. */
 // @tg: implements:: [[openspec:tg-validate#Finding codes and severities]]
@@ -36,18 +18,10 @@ export function severityOf(code: string): Severity {
   return ERROR_CODES.has(code) ? 'error' : 'warning';
 }
 
-/** Turn diagnostics into findings sorted by path, line and code. */
+/** Gives diagnostics the severity of their code, sorted by path, line and code. */
 // @tg: implements:: [[openspec:tg-validate#Finding codes and severities]]
-export function toFindings(diagnostics: readonly Diagnostic[]): VaultFinding[] {
-  return diagnostics
-    .map((d): VaultFinding => {
-      const code = d.code ?? 'invalid-declaration';
-      return { code, severity: severityOf(code), path: d.path, line: d.line > 0 || LINE_CODES.has(code) ? d.line + 1 : null, message: d.message, ...(d.messageParts ? { messageParts: d.messageParts } : {}) };
-    })
-    .sort(
-      (a, b) =>
-        (a.path ?? '').localeCompare(b.path ?? '') || (a.line ?? 0) - (b.line ?? 0) || a.code.localeCompare(b.code) || a.message.localeCompare(b.message),
-    );
+export function toFindings(diagnostics: readonly Diagnostic[]): Finding[] {
+  return diagnostics.map((d): Finding => ({ ...d, severity: severityOf(d.code) })).sort(compareDiagnostics);
 }
 
 /** Finding code when the schema folder gives no schema notes, so there is no ontology to validate against. */
@@ -97,10 +71,10 @@ export function isSchemaNote(note: Pick<NoteInput, 'path' | 'frontmatter' | 'fro
  */
 // @tg: implements:: [[openspec:tg-validate#Missing ontology]]
 // @tg: implements:: [[cli#Code ontology#Schema folder required]] {since: "2026-12-08"}
-function missingOntologyFinding(notes: readonly NoteInput[], folder: string): VaultFinding | null {
+function missingOntologyFinding(notes: readonly NoteInput[], folder: string): Finding | null {
   if (notes.some((n) => isSchemaNote(n, folder))) return null;
   const markdown = notes.filter((n) => isSchemaPath(n.path, folder));
-  return { code: MISSING_ONTOLOGY, severity: severityOf(MISSING_ONTOLOGY), path: normalizeFolder(folder).replace(/\/$/, '') || '.', line: null, message: noOntologyMessage(folder, markdown) };
+  return { code: MISSING_ONTOLOGY, severity: severityOf(MISSING_ONTOLOGY), file: normalizeFolder(folder).replace(/\/$/, '') || '.', line: null, message: noOntologyMessage(folder, markdown) };
 }
 
 export interface DiagnosticSources {
@@ -142,13 +116,13 @@ export interface ValidateOptions {
 // @tg: implements:: [[openspec:tg-validate#Validate a vault]] {reviewed: "fp:093c7664f3b5"}
 // @tg: implements:: [[openspec:tg-validate#Selecting findings]] {reviewed: "fp:093c7664f3b5"}
 // @tg: implements:: [[openspec:tg-validate#Missing ontology]]
-export function validateVault(notes: readonly NoteInput[], options: ValidateOptions = {}): VaultFinding[] {
+export function validateVault(notes: readonly NoteInput[], options: ValidateOptions = {}): Finding[] {
   const folder = options.schemaFolder ?? DEFAULT_SCHEMA_FOLDER;
   const missing = missingOntologyFinding(notes, folder);
   return missing ? [missing, ...vaultFindings(notes, folder, options)] : vaultFindings(notes, folder, options);
 }
 
-function vaultFindings(notes: readonly NoteInput[], folder: string, options: ValidateOptions): VaultFinding[] {
+function vaultFindings(notes: readonly NoteInput[], folder: string, options: ValidateOptions): Finding[] {
   if (options.schemaOnly) {
     const schemaNotes = notes.filter((n) => isSchemaPath(n.path, folder)).map((n) => readSchemaNote(n.path, n.frontmatter));
     return toFindings(schemaSetFromNotes(schemaNotes).diagnostics);
