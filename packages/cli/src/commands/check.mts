@@ -81,7 +81,7 @@ export const check = command({
     const stats = Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([e, n]) => `${n} ${e}`).join(', ');
     const lines = [fmt.summary(`Scanned ${stats} in ${elapsed < 1000 ? `${elapsed}ms` : `${(elapsed / 1000).toFixed(1)}s`}`)];
     // lat.md's layout: errors as a list, warnings and infos labeled with their severity.
-    for (const f of findings) lines.push('', formatDiagnostic(fmt, { ...f, messageParts: undefined }, { layout: 'list' }));
+    for (const f of findings) lines.push('', formatDiagnostic(fmt, f, { layout: 'list' }));
     // Note warnings tell the author what will not become an edge, so they always print; annotation warnings need --verbose.
     for (const w of [...notes.warnings, ...evidence, ...(ctx.verbose ? annotationWarnings : [])]) lines.push('', formatDiagnostic(fmt, w, { layout: 'labeled' }));
     if (findings.length) {

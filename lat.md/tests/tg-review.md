@@ -26,6 +26,10 @@ A `decided_by` to a person whose handle is not among `--approvers` is an error t
 
 A person without a handle is `decided-by-no-handle`; a section with only `proposed_by` is listed as proposed.
 
+## Styled findings
+
+Approval findings style the sections in `link`, the handles in `cliEnum` and `--approvers` in `cliFlag`; drift findings keep their styles in the review.
+
 ## Handles
 
 The handle is the first `@login` of the leading paragraph, lower-cased; e-mail addresses, code spans and wiki links are skipped.

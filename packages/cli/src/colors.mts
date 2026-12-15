@@ -247,6 +247,27 @@ export function formatLocation(fmt: Formatter<StyleOptions>, file: string, line?
  * A finding's message: its styled pieces in their styles when the finding has `messageParts`, `[[links]]` highlighted
  * in the plain runs. Falls back to the plain message when the parts are absent or do not spell it.
  */
+/**
+ * The styled pieces of a message split at its line breaks, one list per line, for layouts that indent the lines after
+ * the first. Undefined when there are none, or when a styled piece spans a line break or the lines do not number `count`.
+ */
+function partLines(parts: readonly StyledPart[] | undefined, count: number): StyledPart[][] | undefined {
+  if (!parts) return undefined;
+  const lines: StyledPart[][] = [[]];
+  for (const p of parts) {
+    if (typeof p !== 'string') {
+      if (p[1].includes('\n')) return undefined;
+      lines.at(-1)!.push(p);
+      continue;
+    }
+    p.split('\n').forEach((t, i) => {
+      if (i) lines.push([]);
+      if (t) lines.at(-1)!.push(t);
+    });
+  }
+  return lines.length === count ? lines : undefined;
+}
+
 export function formatMessage(fmt: Formatter<StyleOptions>, message: string, parts?: readonly StyledPart[]): string {
   if (!parts || parts.map((p) => (typeof p === 'string' ? p : p[1])).join('') !== message) return highlightLinks(fmt, message);
   return parts.map((p) => (typeof p === 'string' ? highlightLinks(fmt, p) : fmt[p[0]](p[1]))).join('');
@@ -301,8 +322,11 @@ export type FindingLayout = { layout: 'severity'; nullFile?: string } | { layout
 export function formatDiagnostic(fmt: Formatter<StyleOptions>, f: Diagnostic, layout: FindingLayout = { layout: 'severity' }): string {
   if (layout.layout === 'list') {
     const [first, ...rest] = f.message.split('\n');
-    const parts = rest.length ? undefined : f.messageParts;
-    return [`${layout.bullet ?? '- '}${formatFinding(fmt, f.file ?? '', f.line, first!, parts)}`, ...rest.map((l) => `  ${highlightLinks(fmt, l)}`)].join('\n');
+    const parts = partLines(f.messageParts, rest.length + 1);
+    return [
+      `${layout.bullet ?? '- '}${formatFinding(fmt, f.file ?? '', f.line, first!, parts?.[0])}`,
+      ...rest.map((l, i) => `  ${formatMessage(fmt, l, parts?.[i + 1])}`),
+    ].join('\n');
   }
   if (layout.layout === 'labeled') return `${formatSeverity(fmt, f.severity ?? 'warning')} ${formatFinding(fmt, f.file ?? '', f.line, f.message, f.messageParts)}`;
   const file = f.file ?? layout.nullFile;

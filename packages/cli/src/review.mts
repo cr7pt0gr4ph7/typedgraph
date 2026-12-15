@@ -1,4 +1,4 @@
-import { specEntries, traceRequirements, type Graph, type RequirementTrace } from '@typedgraph/core';
+import { specEntries, st, styledMessage, traceRequirements, type Graph, type RequirementTrace, type StyledPart } from '@typedgraph/core';
 import { z } from 'zod';
 import { diagnosticShape } from './finding-schema.mjs';
 import { computeDrift, DRIFT_CODES, type Drift } from './drift.mjs';
@@ -50,8 +50,9 @@ export const reviewShape = {
   skipped: z.number(),
 };
 export const reviewSchema = z.object(reviewShape);
-export type Review = z.infer<typeof reviewSchema>;
-export type ReviewFinding = z.infer<typeof finding>;
+/** A finding of `tg review`: the `--json` shape, plus the styled pieces of its message, which `--json` leaves out. */
+export type ReviewFinding = z.infer<typeof finding> & { messageParts?: StyledPart[] };
+export type Review = Omit<z.infer<typeof reviewSchema>, 'findings'> & { findings: ReviewFinding[] };
 
 export class ReviewInputError extends Error {}
 
@@ -101,12 +102,12 @@ function approvals(project: Project, graph: Graph, added: DocEdge[], approvers: 
     const handle = handleOf(project.index().section(e.target)?.firstParagraph ?? '');
     const at = { file: e.file, line: e.line, source: e.source, target: e.target };
     if (handle === null) {
-      findings.push({ code: 'decided-by-no-handle', severity: 'warning', message: `${who} decides ${e.source}, but their section names no @login in its first sentence, so no approval can be checked`, ...at });
+      findings.push({ code: 'decided-by-no-handle', severity: 'warning', ...styledMessage(st`${st.link(who)} decides ${st.link(e.source)}, but their section names no ${st.value('@login')} in its first sentence, so no approval can be checked`), ...at });
     } else if (!approvers || !approvers.includes(handle)) {
       const message = approvers
-        ? `${e.source} is decided by ${who} (@${handle}), who has not approved this change${approvers.length ? ` (approved by ${approvers.map((a) => `@${a}`).join(', ')})` : ''}`
-        : `${e.source} is decided by ${who} (@${handle}); pass --approvers to check that they approved this change`;
-      findings.push({ code: 'decided-by-unapproved', severity: approvers ? 'error' : 'warning', message, ...at });
+        ? st`${st.link(e.source)} is decided by ${st.link(who)} (${st.value(`@${handle}`)}), who has not approved this change${approvers.length ? st` (approved by ${st.join(approvers.map((a) => st.value(`@${a}`)))})` : ''}`
+        : st`${st.link(e.source)} is decided by ${st.link(who)} (${st.value(`@${handle}`)}); pass ${st.flag('--approvers')} to check that they approved this change`;
+      findings.push({ code: 'decided-by-unapproved', severity: approvers ? 'error' : 'warning', ...styledMessage(message), ...at });
     }
   }
   const decided = new Set([...graph.edges()].filter((e) => e.type === 'decided_by' && e.sign > 0).map((e) => e.source));
@@ -182,7 +183,7 @@ export async function computeReview(project: Project, opts: ReviewOptions): Prom
   const people = approvals(project, graph, edges.added, approvers);
 
   const findings: ReviewFinding[] = [
-    ...drift.findings.map((f) => ({ code: f.code, severity: f.severity, message: f.message, file: f.file, line: f.line, source: f.source, target: f.target })),
+    ...drift.findings.map((f): ReviewFinding => ({ code: f.code, severity: f.severity, message: f.message, messageParts: f.messageParts, file: f.file, line: f.line, source: f.source, target: f.target })),
     ...people.findings,
     // Only a requirement left without code blocks; a decision or section left without it is worth a look.
     ...impact.lost

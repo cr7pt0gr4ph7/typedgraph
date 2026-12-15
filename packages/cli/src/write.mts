@@ -23,9 +23,12 @@ import {
   pluralFileStem,
   sectionBlock,
   shapeTemplate,
+  st,
+  styledMessage,
   type Graph,
   type Props,
   type Section,
+  type StyledPart,
 } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
 import { z } from 'zod';
@@ -59,8 +62,9 @@ export const writeShape = {
   findings: z.array(findingOut),
 };
 export const writeSchema = z.object(writeShape);
-export type WriteResult = z.infer<typeof writeSchema>;
-type Finding = z.infer<typeof findingOut>;
+/** A finding of `tg record` and `tg link`: the `--json` shape, plus the styled pieces of its message, which `--json` leaves out. */
+type Finding = z.infer<typeof findingOut> & { messageParts?: StyledPart[] };
+export type WriteResult = Omit<z.infer<typeof writeSchema>, 'findings'> & { findings: Finding[] };
 
 /** Bad input: exit 2, nothing written. */
 export class WriteInputError extends Error {}
@@ -249,14 +253,14 @@ export function planRecord(project: Project, o: RecordOptions): Plan {
   const path = placeRecord(project, type, o.file);
   checkScope(project, path);
   const findings: Finding[] = [];
-  if (!isKnownType(type, project.schemas())) findings.push({ code: 'unknown-type', severity: 'error', file: path, line: 1, message: `type '${type}' is not in the ontology; run tg ontology to see the declared types` });
+  if (!isKnownType(type, project.schemas())) findings.push({ code: 'unknown-type', severity: 'error', file: path, line: 1, ...styledMessage(st`type '${st.type(type)}' is not in the ontology; run ${st.cmd('tg ontology')} to see the declared types`) });
 
   const before = project.text(path);
   const sections = before === null ? [] : parseMarkdown(path, before).flat;
   const depths = sections.map((s) => s.depth).filter((d) => d >= 2);
   const depth = depths.length ? Math.min(...depths) : 2;
   const same = sections.find((s) => s.depth === depth && s.heading.trim().toLowerCase() === title.toLowerCase());
-  if (same) findings.push({ code: 'duplicate-title', severity: 'error', file: path, line: same.startLine, message: `${path} already has a section titled '${title}'` });
+  if (same) findings.push({ code: 'duplicate-title', severity: 'error', file: path, line: same.startLine, ...styledMessage(st`${st.loc(path)} already has a section titled '${st.section(title)}'`) });
 
   const template = project.text(`${resolveTemplatesFolder(project.root, undefined).folder}${type}.md`);
   const body = o.body !== undefined ? o.body : template ? shapeTemplate(template, title, depth) : '';
@@ -336,7 +340,7 @@ function checkAll(project: Project): Checked {
   const set = project.schemas();
   const graph = docGraph(project);
   const findings: Finding[] = [
-    ...[...lattice, ...checkOntology(graph, set), ...checkDocuments(index, project.specIndex(), set)].map(({ code, file, line, message }): Finding => ({ code, severity: 'error', file, line, message })),
+    ...[...lattice, ...checkOntology(graph, set), ...checkDocuments(index, project.specIndex(), set)].map(({ code, file, line, message, messageParts }): Finding => ({ code, severity: 'error', file, line, message, messageParts })),
   ];
   return { findings, graph };
 }
@@ -467,7 +471,7 @@ export function runWrite(project: Project, plan: Plan, o: RunOptions): WriteResu
   if (!o.write || v.findings.length) return result;
   const primary = plan.files[0]!;
   if (o.base !== undefined && o.base !== sha256(primary.before)) {
-    result.findings.push({ code: 'stale-base', severity: 'error', file: primary.path, line: null, message: `${primary.path} changed since dry run; run it again without --write` });
+    result.findings.push({ code: 'stale-base', severity: 'error', file: primary.path, line: null, ...styledMessage(st`${st.loc(primary.path)} changed since dry run; run it again without ${st.flag('--write')}`) });
     return result;
   }
   const stale = applyPlan(project.root, plan.files);

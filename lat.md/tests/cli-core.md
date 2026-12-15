@@ -506,6 +506,10 @@ Drift findings take validate's styles: gray locations and codes, red `error`, ye
 
 Drift messages style ids with `link`, commits with `commitHash`, the working tree with `commitRef`, tickets with `ticket`, dates with `date`, the suggested marker with `suggestion` and locations with `diagnosticLocation`.
 
+### Colored write findings
+
+`tg record` and `tg link` style the type, command, file and section their own findings name, and keep the styles of the ontology findings their checks report.
+
 ### Colored review
 
 Review findings are styled as drift's, and the verdict `Nothing blocks` is yellow when warnings remain; the stripped text equals the plain text.

@@ -31,6 +31,9 @@ const TESTED = {
   date: ['bgRed'],
   suggestion: ['bgWhite'],
   muted: ['dim'],
+  sectionName: ['bgGreenBright'],
+  cliCommand: ['bgBlueBright'],
+  cliFlag: ['bgCyanBright'],
   error: ['red'],
   warning: ['yellow'],
   diagnosticCode: ['magenta'],
@@ -136,12 +139,12 @@ it('colors severities, codes, the names in messages and the summary of validate'
   });
   const r = await both(dir, 'validate');
   expect(r.code).toBe(1);
-  expect(r.out).toContain(`${F.diagnosticLocation('Types/Thing.md')}: ${F.error('error')} ${F.diagnosticCode('invalid-declaration')}: `);
+  expect(r.out).toContain(`${F.diagnosticLocation('Types/Thing.md')}: ${F.error('error')} ${F.diagnosticCode('invalid-declaration')}: \`${F.propertyName('edges')}\` must be a list or a mapping of edge types`);
   expect(r.out).toContain(`${F.diagnosticLocation('Bob.md')}: ${F.warning('warning')} ${F.diagnosticCode('missing-property')}: Missing required property '${F.propertyName('email')}' for type ${F.nodeTypeRef('Person')}`);
   expect(r.out).toContain(`Property '${F.propertyName('level')}' value '${F.propertyValue('lead')}' is not one of: ${F.propertyValue('junior')}, ${F.propertyValue('senior')}`);
   expect(r.out).toContain(`Edge '${F.edgeTypeRef('knows')}' expects target type ${F.nodeTypeRef('Person')}, found ${F.nodeTypeRef('Thing')}`);
   expect(r.out).toContain(`Edge type '${F.edgeTypeRef('likes')}' is not allowed for ${F.nodeTypeRef('Person')} (allowed: ${F.edgeTypeRef('knows')})`);
-  expect(r.out).toContain(`Type '${F.nodeTypeRef('Robot')}': \`is\` names '${F.nodeTypeRef('Machine')}', which is not a declared type; ignored`);
+  expect(r.out).toContain(`Type '${F.nodeTypeRef('Robot')}': \`${F.propertyName('is')}\` names '${F.nodeTypeRef('Machine')}', which is not a declared type; ignored`);
   expect(r.out).toContain(F.error('2 errors and 4 warnings in 5 notes.'));
   // JSON keeps its shape: plain messages, no styled parts.
   const json = JSON.parse((await tg(dir, 'validate', '--json')).out) as { findings: Record<string, unknown>[] };
@@ -207,6 +210,20 @@ it('lays out and colors review findings as validate does and its verdict by the 
   expect(out).toContain(`${F.diagnosticLocation('lat.md/d.md:3')}: ${F.warning('warning')} ${F.diagnosticCode('decided-by-no-handle')}: no login`);
   expect(out).toContain(`${F.warning('Nothing blocks')}, 1 warning since`);
   expect(stripVTControlCharacters(out)).toBe(reviewText(createFormatter(PALETTE, false), warn));
+});
+
+// @lat: [[tests/cli-core#Colored findings#Colored write findings]]
+// @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored write findings]] {level: unit}
+it('colors the names in the findings of tg record and tg link, its own and those of the checks it runs', async () => {
+  const dir = folder({ 'lat.md/lat.md': '# Project\n\nIndex.\n\n- [[decisions]] — decisions\n' });
+  expect(await run(['init', '--agent', 'claude'], { cwd: dir, out: () => {}, err: () => {}, env: {}, interactive: false })).toBe(0);
+  writeFileSync(join(dir, 'lat.md/decisions.md'), '---\ntype: Decision\n---\n# Decisions\n\nChoices.\n\n## Tokens\n\nShort.\n\n## Gateway\n\nStateless.\n');
+  const unknown = await both(dir, 'record', 'Widget', '--title', 'W', '--summary', 'S.', '--file', 'lat.md/widgets.md');
+  expect(unknown.out).toContain(`type '${F.nodeTypeRef('Widget')}' is not in the ontology; run ${F.cliCommand('tg ontology')} to see the declared types`);
+  const twice = await both(dir, 'record', 'Decision', '--title', 'Tokens', '--summary', 'Again.');
+  expect(twice.out).toContain(`${F.location('lat.md/decisions.md')} already has a section titled '${F.sectionName('Tokens')}'`);
+  const edge = await both(dir, 'link', 'decisions#Gateway', 'motivatedBy', 'decisions#Tokens');
+  expect(edge.out).toContain(`edge type '${F.edgeTypeRef('motivatedBy')}' is not in the ontology; did you mean '${F.edgeTypeRef('motivated_by')}'?`);
 });
 
 // @lat: [[tests/cli-core#Colored ontology listing#Heading keys]]

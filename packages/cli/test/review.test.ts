@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
-import { handleOf, reviewSchema, type Review } from '../src/review.mjs';
+import { plainText } from '@typedgraph/core';
+import { computeReview, handleOf, reviewSchema, type Review } from '../src/review.mjs';
+import { Project } from '../src/project.mjs';
 import { REVIEW_MARKER } from '../src/review-format.mjs';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -280,6 +282,23 @@ describe('tg review', () => {
       const loose = await review(dir);
       expect(loose.code).toBe(0);
       expect(loose.r.findings.map((f) => `${f.code} ${f.severity}`)).toEqual(['decided-by-unapproved warning']);
+    });
+
+    // @lat: [[tests/tg-review#Styled findings]]
+    // @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored review names]] {level: integration}
+    it('styles the sections, handles and option its approval findings name, and keeps the styles of drift', async () => {
+      const dir = repo();
+      addDecision(dir, 'Cache tokens', ['- decided_by:: [[people#Dana]]', '- -contradicts:: [[decisions#Short-lived access tokens]] {ticket: "PLAT-1", until: "2026-01"}']);
+      const r = await computeReview(new Project(dir), { since: 'main', asOf: '2026-12-08', approvers: ['alice'] });
+      const keys = (code: string) => {
+        const f = r.findings.find((x) => x.code === code)!;
+        expect(plainText(f.messageParts!)).toBe(f.message);
+        return f.messageParts!.flatMap((p) => (typeof p === 'string' ? [] : [p[0]]));
+      };
+      expect(keys('decided-by-unapproved')).toEqual(['link', 'link', 'cliEnum', 'cliEnum']);
+      expect(keys('contradiction-expired')).toEqual(['link', 'ticket', 'date', 'date']);
+      const loose = await computeReview(new Project(dir), { since: 'main', asOf: '2026-12-08' });
+      expect(loose.findings.find((x) => x.code === 'decided-by-unapproved')!.messageParts!.flatMap((p) => (typeof p === 'string' ? [] : [p[0]]))).toEqual(['link', 'link', 'cliEnum', 'cliFlag']);
     });
 
     // @tg: verifies:: [[openspec:tg-review#Decisions need an approver#Approved decision]]

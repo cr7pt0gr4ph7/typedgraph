@@ -155,6 +155,18 @@ describe('colored check output', () => {
     expect(stripped.trimEnd().split('\n').at(-1)).toBe(plain.out.trimEnd().split('\n').at(-1));
   });
 
+  // @tg: verifies:: [[tests/tg-check#Colored output#Colored names]] {level: unit}
+  // @lat: [[tests/tg-check#Colored output#Colored names]]
+  // @tg: verifies:: [[openspec:tg-check#Colored check output#Colored names]]
+  it('styles the paths and section ids its messages name, on every line of a finding', async () => {
+    colorOn();
+    const colored = (await tgIn(FORCED, SEEDED, 'check')).out;
+    expect(colored).toContain('"\x1b[90mlat.md\x1b[39m" is missing entries');
+    expect(colored).toContain('\n  - \x1b[36m[[orphan]]\x1b[39m — <describe>');
+    expect(colored).toContain('section "\x1b[90mlat.md/tests/login#Login#Rejects expired\x1b[39m" requires a code mention');
+    expect(colored).toContain('section "\x1b[90mlat.md/guide#Guide#Empty\x1b[39m" has no leading paragraph');
+  });
+
   // @tg: verifies:: [[tests/tg-check#Colored output#Colored success]] {level: unit}
   // @lat: [[tests/tg-check#Colored output#Colored success]]
   // @tg: verifies:: [[openspec:tg-check#Colored check output#Colored success]]

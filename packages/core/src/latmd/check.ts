@@ -1,4 +1,5 @@
 import type { Finding } from '../messages/diagnostic.js';
+import { st, styledMessage, type StyledText } from '../messages/styling.js';
 import type { Annotation } from '../code/annotations.js';
 import { isSpecTarget, type SpecIndex } from '../openspec/index.js';
 import { ELEMENT_MARK, type LatIndex } from './index.js';
@@ -15,7 +16,7 @@ interface Raw {
   file: string;
   line: number;
   target?: string;
-  message: string;
+  message: StyledText;
 }
 
 /** A `tg check` finding: always an error, on a project-relative path (a folder for an index finding), with the link target it concerns. */
@@ -144,7 +145,7 @@ function checkCodeRefs(input: CheckInput): Raw[] {
     if (!parsed.frontmatter.requireCodeMention) continue;
     for (const s of flattenSections(parsed.roots)) {
       if (s.children.length === 0 && !mentioned.has(s.id.toLowerCase())) {
-        out.push({ kind: 'code-ref', file: path, line: s.startLine, target: s.id, message: `section "${s.id}" requires a code mention but none found` });
+        out.push({ kind: 'code-ref', file: path, line: s.startLine, target: s.id, message: st`section "${st.link(s.id)}" requires a code mention but none found` });
       }
     }
   }
@@ -173,7 +174,7 @@ function checkSpecFrontmatter(input: CheckInput): Raw[] {
     for (const { entry, key } of entries) {
       const line = text.split(/\r?\n/).findIndex((l) => l.startsWith(`${key}:`)) + 1;
       const err = entry.includes('#') || !specs?.hasCapability(entry) ? specTargetError(specs, entry) : null;
-      if (err) out.push({ kind: 'link', file: path, line, target: entry, message: `${key}: "${entry}" — ${err}` });
+      if (err) out.push({ kind: 'link', file: path, line, target: entry, message: st`${st.prop(key)}: "${entry}" — ${err}` });
     }
   }
   return out;
@@ -204,7 +205,7 @@ function checkIndex(input: CheckInput): Raw[] {
   const { latDirName: lat, latEntries } = input;
   for (const p of latEntries) {
     const name = p.slice(p.lastIndexOf('/') + 1);
-    if (!name.endsWith('.md')) out.push({ kind: 'index', file: `${lat}/`, line: 0, message: `"${p}" is not a .md file — only markdown belongs in ${lat}/` });
+    if (!name.endsWith('.md')) out.push({ kind: 'index', file: `${lat}/`, line: 0, message: st`"${st.loc(p)}" is not a .md file — only markdown belongs in ${st.loc(`${lat}/`)}` });
   }
   const md = latEntries.filter((p) => p.endsWith('.md'));
   const dirs = new Set<string>(['']);
@@ -222,16 +223,16 @@ function checkIndex(input: CheckInput): Raw[] {
     const relDir = dir === '' ? `${lat}/` : `${dir}/`;
     const content = input.readLatFile(indexRel);
     if (content === null) {
-      out.push({ kind: 'index', file: relDir, line: 0, message: `missing index file "${indexRel}" — create it with a directory listing:\n\n${snippet(children)}` });
+      out.push({ kind: 'index', file: relDir, line: 0, message: st`missing index file "${st.loc(indexRel)}" — create it with a directory listing:\n\n${snippet(children)}` });
       continue;
     }
     const listed = parseIndexEntries(content);
     const childStems = new Set(children.map(stem));
     const missing = children.filter((c) => !listed.has(stem(c)));
-    if (missing.length) out.push({ kind: 'index', file: relDir, line: 0, message: `"${indexRel}" is missing entries — add:\n\n${snippet(missing)}` });
+    if (missing.length) out.push({ kind: 'index', file: relDir, line: 0, message: st`"${st.loc(indexRel)}" is missing entries — add:\n\n${snippet(missing)}` });
     const indexStem = stem(indexFileName);
     for (const name of listed) {
-      if (!childStems.has(name) && name !== indexStem) out.push({ kind: 'index', file: relDir, line: 0, message: `"${indexRel}" lists "[[${name}]]" but it does not exist` });
+      if (!childStems.has(name) && name !== indexStem) out.push({ kind: 'index', file: relDir, line: 0, message: st`"${st.loc(indexRel)}" lists "${st.wikiLink(`[[${name}]]`)}" but it does not exist` });
     }
   }
   return out;
@@ -245,7 +246,7 @@ function checkElements(input: CheckInput): Raw[] {
     file: e.filePath,
     line: e.element.line,
     target: e.id,
-    message: `element id "${e.element.attrs.id}" is used twice in ${e.filePath} — links to [[${e.id.slice(e.id.lastIndexOf('/') + 1)}]] reach only the first; give each element its own id`,
+    message: st`element id "${st.propValue(e.element.attrs.id!)}" is used twice in ${st.loc(e.filePath)} — links to [[${e.id.slice(e.id.lastIndexOf('/') + 1)}]] reach only the first; give each element its own id`,
   }));
 }
 
@@ -262,8 +263,8 @@ function checkSections(input: CheckInput): Raw[] {
         target: s.id,
         message:
           issue.kind === 'missing'
-            ? `section "${s.id}" has no leading paragraph. Every section must start with a brief overview (≤${MAX_LEADING_LENGTH} chars) summarizing what it documents — this powers search snippets and command output.`
-            : `section "${s.id}" leading paragraph is ${issue.length} characters (max ${MAX_LEADING_LENGTH}, excluding [[wiki links]]). Keep the first paragraph brief — it serves as the section's summary in search results and command output. Use subsequent paragraphs for details.`,
+            ? st`section "${st.link(s.id)}" has no leading paragraph. Every section must start with a brief overview (≤${MAX_LEADING_LENGTH} chars) summarizing what it documents — this powers search snippets and command output.`
+            : st`section "${st.link(s.id)}" leading paragraph is ${issue.length} characters (max ${MAX_LEADING_LENGTH}, excluding [[wiki links]]). Keep the first paragraph brief — it serves as the section's summary in search results and command output. Use subsequent paragraphs for details.`,
       });
     }
   }
@@ -313,5 +314,5 @@ export function checkLattice(input: CheckInput, scopes: CheckScope[] = ['md', 'c
   if (scopes.includes('code-refs')) out.push(...checkCodeRefs(input));
   if (scopes.includes('index')) out.push(...checkIndex(input));
   if (scopes.includes('sections')) out.push(...checkSections(input), ...checkElements(input));
-  return out.map(({ kind, file, line, target, message }) => ({ code: kind, severity: 'error', file, line: line || null, ...(target === undefined ? {} : { target }), message }));
+  return out.map(({ kind, file, line, target, message }) => ({ code: kind, severity: 'error', file, line: line || null, ...(target === undefined ? {} : { target }), ...styledMessage(message) }));
 }

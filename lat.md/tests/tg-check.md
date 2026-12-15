@@ -51,6 +51,10 @@ How `tg check` colors its lat-style lines, described in [[cli#Color output]].
 
 With color on, the location, each `[[link]]` and the error count carry color codes, and removing them gives the same findings and count as `--no-color`, which prints none.
 
+### Colored names
+
+The index file a missing-entries finding names and the section id of a coverage or leading-paragraph finding are styled, and a link on a continuation line stays cyan.
+
 ### Colored success
 
 With color on, a clean project's success line is green.
