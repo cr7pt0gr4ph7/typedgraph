@@ -7,6 +7,7 @@ import { themes } from '../../colors.mjs';
 /** What each style key colors, by the output it is used in; typed by `StyleKey`, so a new key needs a description. */
 const GENERAL = {
   location: 'a file path, or a line in a file',
+  diagnosticLocation: st`the ${st.value('file:line')} of a finding`,
   wikiLink: st`a ${st.wikiLink('[[link]]')}`,
   link: st`a file or section that a message names, such as ${st.link('auth#Login')}`,
   number: 'a number that stands out',
