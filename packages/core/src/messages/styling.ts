@@ -20,6 +20,8 @@ const GENERIC_STYLE_KEYS = {
   instructions: {},
   /** Generic: A summary message, like `Scanned 5 files in 230 ms`. */
   summary: {},
+  /** Generic: A location for a diagnostic. */
+  diagnosticLocation: {},
   /** Generic: A diagnostic code. */
   diagnosticCode: {},
   /** Generic: A commit hash. */

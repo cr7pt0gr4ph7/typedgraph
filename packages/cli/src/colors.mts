@@ -55,6 +55,8 @@ export const BASE_STYLE_OPTIONS: StyleOptions = {
   diffAdded: 'success',
   diffRemoved: 'error',
   cliHeading: 'header',
+  link: 'location',
+  diagnosticLocation: 'location',
 };
 
 export interface ThemeInfo {
@@ -238,7 +240,7 @@ export function highlightLinks(fmt: Formatter<StyleOptions>, text: string): stri
 
 /** `file:line` in the location style; the line is left out when it is null or undefined. */
 export function formatLocation(fmt: Formatter<StyleOptions>, file: string, line?: number | null): string {
-  return fmt.location(`${file}${line == null ? '' : `:${line}`}`);
+  return fmt.diagnosticLocation(`${file}${line == null ? '' : `:${line}`}`);
 }
 
 /**
