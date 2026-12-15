@@ -13,7 +13,7 @@ export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
   const lines: string[] = [];
   for (const f of r.findings) {
     lines.push(formatDiagnostic(fmt, f));
-    if (f.suggestion && (f.code === 'stale-intent' || f.code === 'reviewed-invalid')) lines.push(`  ${fmt.muted('once re-read:')} ${f.suggestion}`);
+    if (f.suggestion && (f.code === 'stale-intent' || f.code === 'reviewed-invalid')) lines.push(`  ${fmt.muted('once re-read:')} ${fmt.suggestion(f.suggestion)}`);
   }
   if (r.history === 'none') lines.push(fmt.muted('Not a git work tree: stale-intent and stale-doc need history and were skipped.'));
   if (r.skipped) lines.push(fmt.muted(`${plural(r.skipped, 'edge')} skipped: this clone is shallow; fetch full history (fetch-depth: 0) to check them.`));

@@ -11,7 +11,7 @@ const GENERIC_STYLE_KEYS = {
   /** Generic: A file path, or a location within a file. */
   location: {},
   /** Generic: A wikilink. */
-  wikiLink: {},
+  link: {},
   /** Generic: A numeric value that should be highlighted. */
   number: {},
   /** Generic: A block of instructions for the user. */
@@ -20,6 +20,14 @@ const GENERIC_STYLE_KEYS = {
   summary: {},
   /** Generic: A diagnostic code. */
   diagnosticCode: {},
+  /** Generic: A commit hash. */
+  commitHash: {},
+  /** Generic: A branch name. */
+  commitRef: {},
+  /** Generic: A ticket reference, like `#123` or `PLAT-481`. */
+  ticket: {},
+  /** Generic: A date, like `2024-06-12`. */
+  date: {},
   /** Status/Success: A success message, a successful test or similar. */
   success: {},
   /** Status/Error: An error message, a failed test, or similar. */
@@ -210,7 +218,7 @@ export const st = Object.assign(styledTemplate, {
   cmd: piece('cliCommand'),
   flag: piece('cliFlag'),
   loc: piece('location'),
-  link: piece('wikiLink'),
+  link: piece('link'),
   value: piece('cliEnum'),
   default: piece('cliDefault'),
   placeholder: piece('cliPlaceholder'),
@@ -223,6 +231,10 @@ export const st = Object.assign(styledTemplate, {
   propType: piece('propertyType'),
   element: piece('elementNameRef'),
   section: piece('sectionName'),
+  commit: piece('commitHash'),
+  branch: piece('commitRef'),
+  ticket: piece('ticket'),
+  date: piece('date'),
   join,
 });
 
