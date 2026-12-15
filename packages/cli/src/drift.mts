@@ -53,7 +53,7 @@ export const driftShape = {
   findings: z.array(finding),
 };
 export const driftSchema = z.object(driftShape);
-export type Drift = z.infer<typeof driftSchema>;
+export type Drift = Omit<z.infer<typeof driftSchema>, 'findings'> & { findings: DriftFinding[] };
 export type DriftFinding = z.infer<typeof finding> & { messageParts?: StyledPart[] };
 
 export class DriftInputError extends Error {}
