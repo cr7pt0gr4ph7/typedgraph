@@ -38,6 +38,12 @@ The pasted marker silences `stale-intent` until the declaration changes again; a
 
 Code implementing a decision another one supersedes is warned, naming the superseding decision.
 
+## Styled messages
+
+Drift messages are styled text: section and symbol ids in `link`, commits in `commitHash`, the working tree in `commitRef`, the ticket in `ticket` and deadlines in `date`.
+
+The pieces spell the plain message, as the `Colored drift messages` scenario of the `tg-cli` spec asks.
+
 ## Shallow history
 
 A depth-1 clone skips history checks at the cut with one `fetch-depth: 0` hint and keeps deadline and marker checks; outside git the same checks run and `--since` exits 2.

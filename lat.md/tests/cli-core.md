@@ -502,6 +502,10 @@ The severities are red and yellow, the codes gray, type, edge type and property 
 
 Drift findings take validate's styles: gray locations and codes, red `error`, yellow `warning`, cyan links; the count line is red with errors and yellow with only warnings; the stripped text equals the plain text.
 
+### Colored drift messages
+
+Drift messages style ids with `link`, commits with `commitHash`, the working tree with `commitRef`, tickets with `ticket`, dates with `date`, the suggested marker with `suggestion` and locations with `diagnosticLocation`.
+
 ### Colored review
 
 Review findings are styled as drift's, and the verdict `Nothing blocks` is yellow when warnings remain; the stripped text equals the plain text.
