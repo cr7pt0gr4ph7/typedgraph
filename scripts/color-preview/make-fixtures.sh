@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Creates the fixtures for render.mjs: a docs project, a vault and an OKF bundle, each with findings.
+# Creates the fixtures for render.mjs and scripts/color-schemes: docs projects, a vault and an OKF bundle with findings,
+# folders for the diffs of tg init, migrate and upgrade, and a git history for tg drift and tg review.
 # Usage: make-fixtures.sh <path to typedgraph checkout> <fixtures dir>
 # TG overrides the command that runs tg (default: the built CLI), e.g. for scripts/color-schemes.
 set -euo pipefail
@@ -134,5 +135,39 @@ printf '# Project\n\nIndex.\n\n- [[decisions]] — decisions\n' > lat.md/lat.md
 printf '# Decisions\n\nChoices.\n\n## Tokens\n\nShort-lived, because of [[decisions#Gateway]].\n\n## Gateway\n\nStateless.\n' > lat.md/decisions.md
 mkdir -p "$F/upgrade" && cd "$F/upgrade" && git init -q && $TG init --agent claude >/dev/null 2>&1
 printf '\nOld local note.\n' >> .claude/skills/tg-docs/SKILL.md
+
+# 6. Project with git history for tg drift and tg review: code changed after the decision it implements, code on a
+#    superseded decision, a contradiction past its deadline and an uncommitted edit.
+mkdir -p "$F/drift" && cd "$F/drift" && git init -q && $TG init --agent claude >/dev/null 2>&1
+mkdir -p src
+cat > lat.md/decisions.md <<'EOF'
+---
+type: Decision
+---
+# Decisions
+
+Choices we made, with their reasons.
+
+## Short-lived tokens
+
+Access tokens expire after 15 minutes.
+
+- supersedes:: [[decisions#Long-lived sessions]]
+- -contradicts:: [[decisions#Stateless gateway]] {ticket: "PLAT-481", until: "2025-Q4"}
+
+## Long-lived sessions
+
+Sessions last a month.
+
+## Stateless gateway
+
+The gateway keeps no session state.
+EOF
+printf '# Project\n\nIndex.\n\n- [[code-ontology]] — ontology guide\n- [[decisions]] — decisions\n' > lat.md/lat.md
+printf '// %s implements:: [[decisions#Short-lived tokens]]\nexport function refresh() {\n  return 15;\n}\n\n// %s implements:: [[decisions#Long-lived sessions]]\nexport function session() {\n  return 30;\n}\n' "$A" "$A" > src/auth.ts
+commit() { GIT_AUTHOR_DATE="$1T12:00:00Z" GIT_COMMITTER_DATE="$1T12:00:00Z" git -c user.name=tg -c user.email=tg@example.org -c commit.gpgsign=false commit -qam "$2"; }
+git add -A && commit 2026-01-01 'Record the token decisions'
+sed -i.bak 's/return 15;/return 10;/' src/auth.ts && rm src/auth.ts.bak && commit 2026-02-01 'Shorten tokens'
+sed -i.bak 's/return 30;/return 7;/' src/auth.ts && rm src/auth.ts.bak
 
 echo "fixtures in $F"
