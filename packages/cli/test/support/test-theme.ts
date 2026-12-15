@@ -10,7 +10,7 @@ export const TEST_STYLE_OPTIONS: StyleOptions = {
   instructions: ['white'],
   number: ['blue'],
   location: ['gray'],
-  wikiLink: ['cyan'],
+  link: ['cyan'],
   success: ['green'],
   error: ['red'],
   warning: ['yellow'],

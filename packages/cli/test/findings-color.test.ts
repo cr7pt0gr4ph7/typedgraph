@@ -21,7 +21,7 @@ const SGR = /\x1b\[[0-9;]*m/;
  */
 const TESTED = {
   location: ['blue'],
-  wikiLink: ['cyan'],
+  link: ['cyan'],
   error: ['red'],
   warning: ['yellow'],
   diagnosticCode: ['magenta'],
@@ -159,7 +159,7 @@ it('lays out and colors drift findings and its count line as validate does', () 
     driftFinding({ message: 'docs older', file: 'src/a.ts', line: null }),
   ]);
   const out = driftText(F, r);
-  expect(out).toContain(`${F.location('lat.md/dec.md:4')}: ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}: past ${F.wikiLink('[[dec#A]]')} deadline`);
+  expect(out).toContain(`${F.location('lat.md/dec.md:4')}: ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}: past ${F.link('[[dec#A]]')} deadline`);
   expect(out).toContain(`${F.location('src/a.ts')}: ${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: docs older`);
   expect(driftText(F, driftRun([driftFinding({ message: 'no file' })]))).toContain(`${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: no file`);
   expect(out).toContain(F.error('1 error, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
