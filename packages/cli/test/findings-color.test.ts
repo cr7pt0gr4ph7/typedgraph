@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
+import { st, styledMessage } from '@typedgraph/core';
 import { useTestTheme } from './support/test-theme.js';
 import { driftText } from '../src/commands/drift.mjs';
 import type { Drift, DriftFinding } from '../src/drift.mjs';
@@ -21,7 +22,15 @@ const SGR = /\x1b\[[0-9;]*m/;
  */
 const TESTED = {
   location: ['blue'],
+  diagnosticLocation: ['bgBlue'],
   wikiLink: ['cyan'],
+  link: ['bgCyan'],
+  commitHash: ['bgGreen'],
+  commitRef: ['bgYellow'],
+  ticket: ['bgMagenta'],
+  date: ['bgRed'],
+  suggestion: ['bgWhite'],
+  muted: ['dim'],
   error: ['red'],
   warning: ['yellow'],
   diagnosticCode: ['magenta'],
@@ -92,7 +101,7 @@ it('colors locations, edge, type and property names, values and the count of ont
   writeFileSync(join(dir, 'lat.md/rules.md'), '---\ntype: Concept\n---\n# Rules\n\nIntro.\n\n## Limit\n\nL.\n\n- constrains:: [[dec#A]] {strength: medium}\n');
   const r = await both(dir, 'ontology', 'check');
   expect(r.code).toBe(1);
-  expect(r.out).toContain(`- ${F.location('lat.md/dec.md:12')}: edge type '${F.edgeTypeRef('motivatedBy')}' is not in the ontology; did you mean '${F.edgeTypeRef('motivated_by')}'?`);
+  expect(r.out).toContain(`- ${F.diagnosticLocation('lat.md/dec.md:12')}: edge type '${F.edgeTypeRef('motivatedBy')}' is not in the ontology; did you mean '${F.edgeTypeRef('motivated_by')}'?`);
   expect(r.out).toContain(`'${F.edgeTypeRef('supersedes')}' declares no property '${F.propertyName('ticket')}' (declared: ${F.propertyName('since')}, ${F.propertyName('reason')})`);
   expect(r.out).toContain(`'${F.edgeTypeRef('constrains')}' starts at ${F.nodeTypeRef('Constraint')}, not ${F.nodeTypeRef('Concept')}`);
   expect(r.out).toContain(`'${F.edgeTypeRef('constrains')}' property '${F.propertyName('strength')}' is ${F.propertyValue('medium')}; allowed: ${F.propertyValue('must')}, ${F.propertyValue('should')}`);
@@ -108,9 +117,9 @@ it('colors locations, paths, property names and the error and warning counts of 
   const dir = folder({ 'a.md': '# No frontmatter\n', 'b.md': '---\ntype: T\n---\n# B\n\nSee [x](missing.md).\n' });
   const r = await both(dir, 'okf', 'check');
   expect(r.code).toBe(1);
-  expect(r.out).toContain(`- ${F.location('a.md:1')}: concept has no YAML frontmatter block`);
+  expect(r.out).toContain(`- ${F.diagnosticLocation('a.md:1')}: concept has no YAML frontmatter block`);
   expect(r.out).toContain(`${F.warning('2 warnings')} (consumers must tolerate these):`);
-  expect(r.out).toContain(`  ${F.location('b.md:6')}: link to ${F.location('missing.md')} does not resolve in the bundle`);
+  expect(r.out).toContain(`  ${F.diagnosticLocation('b.md:6')}: link to ${F.location('missing.md')} does not resolve in the bundle`);
   expect(r.out).toContain(`no ${F.propertyName('description')}; index files and search snippets use it`);
   expect(r.out).toContain(F.error('1 conformance error'));
 });
@@ -127,8 +136,8 @@ it('colors severities, codes, the names in messages and the summary of validate'
   });
   const r = await both(dir, 'validate');
   expect(r.code).toBe(1);
-  expect(r.out).toContain(`${F.location('Types/Thing.md')}: ${F.error('error')} ${F.diagnosticCode('invalid-declaration')}: `);
-  expect(r.out).toContain(`${F.location('Bob.md')}: ${F.warning('warning')} ${F.diagnosticCode('missing-property')}: Missing required property '${F.propertyName('email')}' for type ${F.nodeTypeRef('Person')}`);
+  expect(r.out).toContain(`${F.diagnosticLocation('Types/Thing.md')}: ${F.error('error')} ${F.diagnosticCode('invalid-declaration')}: `);
+  expect(r.out).toContain(`${F.diagnosticLocation('Bob.md')}: ${F.warning('warning')} ${F.diagnosticCode('missing-property')}: Missing required property '${F.propertyName('email')}' for type ${F.nodeTypeRef('Person')}`);
   expect(r.out).toContain(`Property '${F.propertyName('level')}' value '${F.propertyValue('lead')}' is not one of: ${F.propertyValue('junior')}, ${F.propertyValue('senior')}`);
   expect(r.out).toContain(`Edge '${F.edgeTypeRef('knows')}' expects target type ${F.nodeTypeRef('Person')}, found ${F.nodeTypeRef('Thing')}`);
   expect(r.out).toContain(`Edge type '${F.edgeTypeRef('likes')}' is not allowed for ${F.nodeTypeRef('Person')} (allowed: ${F.edgeTypeRef('knows')})`);
@@ -159,12 +168,31 @@ it('lays out and colors drift findings and its count line as validate does', () 
     driftFinding({ message: 'docs older', file: 'src/a.ts', line: null }),
   ]);
   const out = driftText(F, r);
-  expect(out).toContain(`${F.location('lat.md/dec.md:4')}: ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}: past ${F.wikiLink('[[dec#A]]')} deadline`);
-  expect(out).toContain(`${F.location('src/a.ts')}: ${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: docs older`);
+  expect(out).toContain(`${F.diagnosticLocation('lat.md/dec.md:4')}: ${F.error('error')} ${F.diagnosticCode('contradiction-expired')}: past ${F.wikiLink('[[dec#A]]')} deadline`);
+  expect(out).toContain(`${F.diagnosticLocation('src/a.ts')}: ${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: docs older`);
   expect(driftText(F, driftRun([driftFinding({ message: 'no file' })]))).toContain(`${F.warning('warning')} ${F.diagnosticCode('stale-doc')}: no file`);
   expect(out).toContain(F.error('1 error, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
   expect(stripVTControlCharacters(out)).toBe(driftText(plainFmt, r));
   expect(driftText(F, driftRun([driftFinding({})]))).toContain(F.warning('0 errors, 1 warning: 2 implements edges, 1 doc link and 1 deadline checked.'));
+});
+
+// @lat: [[tests/cli-core#Colored findings#Colored drift messages]]
+// @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored drift messages]] {level: unit}
+it('styles the sections, commits, tickets, dates and suggested marker of drift findings with their own keys', () => {
+  const stale = driftFinding({
+    code: 'stale-intent', file: 'src/a.ts', line: 1, suggestion: '@tg: implements:: [[dec#A]] {reviewed: "fp:0123456789ab"}',
+    ...styledMessage(st`${st.link('src/a.ts#f')} changed in ${st.commit('abc1234')} after ${st.link('dec#A')} (${st.branch('working tree')})`),
+  });
+  const expired = driftFinding({
+    code: 'contradiction-expired', severity: 'error', file: 'lat.md/dec.md', line: 4,
+    ...styledMessage(st`the contradiction with ${st.link('dec#B')} (${st.ticket('PLAT-481')}) was due to be gone by ${st.date('2025-Q4')}, which ended ${st.date('2025-12-31')}`),
+  });
+  const r = driftRun([expired, stale]);
+  const out = driftText(F, r);
+  expect(out).toContain(`${F.diagnosticCode('stale-intent')}: ${F.link('src/a.ts#f')} changed in ${F.commitHash('abc1234')} after ${F.link('dec#A')} (${F.commitRef('working tree')})`);
+  expect(out).toContain(`  ${F.muted('once re-read:')} ${F.suggestion(stale.suggestion!)}`);
+  expect(out).toContain(`the contradiction with ${F.link('dec#B')} (${F.ticket('PLAT-481')}) was due to be gone by ${F.date('2025-Q4')}, which ended ${F.date('2025-12-31')}`);
+  expect(stripVTControlCharacters(out)).toBe(driftText(createFormatter(PALETTE, false), r));
 });
 
 // @lat: [[tests/cli-core#Colored findings#Colored review]]
@@ -176,7 +204,7 @@ it('lays out and colors review findings as validate does and its verdict by the 
   } as unknown as Review;
   const warn = { ...base, blocking: false, counts: { error: 0, warning: 1 }, findings: [{ code: 'decided-by-no-handle', severity: 'warning', message: 'no login', file: 'lat.md/d.md', line: 3, source: 's', target: 't' }] } as Review;
   const out = reviewText(F, warn);
-  expect(out).toContain(`${F.location('lat.md/d.md:3')}: ${F.warning('warning')} ${F.diagnosticCode('decided-by-no-handle')}: no login`);
+  expect(out).toContain(`${F.diagnosticLocation('lat.md/d.md:3')}: ${F.warning('warning')} ${F.diagnosticCode('decided-by-no-handle')}: no login`);
   expect(out).toContain(`${F.warning('Nothing blocks')}, 1 warning since`);
   expect(stripVTControlCharacters(out)).toBe(reviewText(createFormatter(PALETTE, false), warn));
 });

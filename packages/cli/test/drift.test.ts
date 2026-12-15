@@ -4,12 +4,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { symbolFingerprint } from '@typedgraph/core';
+import { plainText, symbolFingerprint } from '@typedgraph/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
-import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
+import { computeDrift, driftSchema, untilEnd, type Drift, type DriftFinding } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -344,6 +344,35 @@ describe('tg drift', () => {
       const dir = repo({ 'src/cache.ts': `// ${TG} -contradicts:: [[decisions#Short-lived access tokens]] {ticket: "PLAT-9", until: "2026-11"}\nexport const cache = new Map();\n` });
       const f = (await driftJson(dir)).r.findings[0]!;
       expect(f).toMatchObject({ code: 'contradiction-expired', file: 'src/cache.ts', line: 1, ticket: 'PLAT-9' });
+    });
+  });
+
+  describe('Styled messages', () => {
+    // @lat: [[tests/tg-drift#Styled messages]]
+    // @tg: verifies:: [[openspec:tg-cli#Colored findings#Colored drift messages]] {level: integration}
+    it('tags the sections, commits, tickets and dates of its messages with their style keys', async () => {
+      const dir = repo({
+        'lat.md/gateway.md': '# Gateway\n\nThe gateway.\n\n## Stateless\n\nThe gateway keeps no state.\n\n- -contradicts:: [[decisions#Short-lived access tokens]] {ticket: "PLAT-481", until: "2026-Q4"}\n',
+        'lat.md/decisions.md': DECISIONS.replace('after 15 minutes.\n', 'after 15 minutes.\n\n- supersedes:: [[decisions#Long-lived sessions]]\n'),
+        'src/legacy.ts': `// ${TG} implements:: [[decisions#Long-lived sessions]]\nexport function keepAlive(): void {}\n`,
+      });
+      edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
+      commit(dir, '2026-02-01');
+      edit(dir, 'src/legacy.ts', 'void {}', 'void { return; }');
+      const r = await computeDrift(new Project(dir), { asOf: '2027-01-05' });
+      const parts = (code: string, source?: string) => {
+        const f = r.findings.find((x) => x.code === code && (!source || x.source === source)) as DriftFinding;
+        expect(plainText(f.messageParts!)).toBe(f.message);
+        return f.messageParts!.flatMap((p) => (typeof p === 'string' ? [] : [[p[0], p[1]] as [string, string]]));
+      };
+      const tokens = 'lat.md/decisions#Decisions#Short-lived access tokens';
+      const sessions = 'lat.md/decisions#Decisions#Long-lived sessions';
+      const committed = parts('stale-intent', 'src/token.ts#refresh');
+      expect(committed.filter(([k]) => k === 'link').map(([, t]) => t)).toEqual(['src/token.ts#refresh', tokens]);
+      expect(committed.filter(([k]) => k === 'commitHash').map(([, t]) => t)).toEqual([expect.stringMatching(/^[0-9a-f]{7}$/), expect.stringMatching(/^[0-9a-f]{7}$/)]);
+      expect(parts('stale-intent', 'src/legacy.ts#keepAlive')).toContainEqual(['commitRef', 'working tree']);
+      expect(parts('contradiction-expired')).toEqual([['link', tokens], ['ticket', 'PLAT-481'], ['date', '2026-Q4'], ['date', '2026-12-31']]);
+      expect(parts('implements-superseded')).toEqual([['link', 'src/legacy.ts#keepAlive'], ['link', sessions], ['link', 'Short-lived access tokens']]);
     });
   });
 
