@@ -396,19 +396,19 @@ export const refs = command({
 // @tg: implements:: [[openspec:tg-check#Refs and expand]] {reviewed: "fp:24ea087a0cc9"}
 export const expand = command({
   name: 'expand',
-  summary: st`Expand ${st.link('[[refs]]')} in text to section locations`,
-  description: st`Prints the text with each ${st.link('[[ref]]')} replaced by its full id, then the file, lines and first line of each target. A ref is a section id, short id or name, or a spec id such as ${st.link('openspec:auth#Login')}; links to source code and to element ids are not resolved. A name takes the best match, also an approximate one. Text without refs is printed unchanged, also empty text from ${st.flag('--stdin')}.`,
+  summary: st`Expand ${st.wikiLink('[[refs]]')} in text to section locations`,
+  description: st`Prints the text with each ${st.wikiLink('[[ref]]')} replaced by its full id, then the file, lines and first line of each target. A ref is a section id, short id or name, or a spec id such as ${st.link('openspec:auth#Login')}; links to source code and to element ids are not resolved. A name takes the best match, also an approximate one. Text without refs is printed unchanged, also empty text from ${st.flag('--stdin')}.`,
   seeAlso: [{ type: 'command', target: ['locate'] }, { type: 'command', target: ['section'] }],
   group: 'Search and read',
-  args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.link('[[refs]]')} to expand (words are joined); put ${st.flag('--')} before text that starts with a dash` }],
+  args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.wikiLink('[[refs]]')} to expand (words are joined); put ${st.flag('--')} before text that starts with a dash` }],
   flags: {
     json: jsonFlag('minify'),
     stdin: { kind: 'bool', description: 'read the text from standard input instead of the arguments' },
   },
   supportsRole: true,
   exitCodes: {
-    [EXIT_OK]: st`every ${st.link('[[ref]]')} resolved`,
-    [EXIT_FINDINGS]: st`some ${st.link('[[refs]]')} do not resolve: the first is named and no text is printed (${st.flag('--json')} lists them all, with the text)`,
+    [EXIT_OK]: st`every ${st.wikiLink('[[ref]]')} resolved`,
+    [EXIT_FINDINGS]: st`some ${st.wikiLink('[[refs]]')} do not resolve: the first is named and no text is printed (${st.flag('--json')} lists them all, with the text)`,
     [EXIT_ERROR]: st`usage error, no text and no ${st.flag('--stdin')}, or no project found`,
   },
   run(ctx, args, flags) {

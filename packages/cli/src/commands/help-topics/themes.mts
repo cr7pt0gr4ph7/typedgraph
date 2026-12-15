@@ -7,7 +7,8 @@ import { themes } from '../../colors.mjs';
 /** What each style key colors, by the output it is used in; typed by `StyleKey`, so a new key needs a description. */
 const GENERAL = {
   location: 'a file path, or a line in a file',
-  wikiLink: st`a ${st.link('[[link]]')}`,
+  wikiLink: st`a ${st.wikiLink('[[link]]')}`,
+  link: st`a file or section that a message names, such as ${st.link('auth#Login')}`,
   number: 'a number that stands out',
   instructions: 'what to do next',
   summary: 'a closing line, such as how many files were read',
@@ -20,6 +21,7 @@ const GENERAL = {
   error: 'an error',
   warning: 'a warning',
   muted: 'something skipped or less important',
+  suggestion: 'a suggested fix, such as a line to add',
   heading: st`a heading in the output of ${st.cmd('tg trace')}`,
 };
 const ONTOLOGY = {

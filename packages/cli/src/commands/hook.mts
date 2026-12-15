@@ -251,7 +251,7 @@ export const hook = command({
       subCommands: {
         UserPromptSubmit: {
           name: 'UserPromptSubmit',
-          summary: st`Remind the agent to search first, expand ${st.link('[[refs]]')} in the prompt and add the three sections that match it best`,
+          summary: st`Remind the agent to search first, expand ${st.wikiLink('[[refs]]')} in the prompt and add the three sections that match it best`,
           exitCodes: {
             [EXIT_OK]: 'always, so a hook never blocks the agent',
             [EXIT_ERROR]: BLOCKING_USAGE_ERROR,
