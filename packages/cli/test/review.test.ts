@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
-import { plainText } from '@typedgraph/core';
+import { plain } from '@typedgraph/core';
 import { computeReview, handleOf, reviewSchema, type Review } from '../src/review.mjs';
 import { Project } from '../src/project.mjs';
 import { REVIEW_MARKER } from '../src/review-format.mjs';
@@ -292,7 +292,7 @@ describe('tg review', () => {
       const r = await computeReview(new Project(dir), { since: 'main', asOf: '2026-12-08', approvers: ['alice'] });
       const keys = (code: string) => {
         const f = r.findings.find((x) => x.code === code)!;
-        expect(plainText(f.messageParts!)).toBe(f.message);
+        expect(plain(f.messageParts!)).toBe(f.message);
         return f.messageParts!.flatMap((p) => (typeof p === 'string' ? [] : [p[0]]));
       };
       expect(keys('decided-by-unapproved')).toEqual(['link', 'link', 'cliEnum', 'cliEnum']);

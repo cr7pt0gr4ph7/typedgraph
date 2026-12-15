@@ -117,7 +117,7 @@ export type { Chunk, ChunkInput, EdgeSentence, ScoreMode } from './embed/chunk.j
 export * from './latmd.js';
 export * from './code.js';
 export * from './okf.js';
-export { parts as styledParts, plain as plainText, st, STYLE_KEYS, styledMessage } from './messages/styling.js';
+export { parts, plain, st, STYLE_KEYS, styledMessage } from './messages/styling.js';
 export type { StyledPart, StyledText, StyleKey, StyleKeys } from './messages/styling.js';
 export * from './openspec.js';
 export { isSchemaNote, MISSING_ONTOLOGY, noOntologyMessage, severityOf, toFindings, validateVault, vaultDiagnostics } from './validate/validate.js';

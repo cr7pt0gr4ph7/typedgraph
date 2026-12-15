@@ -4,7 +4,7 @@ import { titleOf, type Graph, type GraphNode } from '../graph/graph.js';
 import { canonicalView, edgeSemantics, edgesFrom, isPlain, loneEnds, writtenAt } from './inverse.js';
 import { toYaml } from './frontmatter.js';
 import { ID_KINDS, type IdKind, type IdRule } from './ids.js';
-import { plain as plainText, st, styledMessage, type StyledText } from '../messages/styling.js';
+import { plain, st, styledMessage, type StyledText } from '../messages/styling.js';
 
 export type PropertyKind = 'text' | 'number' | 'boolean' | 'date' | 'datetime' | 'link' | 'list';
 // @tg: implements:: [[openspec:schema-notes#Property declarations]]
@@ -382,12 +382,12 @@ function readElements(raw: unknown, diag: Diag, strict: boolean): ElementSchema[
 
 /** Read an `elements` value (as written in YAML, or from a `tgs:elements` annotation) into declarations. */
 export function readElementDeclarations(raw: unknown, report: (message: string) => void = () => {}): ElementSchema[] {
-  return readElements(raw, (m) => report(plainText(m)), false);
+  return readElements(raw, (m) => report(plain(m)), false);
 }
 
 /** Read a `sections` value into declarations. */
 export function readSectionDeclarations(raw: unknown, report: (message: string) => void = () => {}): SectionSchema[] {
-  return readSections(raw, (m) => report(plainText(m)));
+  return readSections(raw, (m) => report(plain(m)));
 }
 
 /** Element declarations as TGS YAML, using shorthands where they are lossless: a description string, or null for a bare tag. */
