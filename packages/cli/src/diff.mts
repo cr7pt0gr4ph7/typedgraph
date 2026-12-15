@@ -2,7 +2,7 @@ import type { Formatter, StyleOptions } from './colors.mjs';
 
 /**
  * Unified-style diff of two texts, enough to review what `tg init`, `tg upgrade` and `tg migrate` would change.
- * With a formatter its lines are colored (`---`/`+++` bold, `+` green, `-` red, `@@` cyan), so the result is for
+ * With a formatter its lines are colored by `colorDiff`, so the result is for
  * printing only: every caller passes it to `ctx.out`, never to a file.
  */
 // @tg: implements:: [[openspec:tg-cli#Colored diffs]]
@@ -41,7 +41,19 @@ export function unifiedDiff(path: string, before: string | null, after: string, 
     out.push(l);
     last = idx;
   });
-  if (!fmt) return [...head, ...out].join('\n');
-  const color = (l: string) => (l === '@@' ? fmt.diffHunk(l) : l[0] === '+' ? fmt.diffAdded(l) : l[0] === '-' ? fmt.diffRemoved(l) : fmt.diffUnchanged(l));
-  return [...head.map((h) => fmt.diffHeader(h)), ...out.map(color)].join('\n');
+  const plain = [...head, ...out].join('\n');
+  return fmt ? colorDiff(plain, fmt) : plain;
+}
+
+/**
+ * Color a plain diff from `unifiedDiff`, line by line: the two header lines in `diffHeader`, `@@` breaks in
+ * `diffHunk`, `+` lines in `diffAdded`, `-` lines in `diffRemoved` and context lines in `diffUnchanged`.
+ * Every printed diff is colored here, so the diff style keys apply to all of them.
+ */
+// @tg: implements:: [[openspec:tg-cli#Colored diffs]]
+export function colorDiff(diff: string, fmt: Formatter<StyleOptions>): string {
+  return diff
+    .split('\n')
+    .map((l, idx) => (idx < 2 && (l.startsWith('--- ') || l.startsWith('+++ ')) ? fmt.diffHeader(l) : l === '@@' ? fmt.diffHunk(l) : l[0] === '+' ? fmt.diffAdded(l) : l[0] === '-' ? fmt.diffRemoved(l) : fmt.diffUnchanged(l)))
+    .join('\n');
 }

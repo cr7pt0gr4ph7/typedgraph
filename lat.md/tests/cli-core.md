@@ -558,7 +558,7 @@ How the headings and labels of `tg ontology` are styled, described in [[cli#Colo
 
 ## Colored diffs
 
-How the diffs of `init`, `upgrade` and `migrate` are colored, described in [[cli#Color output]].
+How the diffs of `init`, `upgrade`, `migrate`, `record` and `link` are colored, described in [[cli#Color output]].
 
 ### Diff lines
 
@@ -567,6 +567,10 @@ How the diffs of `init`, `upgrade` and `migrate` are colored, described in [[cli
 ### Dry runs
 
 `init --dry-run` and `migrate --dry-run` print colored diffs that strip to their `--no-color` text.
+
+### Write dry runs
+
+`tg link` without `--write` colors its diff with the diff keys, not `success` and `error`: a theme that styles `diffAdded` and `diffUnchanged` apart shows them, and the output strips to the `--no-color` text.
 
 ## Colored help
 

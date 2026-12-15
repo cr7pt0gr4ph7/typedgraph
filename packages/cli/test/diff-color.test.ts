@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
@@ -84,4 +84,29 @@ it('colors the diffs of init --dry-run and migrate --dry-run, and strips to the 
   expect(stripVTControlCharacters(migrate.out)).toBe(migratePlain.out);
   expect(migrate.out).toContain(header('+++ b/lat.md/decisions.md'));
   expect(migrate.out).toContain(added('+type: Decision'));
+});
+
+// @lat: [[tests/cli-core#Colored diffs#Write dry runs]]
+// @tg: verifies:: [[openspec:tg-cli#Colored diffs#Write dry runs]] {level: unit}
+it('colors the diff of a tg link dry run with the diff keys, and strips to the --no-color text', async () => {
+  const ontology = join(__dirname, '../templates/ontology');
+  const bundled = (name: string) => readFileSync(join(ontology, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
+  const dir = folder({
+    'Types/code-types.md': bundled('code-types.md'),
+    'Types/core-types.md': bundled('core-types.md'),
+    'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]] — decisions\n',
+    'lat.md/decisions.md': '---\ntype: Decision\n---\n# Decisions\n\nChoices.\n\n## Tokens\n\nShort-lived.\n\n## Sessions\n\nA day long.\n',
+  });
+  const args = ['link', 'decisions#Tokens', 'supersedes', 'decisions#Sessions'];
+  const link = await tg(dir, ...args);
+  const linkPlain = await tg(dir, ...args, '--no-color');
+  expect(link.code).toBe(0);
+  expect(stripVTControlCharacters(link.out)).toBe(linkPlain.out);
+  expect(link.out).toContain(`${header('--- a/lat.md/decisions.md')}\n${header('+++ b/lat.md/decisions.md')}\n`);
+  expect(link.out).toContain(added('+- supersedes:: [[decisions#Sessions]]'));
+  // A theme that styles the diff keys apart from success and error styles the write diff with them.
+  const ownStyles = folder({ 'theme.json': JSON.stringify({ styles: { diffAdded: ['magenta'], diffUnchanged: ['dim'] } }) });
+  const themed = await tg(dir, ...args, '--theme', join(ownStyles, 'theme.json'));
+  expect(themed.out).toContain('\x1b[35m+- supersedes:: [[decisions#Sessions]]\x1b[39m');
+  expect(themed.out).toContain('\x1b[2m Short-lived.\x1b[22m');
 });
