@@ -34,6 +34,7 @@ export const BASE_STYLE_OPTIONS: StyleOptions = {
   diffAdded: 'success',
   diffRemoved: 'error',
   cliHeading: 'header',
+  wikiLink: 'link',
   link: 'location',
   diagnosticLocation: 'location',
 };

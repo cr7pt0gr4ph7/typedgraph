@@ -3,8 +3,7 @@
   "description": "Dark terminals, softer colors with lower contrast for long reading",
   "styles": {
     "location": [ "#9399b2" ],
-    "wikiLink": [ "#94e2d5" ],
-    "link": [ "italic", "#94e2d5" ],
+    "link": [ "#94e2d5" ],
     "ticket": [ "bold" ],
     "date": [ "bold" ],
     "number": [ "#f9e2af" ],
