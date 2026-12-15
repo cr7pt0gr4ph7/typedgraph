@@ -346,7 +346,7 @@ function renderBar() {
   $('scheme').innerHTML = opts(state.current);
   $('compare').innerHTML = `<option value="">(none)</option>` + opts(state.compare);
   $('palette').innerHTML = Object.keys(PALETTES).map((p) => `<option${p === state.palette ? ' selected' : ''}>${p}</option>`).join('');
-  $('sample').innerHTML = Object.entries(SAMPLES).map(([id, s]) => `<option value="${id}"${id === sampleId() ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
+  $('sample').innerHTML = Object.entries(SAMPLES).sort(([, a], [, b]) => a.title.localeCompare(b.title, 'en')).map(([id, s]) => `<option value="${id}"${id === sampleId() ? ' selected' : ''}>${esc(s.title)}</option>`).join('');
   const builtin = !!builtinOf(scheme());
   $('name').value = label(scheme());
   $('name').readOnly = builtin;

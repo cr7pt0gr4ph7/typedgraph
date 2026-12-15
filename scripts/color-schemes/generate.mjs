@@ -41,20 +41,26 @@ try {
   execFileSync(join(repo, 'scripts/color-preview/make-fixtures.sh'), [repo, fixtures], { env: { ...process.env, TG: `node ${bundle}` }, stdio: ['ignore', 'ignore', 'inherit'] });
   const at = (name) => join(fixtures, name);
 
-  // 3. The commands the color preview shows, each tagged by style key.
+  // 3. The commands the color preview shows, each tagged by style key, in alphabetical order (the page sorts by title too).
   const runs = [
-    ['ontology', 'tg ontology', repo, 'ontology'],
-    ['ontology-check', 'tg ontology check', at('project'), 'ontology', 'check'],
     ['check', 'tg check', at('project'), 'check'],
     ['check-clean', 'tg check (clean repository)', repo, 'check'],
-    ['validate', 'tg validate', at('vault'), 'validate'],
-    ['okf', 'tg okf check', at('okf'), 'okf', 'check'],
-    ['trace', 'tg trace', at('trace'), 'trace'],
-    ['migrate', 'tg migrate --dry-run --no-setup', at('lat'), 'migrate', '--dry-run', '--no-setup'],
-    ['upgrade', 'tg upgrade --dry-run', at('upgrade'), 'upgrade', '--dry-run'],
-    ['init', 'tg init --agent claude --dry-run', at('fresh'), 'init', '--agent', 'claude', '--dry-run'],
+    ['drift', 'tg drift', at('drift'), 'drift'],
     ['help', 'tg help', repo, 'help'],
+    ['impact', 'tg impact src/auth.ts', at('trace'), 'impact', 'src/auth.ts'],
+    ['init', 'tg init --agent claude --dry-run', at('fresh'), 'init', '--agent', 'claude', '--dry-run'],
+    ['link', 'tg link (unknown edge type)', at('drift'), 'link', 'decisions#Stateless gateway', 'motivatedBy', 'decisions#Long-lived sessions'],
+    ['migrate', 'tg migrate --dry-run --no-setup', at('lat'), 'migrate', '--dry-run', '--no-setup'],
+    ['okf', 'tg okf check', at('okf'), 'okf', 'check'],
+    ['ontology', 'tg ontology', repo, 'ontology'],
+    ['ontology-check', 'tg ontology check', at('project'), 'ontology', 'check'],
+    ['record', 'tg record Decision', at('drift'), 'record', 'Decision', '--title', 'Rotate keys', '--summary', 'Signing keys rotate every month.'],
+    ['review', 'tg review --since HEAD~1', at('drift'), 'review', '--since', 'HEAD~1'],
     ['help-command', 'tg schema --help', repo, 'schema', '--help'],
+    ['sessions-enable', 'tg sessions enable --dry-run', at('upgrade'), 'sessions', 'enable', '--dry-run'],
+    ['trace', 'tg trace', at('trace'), 'trace'],
+    ['upgrade', 'tg upgrade --dry-run', at('upgrade'), 'upgrade', '--dry-run'],
+    ['validate', 'tg validate', at('vault'), 'validate'],
   ];
   const samples = Object.fromEntries(runs.map(([id, title, cwd, ...args]) => [id, { title, segments: capture(cwd, ...args) }]));
   const themes = capture(repo, '--themes');
