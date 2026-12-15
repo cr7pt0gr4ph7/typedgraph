@@ -875,7 +875,7 @@ describe('st', () => {
   it('keeps the literal text plain and each interpolated piece in its style, merging adjacent plain text', () => {
     expect(st`no styles ${3}`).toBe('no styles 3');
     expect(st`a ${st.flag('--x')} b ${'c'}${st.loc('lat.md/')}`).toEqual(['a ', ['cliFlag', '--x'], ' b c', ['location', 'lat.md/']]);
-    expect(st`${st.link('[[x]]')}`).toEqual([['wikiLink', '[[x]]']]);
+    expect(st`${st.link('[[x]]')}`).toEqual([['link', '[[x]]']]);
   });
 });
 

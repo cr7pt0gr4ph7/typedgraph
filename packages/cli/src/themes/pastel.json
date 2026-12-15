@@ -3,7 +3,7 @@
   "description": "Dark terminals, softer colors with lower contrast for long reading",
   "styles": {
     "location": [ "#9399b2" ],
-    "wikiLink": [ "#94e2d5" ],
+    "link": [ "#94e2d5" ],
     "number": [ "#f9e2af" ],
     "instructions": [ "#9399b2" ],
     "summary": [ "#9399b2" ],

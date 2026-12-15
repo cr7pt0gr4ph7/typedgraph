@@ -3,7 +3,7 @@
   "description": "Any terminal and any Node version; the colors follow the terminal's own palette",
   "styles": {
     "location": [ "dim" ],
-    "wikiLink": [ "cyanBright" ],
+    "link": [ "cyanBright" ],
     "number": [ "yellowBright" ],
     "instructions": [ "dim" ],
     "summary": [ ],

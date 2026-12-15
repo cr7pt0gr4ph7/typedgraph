@@ -67,7 +67,7 @@ it('lets --color win over NO_COLOR and a FORCE_COLOR that turns color off', () =
 it('styles the styled pieces of a message and falls back to the plain message when the parts do not spell it', () => {
   vi.stubEnv('FORCE_COLOR', '1');
   vi.stubEnv('NO_COLOR', undefined);
-  const fmt = createFormatter({ ...EMPTY_STYLE_OPTIONS, edgeTypeRef: ['bold'], propertyName: ['italic'], wikiLink: ['underline'] }, true);
+  const fmt = createFormatter({ ...EMPTY_STYLE_OPTIONS, edgeTypeRef: ['bold'], propertyName: ['italic'], link: ['underline'] }, true);
   const message = "edge 'owns' has no property 'since' in [[x]]";
   const parts = st`edge '${st.edge('owns')}' has no property '${st.prop('since')}' in [[x]]` as readonly StyledPart[];
   expect(plain(parts)).toBe(message);

@@ -5,7 +5,7 @@
     "instructions": [ "white" ],
     "number": [ "blue" ],
     "location": [ "gray" ],
-    "wikiLink": [ "cyan" ],
+    "link": [ "cyan" ],
     "success": [ "green" ],
     "error": [ "red" ],
     "warning": [ "yellow" ],

@@ -21,7 +21,7 @@
     "description": [ ],
     "instructions": [ "dim" ],
     "location": [ "dim" ],
-    "wikiLink": [ "dim" ],
+    "link": [ "dim" ],
     "success": [ ],
     "error": [ ],
     "warning": [ ],

@@ -233,7 +233,7 @@ export function createFormatter(styleOptions: StyleOptions, color: boolean): For
 
 /** Highlights every `[[wiki link]]` in a line of a message, so a broken target stands out. */
 export function highlightLinks(fmt: Formatter<StyleOptions>, text: string): string {
-  return text.replace(/\[\[[^\]\n]*\]\]/g, (link) => fmt.wikiLink(link));
+  return text.replace(/\[\[[^\]\n]*\]\]/g, (link) => fmt.link(link));
 }
 
 /** `file:line` in the location style; the line is left out when it is null or undefined. */
