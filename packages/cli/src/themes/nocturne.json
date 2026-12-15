@@ -3,7 +3,7 @@
   "description": "dark terminals, cool saturated colors",
   "styles": {
     "location": [ "#737aa2" ],
-    "wikiLink": [ "underline", "#2ac3de" ],
+    "wikiLink": [ "#2ac3de" ],
     "number": [ "#ff9e64" ],
     "instructions": [ "#737aa2" ],
     "summary": [ "#737aa2" ],

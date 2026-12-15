@@ -3,7 +3,7 @@
   "description": "light terminals, deep high-contrast colors that stay readable on white",
   "styles": {
     "location": [ "#6e7781" ],
-    "wikiLink": [ "underline", "#0550ae" ],
+    "wikiLink": [ "#0550ae" ],
     "number": [ "#bc4c00" ],
     "instructions": [ "#6e7781" ],
     "summary": [ "#6e7781" ],
