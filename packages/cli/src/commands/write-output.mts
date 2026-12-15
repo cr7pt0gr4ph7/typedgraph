@@ -1,5 +1,6 @@
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, type Ctx, toJson } from '../cli.mjs';
 import { formatDiagnostic } from '../colors.mjs';
+import { colorDiff } from '../diff.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { runWrite, WriteInputError, type RunOptions, type WriteResult } from '../write.mjs';
 
@@ -36,20 +37,10 @@ function writeText(ctx: Ctx, r: WriteResult): string {
   const lines: string[] = [];
   // The diff is recomputed with colors; the JSON keeps it plain.
   for (const f of r.files) lines.push(fmt.muted(`base ${f.path} ${f.base}`));
-  for (const f of r.files) lines.push(f.diff === '' ? '' : colored(ctx, f.diff));
+  for (const f of r.files) lines.push(f.diff === '' ? '' : colorDiff(f.diff, fmt));
   for (const f of r.findings) lines.push(formatDiagnostic(fmt, f));
   if (r.findings.length) lines.push(fmt.error(`${r.findings.length} finding${r.findings.length === 1 ? '' : 's'}; nothing written.`));
   else if (r.applied) lines.push(fmt.success(`Wrote ${r.files.map((f) => f.path).join(' and ')}.`));
   else lines.push(fmt.instructions(`Dry run: nothing written. Apply with --write --base ${r.files[0]?.base ?? ''}.`));
   return `${lines.filter((l) => l !== '').join('\n')}\n`;
 }
-
-/** Color a plain unified diff the way `unifiedDiff` would with a formatter. */
-function colored(ctx: Ctx, diff: string): string {
-  const { fmt } = ctx;
-  return diff
-    .split('\n')
-    .map((l) => (l.startsWith('+++') || l.startsWith('---') ? fmt.heading(l) : l.startsWith('+') ? fmt.success(l) : l.startsWith('-') ? fmt.error(l) : l.startsWith('@@') ? fmt.location(l) : l))
-    .join('\n');
-}
-
