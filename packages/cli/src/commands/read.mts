@@ -208,16 +208,16 @@ export const refs = command({
 // @tg: implements:: [[openspec:tg-check#Refs and expand]] {reviewed: "fp:cf5c5b1cafdb"}
 export const expand = command({
   name: 'expand',
-  summary: st`Expand ${st.link('[[refs]]')} in text to section locations`,
+  summary: st`Expand ${st.wikiLink('[[refs]]')} in text to section locations`,
   group: 'Search and read',
-  args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.link('[[refs]]')} to expand (words are joined; or ${st.flag('--stdin')})` }],
+  args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.wikiLink('[[refs]]')} to expand (words are joined; or ${st.flag('--stdin')})` }],
   flags: {
     json: jsonFlag('minify'),
     stdin: { kind: 'bool', description: 'read the text from standard input' },
   },
   exitCodes: {
-    [EXIT_OK]: st`every ${st.link('[[ref]]')} resolved`,
-    [EXIT_FINDINGS]: st`some ${st.link('[[refs]]')} do not resolve`,
+    [EXIT_OK]: st`every ${st.wikiLink('[[ref]]')} resolved`,
+    [EXIT_FINDINGS]: st`some ${st.wikiLink('[[refs]]')} do not resolve`,
     [EXIT_ERROR]: 'usage error',
   },
   run(ctx, args, flags) {

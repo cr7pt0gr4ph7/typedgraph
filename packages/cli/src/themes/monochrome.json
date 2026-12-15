@@ -24,6 +24,7 @@
     "suggestion": [ "italic" ],
     "instructions": [ "dim" ],
     "location": [ "dim" ],
+    "wikiLink": [ "dim" ],
     "link": [ "dim" ],
     "ticket": [ "bold" ],
     "date": [ "bold" ],

@@ -3,7 +3,8 @@
   "description": "light terminals, deep high-contrast colors that stay readable on white",
   "styles": {
     "location": [ "#6e7781" ],
-    "link": [ "#0550ae" ],
+    "wikiLink": [ "#0550ae" ],
+    "link": [ "italic", "#0550ae" ],
     "ticket": [ "bold" ],
     "date": [ "bold" ],
     "number": [ "#bc4c00" ],

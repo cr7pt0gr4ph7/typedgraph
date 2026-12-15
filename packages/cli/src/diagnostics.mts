@@ -51,7 +51,7 @@ export const OKF_DIAGNOSTICS: Record<OkfFindingKind, StyledText> = {
   'index-frontmatter': st`An index.md below the bundle root has frontmatter, or the root one declares more than ${st.value('okf_version')}`,
   'log-date': 'A date heading of a log is not YYYY-MM-DD',
   'broken-link': 'A markdown link does not resolve in the bundle (warning)',
-  wikilink: st`A ${st.link('[[wiki link]]')}, which OKF consumers do not follow (warning)`,
+  wikilink: st`A ${st.wikiLink('[[wiki link]]')}, which OKF consumers do not follow (warning)`,
   'missing-description': 'A concept has no description, which index files and search snippets use (warning)',
   'legacy-timestamp': 'A concept records timestamp, which is OKF v0.1, without generated (warning)',
 };

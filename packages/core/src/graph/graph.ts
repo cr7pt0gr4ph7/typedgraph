@@ -483,7 +483,7 @@ export class Graph implements GraphView {
     const resolved = sub && this.nodeMap.has(sub) ? sub : this.resolve(link, path);
     const ambiguous = resolved ? null : this.resolve.ambiguous?.(link, path);
     if (ambiguous) {
-      file.diagnostics.push({ file: path, line: line + 1, ...styledMessage(st`Ambiguous link '${st.loc(link)}' matches ${st.join(ambiguous.map(st.loc), ' and ')}; write the extension, e.g. ${st.link(`[[${ambiguous[0]}]]`)}`), code: 'ambiguous-link' });
+      file.diagnostics.push({ file: path, line: line + 1, ...styledMessage(st`Ambiguous link '${st.loc(link)}' matches ${st.join(ambiguous.map(st.loc), ' and ')}; write the extension, e.g. ${st.wikiLink(`[[${ambiguous[0]}]]`)}`), code: 'ambiguous-link' });
     }
     if (resolved && (this.files.get(resolved)?.from !== undefined || this.incompleteEdgeNotes.has(resolved))) {
       file.diagnostics.push({ file: path, line: line > 0 ? line + 1 : null, ...styledMessage(st`'${st.loc(link)}' is an edge note, not a node; no edge is created`), code: 'edge-note' });

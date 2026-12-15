@@ -11,6 +11,8 @@ const GENERIC_STYLE_KEYS = {
   /** Generic: A file path, or a location within a file. */
   location: {},
   /** Generic: A wikilink. */
+  wikiLink: {},
+  /** Generic: A link to a file, or section within a file. */
   link: {},
   /** Generic: A numeric value that should be highlighted. */
   number: {},
@@ -36,6 +38,8 @@ const GENERIC_STYLE_KEYS = {
   warning: {},
   /** Status/Muted: A skipped or disabled test. */
   muted: {},
+  /** Generic: A suggestion for the user, like a code action or hint. */
+  suggestion: {},
 } as const;
 
 const TRACE_STYLE_KEYS = {
@@ -218,6 +222,7 @@ export const st = Object.assign(styledTemplate, {
   cmd: piece('cliCommand'),
   flag: piece('cliFlag'),
   loc: piece('location'),
+  wikiLink: piece('wikiLink'),
   link: piece('link'),
   value: piece('cliEnum'),
   default: piece('cliDefault'),
