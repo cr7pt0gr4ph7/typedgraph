@@ -1,4 +1,4 @@
-import { FINGERPRINT, formatProps, scanFile, sha256Hex, symbolFingerprint, type Annotation, type AnnotationEdge, type Graph } from '@typedgraph/core';
+import { FINGERPRINT, formatProps, scanFile, sha256Hex, st, styledMessage, StyledPart, symbolFingerprint, type Annotation, type AnnotationEdge, type Graph } from '@typedgraph/core';
 import { z } from 'zod';
 import { diagnosticShape } from './finding-schema.mjs';
 import { blameFile, diffChanges, GitError, isWorkTree, mergeBase, shallowCommits, WORKING_TREE, type FileChange, type LineOrigin, type LineRange } from './git.mjs';
@@ -54,7 +54,7 @@ export const driftShape = {
 };
 export const driftSchema = z.object(driftShape);
 export type Drift = z.infer<typeof driftSchema>;
-export type DriftFinding = z.infer<typeof finding>;
+export type DriftFinding = z.infer<typeof finding> & { messageParts?: StyledPart[] };
 
 export class DriftInputError extends Error {}
 
@@ -195,9 +195,9 @@ async function blameAll(root: string, files: string[], shallow: ReadonlySet<stri
 }
 
 const severity = (code: DriftCode): 'error' | 'warning' => (code === 'contradiction-expired' ? 'error' : 'warning');
-const short = (c: string) => (c === WORKING_TREE ? c : c.slice(0, 7));
+const short = (c: string) => c === WORKING_TREE ? st.branch(c) : st.commit(c.slice(0, 7));
 
-function blank(code: DriftCode, rest: Partial<DriftFinding> & Pick<DriftFinding, 'message' | 'source' | 'target'>): DriftFinding {
+function blank(code: DriftCode, rest: Partial<DriftFinding> & Pick<DriftFinding, 'message' | 'messageParts' | 'source' | 'target'>): DriftFinding {
   return { code, severity: severity(code), file: null, line: null, sourceCommit: null, targetCommit: null, fingerprint: null, suggestion: null, ticket: null, until: null, supersededBy: [], ...rest };
 }
 
@@ -278,7 +278,7 @@ export async function computeDrift(project: Project, opts: { since?: string; asO
       const by = supersededBy.get(targetId);
       if (by && inScope) {
         const names = by.map((id) => String((graph.node(id)?.props as Record<string, unknown> | undefined)?.title ?? id));
-        findings.push(blank('implements-superseded', { ...at, supersededBy: [...by].sort(), message: `${decl.id} implements ${targetId}, which ${names.join(' and ')} supersede${by.length === 1 ? 's' : ''}` }));
+        findings.push(blank('implements-superseded', { ...at, supersededBy: [...by].sort(), ...styledMessage(st`${st.link(decl.id)} implements ${st.link(targetId)}, which ${st.join(names.map(st.link), ' and ')} supersede${by.length === 1 ? 's' : ''}`) }));
       }
 
       const fp = sources.fingerprint(decl);
@@ -287,7 +287,7 @@ export async function computeDrift(project: Project, opts: { since?: string; asO
         if (typeof reviewed === 'string' && FINGERPRINT.test(reviewed)) {
           if (reviewed === fp) continue; // re-read against its intent and unchanged since: no history needed
         } else if (inScope) {
-          findings.push(blank('reviewed-invalid', { ...at, fingerprint: fp, suggestion: reviewedAnnotation(e, fp), message: `reviewed: ${JSON.stringify(reviewed)} is not a fingerprint (fp: and 12 hex digits); the current one is ${fp}` }));
+          findings.push(blank('reviewed-invalid', { ...at, fingerprint: fp, suggestion: reviewedAnnotation(e, fp), ...styledMessage(st`reviewed: ${st.value(JSON.stringify(reviewed))} is not a fingerprint (fp: and 12 hex digits); the current one is ${st.value(fp)}`) }));
         }
       }
       if (inScope) pairs.push({ code: 'stale-intent', source: decl, target, file: a.file, line: a.line, fingerprint: fp, suggestion: reviewedAnnotation(e, fp) });
@@ -328,10 +328,10 @@ export async function computeDrift(project: Project, opts: { since?: string; asO
         const link = blames.get(p.file)?.[p.line - 1];
         if (link && !link.boundary && link.time >= s.time) continue;
       }
-      const message =
+      const messageParts =
         p.code === 'stale-intent'
-          ? `${p.source.id} changed in ${short(s.commit)} after ${p.target.id} (${short(t.commit)}); re-read the intent, then record the review`
-          : `${p.source.id} changed in ${short(s.commit)} after ${p.target.id} described it (${short(t.commit)})`;
+          ? st`${st.link(p.source.id)} changed in ${short(s.commit)} after ${st.link(p.target.id)} (${short(t.commit)}); re-read the intent, then record the review`
+          : st`${st.link(p.source.id)} changed in ${short(s.commit)} after ${st.link(p.target.id)} described it (${short(t.commit)})`;
       findings.push(
         blank(p.code, {
           file: p.file,
@@ -342,7 +342,7 @@ export async function computeDrift(project: Project, opts: { since?: string; asO
           targetCommit: t.commit,
           fingerprint: p.fingerprint,
           suggestion: p.suggestion,
-          message,
+          ...styledMessage(messageParts),
         }),
       );
     }
@@ -366,9 +366,9 @@ export async function computeDrift(project: Project, opts: { since?: string; asO
     const end = untilEnd(until);
     const at = { file: c.file, line: c.line, source: c.source, target: c.target, until, ticket };
     if (end === null) {
-      if (touched({ file: c.file, lines: [c.line] })) findings.push(blank('until-unreadable', { ...at, message: `until: ${JSON.stringify(until)} is not a date (YYYY-MM-DD), month (YYYY-MM) or quarter (YYYY-Qn)` }));
+      if (touched({ file: c.file, lines: [c.line] })) findings.push(blank('until-unreadable', { ...at, ...styledMessage(st`until: ${JSON.stringify(until)} is not a date (YYYY-MM-DD), month (YYYY-MM) or quarter (YYYY-Qn)`) }));
     } else if (end < asOf) {
-      findings.push(blank('contradiction-expired', { ...at, message: `the contradiction with ${c.target}${ticket ? ` (${ticket})` : ''} was due to be gone by ${until}, which ended ${end}` }));
+      findings.push(blank('contradiction-expired', { ...at, ...styledMessage(st`the contradiction with ${st.link(c.target)}${ticket ? st` (${st.ticket(ticket)})` : ''} was due to be gone by ${st.date(until)}, which ended ${st.date(end)}`) }));
     }
   }
 
