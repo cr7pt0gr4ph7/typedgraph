@@ -1,4 +1,4 @@
-import { plainText, type Diagnostic, type Severity, type StyledText } from '@typedgraph/core';
+import { plain, type Diagnostic, type Severity, type StyledText } from '@typedgraph/core';
 import { VERSION } from './cli.mjs';
 
 /** Where a SARIF result points, and its identity across runs, so code scanning keeps one alert while the finding stays. */
@@ -27,7 +27,7 @@ export function sarifLog<F extends Diagnostic>(findings: readonly F[], rules: Re
             name: 'tg',
             version: VERSION,
             informationUri: 'https://typedgraph.org',
-            rules: used.map((id) => ({ id, shortDescription: { text: plainText(rules[id] ?? id) } })),
+            rules: used.map((id) => ({ id, shortDescription: { text: plain(rules[id] ?? id) } })),
           },
         },
         results: results.map((r) => ({

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { plainText, symbolFingerprint } from '@typedgraph/core';
+import { plain, symbolFingerprint } from '@typedgraph/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
@@ -362,7 +362,7 @@ describe('tg drift', () => {
       const r = await computeDrift(new Project(dir), { asOf: '2027-01-05' });
       const parts = (code: string, source?: string) => {
         const f = r.findings.find((x) => x.code === code && (!source || x.source === source)) as DriftFinding;
-        expect(plainText(f.messageParts!)).toBe(f.message);
+        expect(plain(f.messageParts!)).toBe(f.message);
         return f.messageParts!.flatMap((p) => (typeof p === 'string' ? [] : [[p[0], p[1]] as [string, string]]));
       };
       const tokens = 'lat.md/decisions#Decisions#Short-lived access tokens';
