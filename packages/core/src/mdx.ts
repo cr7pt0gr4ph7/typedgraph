@@ -1,5 +1,6 @@
 import { edgeLine, LINK_EDGE_TYPE, type Diagnostic, type ParsedEdge } from './edges/parse.js';
 import { noteFormat } from './notes.js';
+import { quartoToMarkdown } from './quarto.js';
 import { rstToMarkdown, type RstRefs } from './rst.js';
 import { frontmatterClose } from './schema/frontmatter.js';
 
@@ -311,12 +312,12 @@ function convert(text: string, parts: MdxParts | null): string {
 }
 
 /**
- * The text of a note as Markdown readers take it: MDX and reStructuredText converted, everything else as written. `refs`
+ * The text of a note as Markdown readers take it: MDX, reStructuredText, Quarto and R Markdown converted, everything else as written. `refs`
  * lets the links of an `.rst` note find other notes; without it they stay as written.
  */
 export function noteMarkdown(path: string, text: string, refs?: RstRefs): string {
   const format = noteFormat(path);
-  return format === 'mdx' ? mdxToMarkdown(text) : format === 'rst' ? rstToMarkdown(text, path, refs) : text;
+  return format === 'mdx' ? mdxToMarkdown(text) : format === 'rst' ? rstToMarkdown(text, path, refs) : format === 'qmd' ? quartoToMarkdown(text) : text;
 }
 
 /** Edge lines of an MDX note whose `{…}` is JavaScript to MDX: the edge is read, its properties are not. */

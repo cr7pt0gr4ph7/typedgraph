@@ -1,6 +1,6 @@
 import { oneLineYaml, type YamlParser } from './asciidoc/meta.js';
 import { edgeLine, type Diagnostic } from './edges/parse.js';
-import { isNoteFile, noteNames } from './notes.js';
+import { isNoteFile, noteFile, noteNames, noteStem } from './notes.js';
 
 /** Where the links of an `.rst` note lead, which takes every note of the project to know. */
 export interface RstRefs {
@@ -403,6 +403,9 @@ export function rstLinkDiagnostics(path: string, text: string): Diagnostic[] {
   return readRst(text, path).reserved.map((r) => ({ path, line: r.line, column: r.column, code: 'rst-reference', message: `reStructuredText reads the \`_\` in ${r.written} as a reference; write ${r.escaped}` }));
 }
 
+/** A path with its note extension in lower case, as the table of extensions writes it: `setup.Rmd` is `setup.rmd`. */
+const lowerExt = (path: string) => noteStem(path) + (noteFile(path)?.ext ?? '');
+
 /**
  * Where links between `.rst` notes lead. A label is looked up in every note, and the first note in path order wins. A
  * document path that starts with `/` begins at the nearest folder above the note that `isSphinxRoot` accepts, else at
@@ -411,7 +414,7 @@ export function rstLinkDiagnostics(path: string, text: string): Diagnostic[] {
 // @lat: [[rst#Links between pages]]
 // @tg: implements:: [[openspec:tg-cli#reStructuredText links]] {confidence: partial}
 export function rstRefs(notes: readonly { path: string; text: string }[], isSphinxRoot: (folder: string) => boolean = () => false): RstRefs {
-  const paths = new Set(notes.map((n) => n.path));
+  const paths = new Map(notes.map((n) => [lowerExt(n.path), n.path]));
   let labels: Map<string, string> | null = null;
   const labelsOf = () => {
     if (labels) return labels;
@@ -437,7 +440,7 @@ export function rstRefs(notes: readonly { path: string; text: string }[], isSphi
         else if (s && s !== '.') parts.push(s);
       }
       const path = parts.join('/');
-      const found = [path, `${path}.rst`, ...noteNames(path).flat()].find((p) => paths.has(p));
+      const found = [path, `${path}.rst`, ...noteNames(path).flat()].map((p) => paths.get(lowerExt(p))).find((p) => p !== undefined);
       return { path: found ?? (isNoteFile(path) ? path : `${path}.rst`), found: found !== undefined };
     },
   };

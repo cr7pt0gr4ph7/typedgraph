@@ -452,6 +452,24 @@ describe('commands behind a role', () => {
     for (const text of seen) expect(text).not.toMatch(/zebra/i);
   });
 
+  // @lat: [[tests/quarto-notes#Hidden links]]
+  it('hides the names of hidden notes in Quarto and R Markdown pages', async () => {
+    const root = project({ ...role(), select: ['MATCH (c:Chapter) RETURN c'] }, {
+      '.tg/config.json': JSON.stringify({ notes: ['book/*.{qmd,Rmd}'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } }),
+      'book/intro.qmd': '---\ntype: Chapter\n---\n\n# Intro {#sec-intro}\n\nOpening about walrus, see [[Zebranote|zebraalias]].\n\nMore in [Zebraheading](Zebranote.Rmd#zebra){.btn}, [Zebraheading](Zebranote) and [Zebraheading](zebranote.rmd).\n\n- relies_on:: [[Zebranote]]\n\nClosing.\n',
+      'book/Zebranote.Rmd': '---\ntype: Idea\n---\n\n# Zebraheading\n\nZebratext walrus.\n',
+    });
+    const { call } = await connect(root);
+    const seen = [
+      await call('tg_section', { query: 'book/intro.qmd#Intro' }),
+      await call('tg_search', { query: 'walrus' }),
+      await call('tg_context', { targets: ['book/intro.qmd'] }),
+    ].map((r) => r.text);
+    expect(seen[0]).toContain('Opening about walrus');
+    expect(seen[0]).toContain('Closing.');
+    for (const text of seen) expect(text).not.toMatch(/zebra/i);
+  });
+
   // @lat: [[tests/tg-roles#Role results#Search with hidden matches]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Role results#Search with hidden matches]] {level: integration}
   it('returns the visible matches of a search and counts the hidden ones by type', async () => {

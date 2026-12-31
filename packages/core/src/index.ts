@@ -116,6 +116,7 @@ export { EMBED_PATTERN, EmbedIndex, findEmbeds, parseEmbed, resolveEmbed, sugges
 export type { EdgeEmbed, EmbedOccurrence, EmbedResolution, EmbedView } from './embeds/embeds.js';
 export { mdxToMarkdown, noteMarkdown } from './mdx.js';
 export { REF_LINK, rstLabels, rstProperties, rstRefs, rstToMarkdown, type RstRefs } from './rst.js';
+export { quartoToMarkdown } from './quarto.js';
 export { nearestSpelling, pathResolver } from './graph/resolve.js';
 export { fromJsonValue, resultFromJson, resultToJson, toJsonValue } from './cypher/json.js';
 export type { JsonNode, JsonPath, JsonQueryResult, JsonRelationship, JsonValue } from './cypher/json.js';

@@ -26,19 +26,21 @@ export function expandBraces(glob: string): string[] {
 
 /**
  * Matches project-relative paths against the entries of a `.tg/config.json` list. An entry names a file, a folder with
- * everything below it, or a glob of either; `!` takes files back out, and the last match wins. Only the entries that
- * `select` accepts add files, while every `!` entry counts.
+ * everything below it, or a glob of either; `!` takes files back out, and the last match wins. With `ext`, only entries
+ * that end in that extension add files, in any letter case of the extension, while every `!` entry counts.
  */
 // @lat: [[cli#File lists in the config]]
 // @tg: implements:: [[openspec:tg-cli#File lists in the project config]]
-export function globMatcher(entries: readonly string[], select: (glob: string) => boolean = () => true): (path: string) => boolean {
+export function globMatcher(entries: readonly string[], ext = ''): (path: string) => boolean {
+  // An own extension is compared in lower case on both sides: `*.Rmd` takes in `old.rmd`.
+  const lowerExt = (path: string) => (ext && path.toLowerCase().endsWith(ext) ? path.slice(0, -ext.length) + ext : path);
   const rules = entries.flatMap((entry) => {
     const negate = entry.startsWith('!') ? '!' : '';
-    return expandBraces(entry.slice(negate.length).trim().replace(/^\.\//, '')).flatMap((glob) => {
+    return expandBraces(entry.slice(negate.length).trim().replace(/^\.\//, '')).map(lowerExt).flatMap((glob) => {
       const folder = glob.replace(/^\/+|\/+$/g, '');
-      return folder && (negate || select(glob)) ? [`${negate}${glob}`, `${negate}/${folder}/**`] : [];
+      return folder && (negate || glob.endsWith(ext)) ? [`${negate}${glob}`, `${negate}/${folder}/**`] : [];
     });
   });
   const compiled = compileIgnore(rules.join('\n'));
-  return (path) => compiled.test(path, false) === true;
+  return (path) => compiled.test(lowerExt(path), false) === true;
 }

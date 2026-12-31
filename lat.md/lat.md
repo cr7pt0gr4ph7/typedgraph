@@ -14,6 +14,7 @@ This directory defines the high-level concepts, business logic, and architecture
 - [[asciidoc]] — AsciiDoc notes: properties in comments, typed edges, sections, links and host support
 - [[mdx]] — MDX notes: conversion to Markdown, edge properties, comments and links
 - [[rst]] — reStructuredText notes: conversion to Markdown, properties, `:doc:`, `:ref:` and `toctree` links
+- [[quarto]] — Quarto and R Markdown notes: headings, fenced divs, cells and annotations
 - [[okf]] — Open Knowledge Format: reading bundles, OKF export and conformance check
 - [[rdf]] — RDF interop: the open Typed Graph Schema spec, identifiers and `tgs:` annotations shared by both exports, `tg ontology export` and `tg ontology import` commands
 - [[shacl]] — SHACL export and import of schema notes

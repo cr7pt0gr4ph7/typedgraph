@@ -191,7 +191,9 @@ export class ProjectRoles {
     if (!at) return [];
     // As the link resolver does: a `.md` target finds a page of another spelling when there is no such file.
     if (!this.noteSet.has(at.target)) {
-      const others = otherSpellings(at.target).filter((p) => this.noteSet.has(p));
+      // In any letter case, as the resolver compares: `Setup.Rmd` is spelled `Setup.rmd` here.
+      const names = new Set([at.target, ...otherSpellings(at.target)].map((p) => p.toLowerCase()));
+      const others = [...this.noteSet].filter((p) => names.has(p.toLowerCase()));
       if (others.length) return others;
     }
     const parsed = this.project.index().files.get(at.target);

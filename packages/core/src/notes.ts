@@ -1,5 +1,5 @@
 /** How a note file is read. */
-export type NoteFormat = 'md' | 'adoc' | 'mdx' | 'rst';
+export type NoteFormat = 'md' | 'adoc' | 'mdx' | 'rst' | 'qmd';
 
 /** Which note files a caller knows: `shared` for the ones every host reads, `cli` for every one, as the CLI and the VS Code extension read them. */
 export type NoteScope = 'shared' | 'cli';
@@ -24,6 +24,8 @@ const NOTE_FILES: readonly NoteFile[] = [
   { ext: '.markdown', format: 'md', usual: '.md', scanned: true },
   { ext: '.mdx', format: 'mdx', usual: '.md', scanned: true, ownEntry: true },
   { ext: '.rst', format: 'rst', usual: '.md', scanned: true, cliOnly: true, ownEntry: true },
+  { ext: '.qmd', format: 'qmd', usual: '.md', scanned: true, ownEntry: true, cliOnly: true },
+  { ext: '.rmd', format: 'qmd', usual: '.md', scanned: true, ownEntry: true, cliOnly: true },
   { ext: '.adoc', format: 'adoc', usual: '.adoc', scanned: false },
   { ext: '.asciidoc', format: 'adoc', usual: '.adoc', scanned: false },
 ];
@@ -44,7 +46,7 @@ export function noteFormat(path: string, scope: NoteScope = 'cli'): NoteFormat {
 /** Whether a path ends in a note extension. */
 export const isNoteFile = (path: string, scope: NoteScope = 'cli'): boolean => noteFile(path, scope) !== null;
 
-/** Whether a path is a note read as Markdown: every spelling, and the formats converted to it, MDX and reStructuredText. */
+/** Whether a path is a note read as Markdown: every spelling, and the formats converted to it, such as MDX, reStructuredText and Quarto. */
 export const isMarkdownNote = (path: string): boolean => noteFile(path)?.usual === '.md';
 
 /** Whether a path is an AsciiDoc note in any spelling. */

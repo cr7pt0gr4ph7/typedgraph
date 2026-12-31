@@ -87,7 +87,7 @@ export const VALIDATE_DIAGNOSTICS: Record<string, string> = {
   'edge-syntax': 'A malformed edge line, property block or duplicate edge id',
   style: 'An invalid visualization value',
   embed: 'A malformed, ambiguous or unpinned edge embed',
-  'ambiguous-link': 'A bare link matches notes of the same name in two formats (Markdown, MDX, reStructuredText, AsciiDoc); write the extension',
+  'ambiguous-link': 'A bare link matches notes of the same name in two formats (Markdown, MDX, reStructuredText, Quarto, R Markdown, AsciiDoc); write the extension',
   'adoc-include': 'An AsciiDoc include path uses an attribute the file does not set',
   'adoc-visible-edge': 'Edge syntax in AsciiDoc outside a comment renders as a description list',
   'mdx-edge-props': 'A property block after an edge in MDX is not read; escape its braces as `\\{` and `\\}`',

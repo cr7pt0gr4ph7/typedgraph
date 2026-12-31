@@ -70,6 +70,7 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[mdx-notes]] — MDX notes: what is read of an `.mdx` file, links, findings, roles
 - [[rst-notes]] — reStructuredText notes: what is read of an `.rst` file, links, findings, roles
 - [[note-extensions]] — `.markdown` and `.asciidoc` notes: folders, links, annotations, `tg init`, roles and other hosts
+- [[quarto-notes]] — Quarto and R Markdown notes: headings, divs, cells, links, annotations, roles
 - [[asciidoc-notes]] — AsciiDoc notes: parser, render safety, graph, links, chunks, export, new notes and hosts
 - [[document-elements]] — descriptions, element and section declarations, scanner, `#^id` links, element nodes, shape checks, SHACL and CLI
 - [[tg-upgrade]] — the update check of `tg init` and `tg upgrade`, and refreshing an existing project's tg files

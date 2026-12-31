@@ -45,7 +45,7 @@ export function checkNotes(project: Project): NoteCheck {
   const notes = fileSelection(config.notes);
   const code = fileSelection(config.code);
   const left = (exclude: string[] | undefined) => (exclude ? ' that "exclude" leaves in' : '');
-  if (notes.include?.length && !paths.length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX or reStructuredText file needs an entry that ends in .mdx or .rst)` });
+  if (notes.include?.length && !paths.length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX, reStructuredText, Quarto or R Markdown file needs an entry that ends in .mdx, .rst, .qmd or .Rmd)` });
   if (code.include?.length && !project.sourceFiles().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'code-empty', message: `"code" matches no code file${left(code.exclude)}: ${code.include.join(', ')}` });
   const resolver = pathResolver(() => paths, 'cli');
   const graph = new Graph(resolver, undefined, { linkEdges: true, noteScope: 'cli', parseYaml });
