@@ -4,25 +4,38 @@ openspec: [section-properties]
 ---
 # Section Properties
 
-A section, requirement or scenario carries properties of its own in an HTML comment below its heading, which queries read and the ontology checks.
+A section, requirement, element, note or piece of code carries properties of its own in a `@tg:` comment, which queries read and the ontology checks.
 
 ## Comment below the heading
 
-`<!-- @tg: {audience: admins} -->` directly below a heading sets properties on that section, hidden in rendered Markdown and accepted by `lat check` and OpenSpec.
+`<!-- @tg: {audience: admins} -->`, usually directly below a heading, sets properties on that section, hidden in rendered Markdown and accepted by `lat check` and OpenSpec.
 
-[[packages/core/src/latmd/properties.ts#tgComments]] finds every comment that opens with `@tg:` and the heading it stands below; [[packages/core/src/latmd/properties.ts#readSectionProps]] reads those that hold a property block, with the syntax of [[edge-syntax#Inline edge form]]. Edges in such comments can be added to the same reader. Only blank lines and other comments may stand in between. The comment's lines are blanked before the docs and spec parsers run, so it is in no summary or requirement text, while a role or `tg section` still shows the source as written.
+[[packages/core/src/latmd/comments.ts#tgComments]] finds every comment that opens with `@tg:` and the headings around it; [[packages/core/src/latmd/properties.ts#readSectionProps]] reads those that hold a property block, with the syntax of [[edge-syntax#Inline edge form]]. A comment that holds edge lines instead is read as [[edge-syntax#Edges in comments]]. The comment's lines are blanked before the docs and spec parsers run, so it is in no summary or requirement text, while a role or `tg section` still shows the source as written.
 
-A comment anywhere in the section was rejected, because one that moved with its paragraph would change owner without a word. Text after `-->` on the same line belongs to the HTML block and is reported.
+Text after `-->` on the same line belongs to the HTML block and is reported.
 
 A MODIFIED delta has to repeat the comment, because `openspec archive` replaces the whole block. In a decision record the comment goes below the title: GSD reads one below `## Status` as the status. A requirement written as a list item, such as Spec Kit's `FR-001`, has no heading and cannot carry one.
 
 - motivated_by:: [[cli#Compatibility contract]] {weight: primary, note: "lat check and openspec validate and archive accept the comment"}
 
+## Same owner as an edge
+
+A property comment belongs to the node an edge written in its place would start at, so there is one rule for where `@tg:` works.
+
+In Markdown that is the element node around it, else the section, else the note; above the first heading of a docs file nothing owns an edge, so `tg check` reports the comment. In a spec file it is the innermost requirement, scenario or record above it, also from below a subheading. In code it is the declaration that follows, else the file ([[cli#Annotations]]); in AsciiDoc the section [[asciidoc#Comments anchor forward]] names, else the note.
+
+Allowing it only directly below a heading was the first design, because a comment that moves with its paragraph changes owner. Edge lines do the same, and a second rule was harder to learn than that is risky.
+
+Whether an element without an `id` is a node is for the ontology to say, which parsers do not read. Its section has the properties until [[packages/core/src/elements/nodes.ts#elementProperties]] gives them to the element.
+
+- motivated_by:: [[section-properties#Comment below the heading]]
+- motivated_by:: [[edge-syntax#Inline edge form]]
+
 ## Derived properties win
 
 What tg derives for a node, such as `title`, `file`, `summary`, `text` or `status`, keeps its value when a comment sets the same name, and `tg check` reports the comment.
 
-Tools and stored queries rely on these properties, so letting the comment win was rejected. [[packages/core/src/latmd/properties.ts#withoutDerived]] holds the rule; framework facts such as an ADR's `date` count as derived.
+Tools and stored queries rely on these properties, so letting the comment win was rejected. [[packages/core/src/latmd/properties.ts#withoutDerived]] holds the rule; framework facts such as an ADR's `date` count as derived. Frontmatter, an AsciiDoc note's leading block and an element's attributes win in the same way ([[packages/core/src/latmd/properties.ts#withoutWritten]]), because other tools read only those.
 
 - motivated_by:: [[section-properties#Comment below the heading]]
 
@@ -39,7 +52,7 @@ A node for every section was rejected, because existing queries on whole notes w
 
 What the ontology says about the built-in type `Section` holds for every section, requirement and scenario, and each `Types/` file may add to it.
 
-[[packages/core/src/latmd/property-check.ts#checkSectionProperties]] looks a property up on the section's types and their supertypes, then on `Section`. It judges only what a comment sets: undeclared names, values and lists. Missing required properties are not reported, since files carry them in frontmatter. Any other type declared twice is still a duplicate ([[graph-model#Schema notes]]), because merging it would hide a mistake.
+[[packages/core/src/latmd/property-check.ts#checkSectionProperties]] looks a property up on the section's types and their supertypes, then on `Section`. Elements, whole notes, declarations (`CodeSymbol`) and files (`CodeFile`) are checked against their own types only. It judges only what a comment sets: undeclared names, values and lists. Missing required properties are not reported, since files carry them in frontmatter. Any other type declared twice is still a duplicate ([[graph-model#Schema notes]]), because merging it would hide a mistake.
 
 - motivated_by:: [[section-properties#Comment below the heading]]
 - motivated_by:: [[code-ontology#Two layers]] {note: "a project extends types that a bundled ontology declares"}

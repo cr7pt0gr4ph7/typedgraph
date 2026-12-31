@@ -1,5 +1,5 @@
 import { parseEdges, type ParsedEdge } from '../edges/parse.js';
-import { latElementNodes, specElementNodes, type ElementNode } from '../elements/nodes.js';
+import { elementProperties, innermostNode, latElementNodes, specElementNodes, type ElementNode } from '../elements/nodes.js';
 import type { SchemaSet } from '../schema/schema.js';
 import { annotationKey, buildCodeLayer, upsertCodeNode, type CodeLayer, type CodeMode, type CodeSource } from '../code/layer.js';
 import { noteFrontmatter, parseAsciidoc } from '../asciidoc/parse.js';
@@ -13,6 +13,7 @@ import { isSessionTarget, resolveAnchor, parseAnchor } from '../sessions/anchor.
 import type { Episode, SessionMeta } from '../sessions/model.js';
 import type { LatIndex } from './index.js';
 import { specEntries, type Section } from './markdown.js';
+import type { SectionProps } from './properties.js';
 
 export interface LatGraphOptions {
   /** Code to bring into the graph; default `off`. */
@@ -47,9 +48,9 @@ function edge(type: string, target: string, line: number): ParsedEdge {
   return { type, sign: 1, target, subpath: null, alias: null, props: {}, line, heading: null };
 }
 
-/** The properties of a section's node: those of its comment, then the ones tg derives. */
-function sectionFrontmatter(s: Section, types: string[]): Record<string, unknown> {
-  return { ...s.props?.values, type: ['Section', ...types], section: s.id, file: s.filePath, depth: s.depth, startLine: s.startLine, endLine: s.endLine, summary: s.firstParagraph };
+/** The properties of a section's node: those of its comments, then the ones tg derives. */
+function sectionFrontmatter(s: Section, own: SectionProps | undefined, types: string[]): Record<string, unknown> {
+  return { ...own?.values, type: ['Section', ...types], section: s.id, file: s.filePath, depth: s.depth, startLine: s.startLine, endLine: s.endLine, summary: s.firstParagraph };
 }
 
 /**
@@ -64,8 +65,9 @@ function sectionFrontmatter(s: Section, types: string[]): Record<string, unknown
  * `references` edges from its root section. A typed edge line in a section
  * (`motivated_by:: [[decisions#Why]] {since: 2}`) becomes an edge of that type,
  * sign and properties from the section, instead of a plain `references`. Properties
- * from a comment below a heading join those of its node; in a note, which is one
- * node, such a section becomes a `Section` node the note `contains`.
+ * from a `@tg: {…}` comment join those of the node an edge written there starts at;
+ * in a note, which is one node, a section with properties becomes a `Section` node
+ * the note `contains`.
  */
 // @tg: implements:: [[cli#Agent integration]] {since: "2026-10-04"}
 // @lat: [[cli#Agent integration]]
@@ -164,7 +166,8 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
   const elementsByFile = new Map<string, ElementNode[]>();
   for (const n of elementNodes) elementsByFile.set(n.file, [...(elementsByFile.get(n.file) ?? []), n]);
   const elementAt = (filePath: string, line: number): ElementNode | null =>
-    (elementsByFile.get(filePath) ?? []).filter((n) => n.line <= line && line <= n.endLine).sort((a, b) => b.line - a.line || a.endLine - b.endLine)[0] ?? null;
+    innermostNode(elementsByFile.get(filePath) ?? [], line);
+  const properties = elementProperties(index, specs, elementNodes);
 
   const graph = new Graph(
     // Only the note's own `contains` edge names its section node: a link to that section still ends at the note.
@@ -259,7 +262,7 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
       path: s.id,
       text: '',
       edges,
-      frontmatter: sectionFrontmatter(s, index.typesOf(s)),
+      frontmatter: sectionFrontmatter(s, properties.outside(s.filePath, s.props), index.typesOf(s)),
     });
     // Node titles default to the last path segment, which for a section id is not the heading.
     graph.node(s.id)!.props.title = s.heading;
@@ -273,12 +276,12 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
       path: r.id,
       text: '',
       edges: [...r.scenarios.map((sc) => edge('contains', sc.id, sc.line)), ...relations, ...(containsByOwner.get(r.id) ?? [])],
-      frontmatter: { ...r.own?.values, ...(r.props ?? {}), type: [base, ...(r.labels ?? [])], requirement: r.id, framework: r.framework ?? 'openspec', capability: r.capability, name: r.name, text: r.text, file: r.file, line: r.line, status: r.status, change: r.change, removedBy: r.removedBy },
+      frontmatter: { ...properties.outside(r.file, r.own)?.values, ...(r.props ?? {}), type: [base, ...(r.labels ?? [])], requirement: r.id, framework: r.framework ?? 'openspec', capability: r.capability, name: r.name, text: r.text, file: r.file, line: r.line, status: r.status, change: r.change, removedBy: r.removedBy },
     });
     // A user story or decision record shows its own title; OpenSpec requirements have only their name.
     graph.node(r.id)!.props.title = r.props?.title || r.name;
     for (const sc of r.scenarios) {
-      graph.upsertNote({ path: sc.id, text: '', edges: containsByOwner.get(sc.id) ?? [], frontmatter: { ...sc.own?.values, ...(sc.props ?? {}), type: ['Scenario', ...(sc.labels ?? [])], scenario: sc.id, requirement: r.id, name: sc.name, file: sc.file, line: sc.line } });
+      graph.upsertNote({ path: sc.id, text: '', edges: containsByOwner.get(sc.id) ?? [], frontmatter: { ...properties.outside(sc.file, sc.own)?.values, ...(sc.props ?? {}), type: ['Scenario', ...(sc.labels ?? [])], scenario: sc.id, requirement: r.id, name: sc.name, file: sc.file, line: sc.line } });
       graph.node(sc.id)!.props.title = sc.name;
     }
   }
@@ -287,7 +290,7 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
     const typed = typedBySection.get(n.id) ?? [];
     const typedTargets = new Set(typed.map((e) => e.target));
     const links = [...(linksBySection.get(n.id) ?? [])].filter(([t]) => t !== n.id && !typedTargets.has(t)).map(([t, line]) => edge('references', t, line));
-    graph.upsertNote({ path: n.id, text: '', edges: [...(containsByOwner.get(n.id) ?? []), ...typed, ...links], frontmatter: { ...n.props, type: n.labels } });
+    graph.upsertNote({ path: n.id, text: '', edges: [...(containsByOwner.get(n.id) ?? []), ...typed, ...links], frontmatter: { ...properties.of.get(n.id)?.values, ...n.props, type: n.labels } });
     graph.node(n.id)!.props.title = n.props.title;
   }
 
@@ -314,7 +317,7 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
   const noteSections = new Map<string, ParsedEdge[]>();
   for (const s of index.noteSectionsWithProps(options.specs)) {
     if (!notePaths.has(s.filePath) || graph.node(s.id)) continue;
-    graph.upsertNote({ path: s.id, text: '', edges: [], frontmatter: sectionFrontmatter(s, []) });
+    graph.upsertNote({ path: s.id, text: '', edges: [], frontmatter: sectionFrontmatter(s, s.props, []) });
     graph.node(s.id)!.props.title = s.heading;
     // Edges of a note count lines from 0.
     noteSections.set(s.filePath, [...(noteSections.get(s.filePath) ?? []), edge('contains', NOTE_SECTION + s.id, s.startLine - 1)]);

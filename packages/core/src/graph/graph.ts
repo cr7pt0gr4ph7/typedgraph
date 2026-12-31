@@ -5,6 +5,8 @@ import { mdxPropsDiagnostics, noteMarkdown } from '../mdx.js';
 import { noteFormat } from '../notes.js';
 import { st, styledMessage } from '../styling.js';
 import type { YamlParser } from '../asciidoc/meta.js';
+import { NOTE_DERIVED, mergeBlocks, readSectionProps, withoutDerived, type PropertyIssue } from '../latmd/properties.js';
+import { isDrawingText } from '../schema/frontmatter.js';
 import { scanElements, scanHeadings, type ElementOccurrence } from '../elements/scan.js';
 
 export interface GraphNode {
@@ -329,11 +331,12 @@ export class Graph implements GraphView {
     const types = writtenTypesOf(frontmatter);
     if (types) this.writtenTypes.set(note.path, types);
     else this.writtenTypes.delete(note.path);
+    const own = adoc ? adoc.props : commentProps(note.text);
     this.nodeMap.set(note.path, {
       id: note.path,
       labels: this.expandLabels(this.canonicalLabels(written)),
       // A frontmatter `title` (OKF's display name) wins over the document title and the file name.
-      props: { ...(frontmatter ?? {}), ...canonicalTypeProps(types, this.typeAliases), path: note.path, title: frontmatterTitle(frontmatter) ?? adoc?.title ?? titleOf(note.path) },
+      props: { ...own?.values, ...(frontmatter ?? {}), ...canonicalTypeProps(types, this.typeAliases), path: note.path, title: frontmatterTitle(frontmatter) ?? adoc?.title ?? titleOf(note.path) },
       stub: false,
     });
     const { edges: inText, diagnostics: bodyDiagnostics } = adoc ? { edges: adoc.edges, diagnostics: adoc.warnings } : parseEdges(text, note.path, this.options);
@@ -589,6 +592,13 @@ export function labelsOf(frontmatter: Record<string, unknown> | null | undefined
   const raw = [...list(frontmatter?.type), ...list(frontmatter?.types)];
   const names = raw.filter((x): x is string | number => typeof x === 'string' || typeof x === 'number').map(String).map((s) => s.trim()).filter(Boolean);
   return [...new Set(aliases?.size ? names.map((n) => aliases.get(n) ?? n) : names)];
+}
+
+/** The properties a Markdown note has from comments above its first heading; what cannot be read is for `tg check` to report. */
+function commentProps(text: string) {
+  if (!text.includes('@tg:') || isDrawingText(text)) return undefined;
+  const unread: PropertyIssue[] = [];
+  return withoutDerived(mergeBlocks(0, readSectionProps(text).blocks.filter((b) => !b.sections.length)), NOTE_DERIVED, 'note', unread);
 }
 
 /** `type` and `types` as written, or null when the frontmatter has neither. */

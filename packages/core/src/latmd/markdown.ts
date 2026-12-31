@@ -1,9 +1,9 @@
 import { parseEdges, type ParsedEdge } from '../edges/parse.js';
 import { scanElements, type ElementOccurrence } from '../elements/scan.js';
-import { isDrawingText } from '../schema/frontmatter.js';
+import { frontmatterClose, isDrawingText } from '../schema/frontmatter.js';
 import { withoutTgComments } from './comments.js';
 import { toPosix } from './links.js';
-import { readSectionProps, SECTION_DERIVED, withoutDerived, type PropertyIssue, type SectionProps } from './properties.js';
+import { ELEMENT_DERIVED, mergeBlocks, noteProps, readSectionProps, SECTION_DERIVED, withoutDerived, withoutWritten, type PropertyBlock, type PropertyIssue, type SectionProps } from './properties.js';
 
 export interface Section {
   /** `lat.md/dir/file#Heading#Sub`, relative to the project root, no `.md`. */
@@ -21,7 +21,7 @@ export interface Section {
   firstParagraph: string;
   /** First and last line of that paragraph, 1-based, when the section has one. */
   firstParagraphLines?: [number, number];
-  /** Properties from the `<!-- @tg: {…} -->` comment below the heading. */
+  /** Properties from the `<!-- @tg: {…} -->` comments in the section, outside elements with an id. */
   props?: SectionProps;
 }
 
@@ -64,6 +64,17 @@ export interface ParsedMarkdown {
   elements: ElementOccurrence[];
   /** Property comments, or parts of them, that cannot be read. */
   propertyIssues: PropertyIssue[];
+  /** Properties written inside elements; `elementProperties` finds the node each belongs to. */
+  elementProps: ElementProps[];
+  /** Properties of a whole note, from comments above its first heading. */
+  props?: SectionProps;
+}
+
+/** The properties one comment inside an element sets. */
+export interface ElementProps {
+  /** 1-based line of the comment. */
+  line: number;
+  props: SectionProps;
 }
 
 // @tg: implements:: [[openspec:tg-trace#Docs frontmatter]]
@@ -151,7 +162,7 @@ export function paragraphText(written: string): string {
  */
 // @tg: implements:: [[openspec:lat-resolver#Section tree]]
 // @tg: implements:: [[openspec:section-properties#Property comment]]
-export function parseMarkdown(filePath: string, written: string): ParsedMarkdown {
+export function parseMarkdown(filePath: string, written: string, kind: 'docs' | 'note' = 'docs'): ParsedMarkdown {
   // A drawing's text is drawn, not stated, so it has no property comments.
   const own = isDrawingText(written) ? null : readSectionProps(written);
   const text = own?.text ?? written;
@@ -319,11 +330,28 @@ export function parseMarkdown(filePath: string, written: string): ParsedMarkdown
   }
 
   const propertyIssues: PropertyIssue[] = [...(own?.issues ?? [])];
-  for (const [line, props] of own?.byHeading ?? []) {
-    const s = flat.filter((x) => x.startLine <= line).at(-1);
-    const kept = withoutDerived(props, SECTION_DERIVED, 'section', propertyIssues);
-    if (s && kept) s.props = kept;
+  // A comment belongs to what an edge line in its place starts at: the element node around it, else the section, else
+  // the note. Which elements without an id are nodes is for the ontology to say, so their section has it until then.
+  const elements = scanElements(withoutTgComments(text));
+  const elementProps: ElementProps[] = [];
+  const bySection = new Map<Section, PropertyBlock[]>();
+  for (const b of own?.blocks ?? []) {
+    const s = flat.filter((x) => x.startLine <= b.line).at(-1);
+    const around = kind === 'docs' ? elementsAround(elements, b.line) : [];
+    if (around.length) {
+      const named = around.some((e) => e.attrs.id?.trim());
+      const props = ownElementProps(b, around.find((e) => e.attrs.id?.trim()) ?? around[0]!, !named, propertyIssues);
+      if (props) elementProps.push({ line: b.line, props });
+      if (named) continue;
+      if (s && props) bySection.set(s, [...(bySection.get(s) ?? []), { ...b, values: props.values }]);
+    } else if (s) bySection.set(s, [...(bySection.get(s) ?? []), b]);
+    if (!s && kind === 'docs') propertyIssues.push({ line: b.line, message: 'property comment is above the first heading, so it belongs to no section; move it below a heading, or use frontmatter for the whole file' });
   }
+  for (const [s, blocks] of bySection) {
+    const kept = withoutDerived(mergeBlocks(s.startLine, blocks), SECTION_DERIVED, 'section', propertyIssues);
+    if (kept) s.props = kept;
+  }
+  const props = kind === 'note' ? noteProps(own?.blocks ?? [], frontmatterKeys(lines), propertyIssues) : undefined;
 
   // Wiki links.
   const refs: WikiRef[] = [];
@@ -349,7 +377,25 @@ export function parseMarkdown(filePath: string, written: string): ParsedMarkdown
   refs.sort((x, y) => x.line - y.line);
 
   if (isDrawingText(text)) return drawingParse(posix, file, lines, refs, frontmatter);
-  return { roots, flat, refs, frontmatter, edges, elements: scanElements(withoutTgComments(text)), propertyIssues };
+  return { roots, flat, refs, frontmatter, edges, elements, propertyIssues, elementProps, ...(props ? { props } : {}) };
+}
+
+/** The elements around a line, innermost first. */
+export function elementsAround(list: readonly ElementOccurrence[], line: number): ElementOccurrence[] {
+  const e = list.find((x) => x.line <= line && line <= x.endLine);
+  return e ? [...elementsAround(e.children, line), e] : [];
+}
+
+/** What a comment inside an element sets, without the names the element's node (or its section's) already has. */
+export function ownElementProps(b: PropertyBlock, e: ElementOccurrence, orSection: boolean, issues: PropertyIssue[]): SectionProps | undefined {
+  const derived = orSection ? [...ELEMENT_DERIVED, ...SECTION_DERIVED] : ELEMENT_DERIVED;
+  return withoutWritten(withoutDerived(mergeBlocks(e.line, [b]), derived, 'element', issues), Object.keys(e.attrs), `as an attribute of <${e.tag}>`, issues);
+}
+
+/** Top-level keys of the frontmatter, for telling which of them a comment repeats. */
+export function frontmatterKeys(lines: readonly string[]): string[] {
+  const close = frontmatterClose(lines);
+  return close < 0 ? [] : lines.slice(1, close).flatMap((l) => /^["']?([^\s#:"'-][^:"']*)["']?\s*:/.exec(l)?.[1] ?? []);
 }
 
 /** A drawing as one section named after its file, ending before the drawing data, keeping only its links. */
@@ -360,7 +406,7 @@ function drawingParse(posix: string, file: string, lines: string[], refs: WikiRe
   const heading = file.slice(file.lastIndexOf('/') + 1);
   const section: Section = { id: `${file}#${heading}`, heading, depth: 1, file, filePath: posix, children: [], startLine: 1, endLine: end, firstParagraph: 'Excalidraw drawing.' };
   const links = refs.filter((r) => r.line <= end && !ASSET.test(r.target)).map((r) => ({ ...r, fromSection: section.id }));
-  return { roots: [section], flat: [section], refs: links, frontmatter: { ...frontmatter, drawing: true }, edges: [], elements: [], propertyIssues: [] };
+  return { roots: [section], flat: [section], refs: links, frontmatter: { ...frontmatter, drawing: true }, edges: [], elements: [], propertyIssues: [], elementProps: [] };
 }
 
 // @tg: implements:: [[openspec:lat-resolver#Section tree]]

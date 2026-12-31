@@ -563,7 +563,7 @@ function checkAll(project: Project, code = false): Checked {
   const findings: Finding[] = [
     ...lattice.map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
     ...checkOntology(graph, set).map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
-    ...checkSectionProperties(index, project.specIndex(), set).map((d) => ({ kind: d.kind, file: d.file, line: d.line, message: d.message })),
+    ...checkSectionProperties(index, project.specIndex(), set, code ? project.annotations().annotations : []).map((d) => ({ kind: d.kind, file: d.file, line: d.line, message: d.message })),
     ...checkDocuments(index, project.specIndex(), set).map((d) => ({ kind: d.kind, file: d.file, line: d.line, message: d.message })),
   ];
   return { findings, graph };

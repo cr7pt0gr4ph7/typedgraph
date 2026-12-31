@@ -10,7 +10,7 @@ openspec: [asciidoc-notes, chunking-verbalization, node-vault-loader, okf-compat
 
 A file carries graph metadata only in a leading `////` YAML block, `:tg-*:` header attributes and `// @tg:` comments, so no processor ever renders it.
 
-The leading block has the meaning of Markdown frontmatter and wins over a `:tg-key:` attribute for the same key, which `tg check` reports. Edges are read only from `// @tg: type:: [[Target]] {props}` lines and from `////` blocks whose first line is `@tg`; edge syntax outside a comment is no edge and a warning, because AsciiDoc renders it as a description list.
+The leading block has the meaning of Markdown frontmatter and wins over a `:tg-key:` attribute for the same key, which `tg check` reports. Edges are read only from `// @tg: type:: [[Target]] {props}` lines and from `////` blocks whose first line is `@tg`; a property block `{…}` in place of an edge line sets properties on the section or note ([[section-properties#Same owner as an edge]]). Edge syntax outside a comment is no edge and a warning, because AsciiDoc renders it as a description list.
 
 - motivated_by:: [[architecture#Source of truth]] {note: "the files stay the source of truth and stay readable by their own tools"}
 

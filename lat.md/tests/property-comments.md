@@ -6,7 +6,7 @@ lat:
 ---
 # Property Comments Tests
 
-Test specifications for properties written in a comment below a heading. See [[section-properties]].
+Test specifications for properties written in `@tg:` comments. See [[section-properties]].
 
 ## Paragraph right after the comment
 
@@ -15,6 +15,10 @@ The paragraph on the line after a property comment is the summary, and its links
 ## Several lines and comments
 
 Comments below one heading add up, may span lines, and the last value wins.
+
+## Comment further down
+
+A comment after a paragraph belongs to the innermost section around it.
 
 ## Other comments
 
@@ -36,6 +40,22 @@ A requirement has the property, and its text does not hold the comment.
 
 Scenario headings and ADR titles take properties too.
 
+## Comment below a subheading
+
+Below a subheading of a requirement or an ADR, the requirement or the record has the properties.
+
+## Element with an id
+
+The element has the properties, its attributes win, and its section, requirement and text stay clean.
+
+## Element the ontology makes a node
+
+An element without an `id` has the properties only when `Types/` makes it a node; otherwise the section has them.
+
+## Comment at the top of a note
+
+Above the first heading the note has the properties, and its frontmatter wins.
+
 ## Section of a note
 
 A note's section with properties is a `Section` node the note contains.
@@ -54,7 +74,7 @@ The derived value stays, the other properties are set and `tg check` names the c
 
 ## Misplaced or malformed comment
 
-`tg check` names the line of a comment it cannot read or that has no heading.
+`tg check` names the line of a comment it cannot read, or that stands above the first heading of a docs file.
 
 ## Heading that is no requirement
 
@@ -75,6 +95,30 @@ Without a declaration for the section's types there is nothing to report.
 ## Section property on a requirement
 
 A property declared for `Section` is allowed on a requirement.
+
+## Element and code
+
+Properties of elements and code are checked against `Element`, `CodeSymbol` and `CodeFile` only.
+
+## Declaration
+
+A property comment in code sets properties on the declaration that follows, and later comments win.
+
+## File
+
+Without a declaration, or above a test, the file has the properties and a warning says so.
+
+## Comment that cannot be read
+
+`tg check` reports a malformed code comment or a derived name, but not a string that quotes a comment.
+
+## AsciiDoc sections and the note
+
+Comments give properties to the section they belong to, and to the note before the first section.
+
+## AsciiDoc comment that cannot be read
+
+`tg check` reports a malformed block and a property the leading block already sets; listings are not read.
 
 ## Merged Section type
 

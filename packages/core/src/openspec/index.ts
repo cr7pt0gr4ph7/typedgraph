@@ -1,6 +1,7 @@
 import { levenshtein } from '../latmd/index.js';
 import { withoutTgComments } from '../latmd/comments.js';
-import { readSectionProps, REQUIREMENT_DERIVED, SCENARIO_DERIVED, withoutDerived, type PropertyIssue, type SectionProps } from '../latmd/properties.js';
+import { elementsAround, ownElementProps, type ElementProps } from '../latmd/markdown.js';
+import { mergeBlocks, readSectionProps, REQUIREMENT_DERIVED, SCENARIO_DERIVED, withoutDerived, type PropertyBlock, type PropertyIssue, type SectionProps } from '../latmd/properties.js';
 import { scanElements, type ElementOccurrence } from '../elements/scan.js';
 import { frameworkOfTarget, locateSpecFile, parseSpecFile, SPEC_FRAMEWORKS, specFramework, type SpecFrameworkId, type SpecFrameworkInfo, type SpecLocation } from './frameworks.js';
 
@@ -25,7 +26,7 @@ export interface SpecScenario {
   labels?: string[];
   /** Framework facts such as the EARS pattern or the scenario text. */
   props?: Record<string, string>;
-  /** Properties from the `<!-- @tg: {…} -->` comment below its heading. */
+  /** Properties from the `<!-- @tg: {…} -->` comments below its heading. */
   own?: SectionProps;
 }
 
@@ -200,22 +201,25 @@ export class SpecIndex {
   private texts = new Map<string, string>();
   private issues: (PropertyIssue & { file: string; unowned?: true })[] = [];
   private propsAt = new Set<string>();
+  private ownedByElement: (ElementProps & { file: string })[] = [];
   private byIdCache: Map<string, { r: SpecRequirement; at: SpecRequirement | SpecScenario }> | null = null;
 
   constructor(files: SpecFile[] = []) {
     const main: SpecRequirement[] = [];
     const pending: SpecRequirement[] = [];
     const removed: { capability: string; name: string; change: string }[] = [];
-    const parsedFiles: { path: string; text: string; at: SpecLocation; requirements: SpecRequirement[] }[] = [];
+    const parsedFiles: { path: string; text: string; elements: ElementOccurrence[]; at: SpecLocation; requirements: SpecRequirement[] }[] = [];
     for (const f of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
       const at = f.at ?? locateSpecFile(f.path);
       if (!at) continue;
       const comments = readSectionProps(f.text);
-      const p = parseSpecFile(f.path, withoutTgComments(comments.text), at);
-      this.attachProps(f.path, comments, p.requirements);
+      const prose = withoutTgComments(comments.text);
+      const p = parseSpecFile(f.path, prose, at);
+      const elements = p.requirements.length && f.text.includes('<') ? scanElements(prose) : [];
+      this.attachProps(f.path, comments, p.requirements, elements);
       (at.change ? pending : main).push(...p.requirements);
       for (const name of p.removed) removed.push({ capability: at.group, name, change: at.change! });
-      parsedFiles.push({ path: f.path, text: f.text, at, requirements: p.requirements });
+      parsedFiles.push({ path: f.path, text: f.text, elements, at, requirements: p.requirements });
     }
     for (const r of [...main, ...pending]) {
       const fw = fwOf(r);
@@ -235,43 +239,60 @@ export class SpecIndex {
       if (short && !fw.flat && !this.caps.has(`${fw.scheme}${norm(short[1]!)}`)) this.caps.set(`${fw.scheme}${norm(short[1]!)}`, r.capability);
     }
     for (const x of removed) this.byKey.get(this.key(specFramework('openspec')!, x.capability, x.name))?.removedBy.push(x.change);
-    for (const f of parsedFiles) this.indexElements(f.path, f.text, f.at, f.requirements);
+    for (const f of parsedFiles) this.indexElements(f.path, f.text, f.elements, f.at, f.requirements);
   }
 
-  /** Give each requirement and scenario of one file the properties written below its heading. */
+  /** Give each requirement and scenario of one file the properties written in its part of the file. */
   // @tg: implements:: [[openspec:section-properties#Properties of requirements and scenarios]]
-  private attachProps(file: string, { byHeading, issues: unread }: ReturnType<typeof readSectionProps>, requirements: SpecRequirement[]): void {
+  private attachProps(file: string, { blocks, issues: unread }: ReturnType<typeof readSectionProps>, requirements: SpecRequirement[], elements: ElementOccurrence[]): void {
     const issues: (PropertyIssue & { unowned?: true })[] = [...unread];
-    for (const [line, props] of byHeading) {
-      const r = requirements.find((x) => x.line === line);
-      const sc = r ? undefined : requirements.flatMap((x) => x.scenarios).find((x) => x.line === line);
-      const at = r ?? sc;
-      if (!at) {
-        issues.push({ line: Object.values(props.lines)[0] ?? line, message: 'property comment is below a heading that is no requirement or scenario, so nothing carries its properties', unowned: true });
+    const byItem = new Map<SpecRequirement | SpecScenario, PropertyBlock[]>();
+    for (const b of blocks) {
+      const around = elementsAround(elements, b.line);
+      const named = around.find((e) => e.attrs.id?.trim());
+      const props = around.length ? ownElementProps(b, named ?? around[0]!, !named, issues) : undefined;
+      if (props) this.ownedByElement.push({ file, line: b.line, props });
+      if (named) {
+        this.propsAt.add(`${file}:${b.line}`);
         continue;
       }
-      this.propsAt.add(`${file}:${line}`);
-      const own = withoutDerived(props, [...(r ? REQUIREMENT_DERIVED : SCENARIO_DERIVED), ...Object.keys(at.props ?? {})], r ? (r.kind === 'decision' ? 'decision record' : 'requirement') : 'scenario', issues);
+      // The innermost section around it that is a requirement or scenario: a comment below `#### Notes` is the requirement's.
+      const at = b.sections.flatMap((line) => requirements.find((x) => x.line === line) ?? requirements.flatMap((x) => x.scenarios).find((x) => x.line === line) ?? [])[0];
+      if (!at) {
+        issues.push({ line: b.line, message: 'property comment is below no heading of a requirement or scenario, so nothing carries its properties', unowned: true });
+        continue;
+      }
+      this.propsAt.add(`${file}:${b.line}`);
+      byItem.set(at, [...(byItem.get(at) ?? []), around.length ? { ...b, values: props?.values ?? {} } : b]);
+    }
+    for (const [at, list] of byItem) {
+      const r = 'scenarios' in at;
+      const own = withoutDerived(mergeBlocks(at.line, list), [...(r ? REQUIREMENT_DERIVED : SCENARIO_DERIVED), ...Object.keys(at.props ?? {})], r ? (at.kind === 'decision' ? 'decision record' : 'requirement') : 'scenario', issues);
       if (own) at.own = own;
     }
     this.issues.push(...issues.map((i) => ({ file, ...i })));
   }
 
-  /** Whether the properties below the heading on this line belong to a requirement, scenario or decision record. */
-  ownsProps(file: string, line: number): boolean {
-    return this.propsAt.has(`${file}:${line}`);
+  /** Properties written inside elements of the spec files; `elementProperties` finds the node each belongs to. */
+  elementProps(): (ElementProps & { file: string })[] {
+    return this.ownedByElement;
   }
 
-  /** Property comments, or parts of them, that cannot be read; `unowned` when the heading is no requirement or scenario. */
+  /** Whether these properties of a file belong to its requirements, scenarios, decision record or their elements. */
+  ownsProps(file: string, own: SectionProps): boolean {
+    return own.blocks.every((b) => this.propsAt.has(`${file}:${b.line}`));
+  }
+
+  /** Property comments, or parts of them, that cannot be read; `unowned` when no requirement or scenario is around it. */
   propertyIssues(): (PropertyIssue & { file: string; unowned?: true })[] {
     return this.issues;
   }
 
   /** Elements of one spec file, each owned by the requirement or scenario above it. */
   // @tg: implements:: [[openspec:document-elements#Elements in spec files]]
-  private indexElements(path: string, text: string, at: SpecLocation, parsed: SpecRequirement[]): void {
+  private indexElements(path: string, text: string, elements: ElementOccurrence[], at: SpecLocation, parsed: SpecRequirement[]): void {
     this.texts.set(path, text);
-    if (!parsed.length || !text.includes('<')) return;
+    if (!elements.length) return;
     const fw = specFramework(at.framework)!;
     // Owners in file order; a requirement shadowed by an earlier one (a MODIFIED delta) maps to the one kept.
     const owners: { line: number; id: string }[] = [];
@@ -292,7 +313,7 @@ export class SpecIndex {
         walk(element.children, e);
       }
     };
-    walk(scanElements(withoutTgComments(text)), null);
+    walk(elements, null);
   }
 
   /** Text of a spec file, for reading the elements, headings and typed edge lines inside it. */

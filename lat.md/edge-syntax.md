@@ -16,7 +16,7 @@ Implemented by [[packages/core/src/edges/parse.ts#parseEdges]], with property bl
 
 An edge line in an HTML comment that opens with `@tg:` is an edge that rendered Markdown does not show: `<!-- @tg: knows:: [[Bob]] {since: 2020} -->`.
 
-The comment starts a line and holds one edge, or one per line. It starts at the same node as a visible edge line in its place: the element node around it, else the section, else the note. In a spec file, as for visible lines, only comments inside element nodes make edges.
+The comment starts a line and holds one edge, or one per line. It starts at the same node as a visible edge line in its place: the element node around it, else the section, else the note. A property block works the same way in a comment of its own ([[section-properties#Same owner as an edge]]). In a spec file, as for visible lines, only comments inside element nodes make edges.
 
 [[packages/core/src/edges/parse.ts#parseEdges]] marks such an edge `hidden`. `tg check` follows its link, because nobody would notice a broken one in the page. Other comments hold no edges, so a commented-out edge line stays out of the graph, and [[packages/core/src/latmd/comments.ts#withoutTgComments]] keeps the comment out of requirement and element text.
 

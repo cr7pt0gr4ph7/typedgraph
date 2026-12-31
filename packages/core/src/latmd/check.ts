@@ -108,6 +108,7 @@ function checkCodeRefs(input: CheckInput): Finding[] {
   const { index } = input;
   const mentioned = new Set<string>();
   for (const a of input.annotations) {
+    for (const i of a.issues ?? []) out.push({ kind: 'property', file: a.file, line: i.line, message: i.message });
     for (const e of a.edges) {
       if (a.kind === 'tg' && isSpecTarget(e.target)) {
         if (input.specs === undefined) continue;

@@ -55,7 +55,7 @@ Access tokens expire after 15 minutes and refresh tokens rotate on every use.
 - **Facts about the relation go in `{...}`**: dates and versions (`since`, `until`), tickets, `confidence`, `strength`, `weight`, `reason`. Use the properties the edge type declares; a sentence may explain more, but only a property can be queried.
 - A leading `-` (`-contradicts::`) means a known conflict, and nothing else.
 - **A relation with no name in the ontology** is a schema change: add an edge type to the schema note in `{{schema-folder}}` (`from`, `to`, `properties`) and use it. Do not invent a one-off synonym.
-- **An edge readers do not see** goes in a comment on a line of its own, one edge per line: `<!-- @tg: motivated_by:: [[constraints#Session limit]] {since: "2.3"} -->`. Prefer visible edge lines; hide one where the page is written for people who do not know the graph.
+- **An edge readers do not see** goes in a comment on a line of its own, one edge per line: `<!-- @tg: motivated_by:: [[constraints#Session limit]] {since: "2.3"} -->`. Prefer visible edge lines; hide one where the page is written for people who do not know the graph. Keep edges and properties in separate comments.
 
 ## Properties of one section
 
@@ -69,6 +69,8 @@ Sessions stay open for 30 days.
 ```
 
 `MATCH (s {audience: 'admins'}) RETURN s.title` finds it. `tg ontology check` accepts the properties the section's type declares and those declared for the type `Section`, which hold for any section. Names tg derives, such as `title`, `file`, `text` and `status`, cannot be set. An OpenSpec MODIFIED delta replaces the whole requirement, so repeat the comment in it. In a decision record, put it below the title, not below `## Status`, where GSD would read it as the status. Requirements written as list items, such as Spec Kit's `FR-001`, cannot carry one.
+
+The comment belongs to whatever an edge line in its place would start at. Directly below the heading is the clearest place; anywhere else in the section works too, inside an element with an `id` it is the element's, and above the first heading of a note it is the note's (in `lat.md/` use frontmatter there). In code, `// @tg: {owner: core}` on one line sets properties on the declaration that follows, declared for `CodeSymbol`, or on the file (`CodeFile`). In AsciiDoc, write `// @tg: {owner: core}` above the section heading.
 
 ## Parts inside a section: elements
 

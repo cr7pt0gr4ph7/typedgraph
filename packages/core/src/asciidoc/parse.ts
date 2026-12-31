@@ -6,6 +6,7 @@ function visibleEdge(text: string): boolean {
   return m !== null && /^\s*(?:[-*+]\s+)?$/.test(m.prefix) && m.value.startsWith('[[');
 }
 import type { Props } from '../edges/props.js';
+import { mergeBlocks, NOTE_DERIVED, readPropertyBlock, SECTION_DERIVED, withoutDerived, withoutWritten, type PropertyIssue, type SectionProps } from '../latmd/properties.js';
 import { frontmatterClose, splitFrontmatter } from '../schema/frontmatter.js';
 import { oneLineYaml, parseMapping, type YamlParser } from './meta.js';
 import { scanLines, type ScannedLine } from './scan.js';
@@ -31,6 +32,8 @@ export interface AsciidocSection {
   endLine: number;
   /** Ids that resolve to this section: the explicit ids, or else the one Asciidoctor generates. */
   aliases: string[];
+  /** Properties from `// @tg: {…}` comments that belong to the section. */
+  props?: SectionProps;
 }
 
 export interface AsciidocInclude {
@@ -77,6 +80,10 @@ export interface AsciidocParse {
   xrefs: AsciidocXref[];
   chunks: AsciidocChunk[];
   warnings: Diagnostic[];
+  /** Properties of the whole note from comments before its first section; `meta` wins over them. */
+  props?: SectionProps;
+  /** Property comments, or parts of them, that cannot be read. */
+  propertyIssues: PropertyIssue[];
 }
 
 /**
@@ -179,7 +186,7 @@ function visible(line: string): string {
 
 /**
  * Parse an AsciiDoc note: properties from the leading `////` block and `:tg-*:` header attributes, typed edges
- * from `// @tg:` comments and `////` blocks that start with `@tg`, sections with generated and explicit ids,
+ * and properties of sections from `// @tg:` comments and `////` blocks that start with `@tg`, sections with generated and explicit ids,
  * cross references, includes, and the visible text of each section. A line scanner with a delimiter stack does
  * all of it; nothing is rendered and nothing here needs Asciidoctor.
  */
@@ -187,6 +194,7 @@ function visible(line: string): string {
 // @tg: implements:: [[openspec:asciidoc-notes#Properties from a leading comment block]] {reviewed: "fp:411b575f0dcf"}
 // @tg: implements:: [[openspec:asciidoc-notes#Properties from tg attributes]] {reviewed: "fp:411b575f0dcf"}
 // @tg: implements:: [[openspec:asciidoc-notes#Typed edges only in comments]] {reviewed: "fp:411b575f0dcf"}
+// @tg: implements:: [[openspec:asciidoc-notes#Properties in comments]]
 // @tg: implements:: [[openspec:asciidoc-notes#Comment anchoring to sections]] {reviewed: "fp:411b575f0dcf"}
 // @tg: implements:: [[openspec:asciidoc-notes#Sections and id aliases]] {reviewed: "fp:411b575f0dcf"}
 // @tg: implements:: [[openspec:asciidoc-notes#Native cross references become links]] {reviewed: "fp:411b575f0dcf"}
@@ -232,8 +240,10 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
   }
 
   // ---- single pass ----
-  type Pending = { edge: ParsedEdge };
+  type Pending = { edge: ParsedEdge } | { edge?: undefined; line: number; values: Props };
   let pending: Pending[] = [];
+  const own = new Map<AsciidocSection | null, { line: number; values: Props }[]>();
+  const propertyIssues: PropertyIssue[] = [];
   const attrProps: Record<string, unknown> = {};
   let title: string | null = null;
   let phase: 'pre' | 'title' | 'body' = 'pre';
@@ -247,16 +257,27 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
 
   const flush = () => {
     for (const p of pending) {
+      if (!p.edge) {
+        own.set(current, [...(own.get(current) ?? []), { line: p.line, values: p.values }]);
+        continue;
+      }
       if (current) p.edge.props.section = current.id;
       p.edge.heading = current?.heading ?? null;
       edges.push(p.edge);
     }
     pending = [];
   };
-  const queueEdges = (payload: string, n: number) => {
+  /** Queue the edges or the property block of a comment; `n` is the zero-based line it starts on. */
+  const queue = (payload: string, n: number) => {
+    if (payload.startsWith('{')) {
+      const { values, issue } = readPropertyBlock(payload);
+      if (issue) propertyIssues.push({ line: n + 1 + issue.line, message: issue.message });
+      if (values) pending.push({ line: n + 1, values });
+      return;
+    }
     const r = parseEdges(payload, path);
     for (const d of r.diagnostics) warnings.push({ ...d, line: n });
-    if (r.edges.length === 0 && r.diagnostics.length === 0) warn(n, `'@tg:' comment holds no edge: ${payload.trim()}`, 'edge-syntax');
+    if (r.edges.length === 0 && r.diagnostics.length === 0) warn(n, `'@tg:' comment holds neither an edge nor a property block: ${payload.trim()}`, 'edge-syntax');
     for (const e of r.edges) pending.push({ edge: { ...e, line: n, heading: null, props: { ...e.props } } });
   };
   const setAttr = (l: ScannedLine) => {
@@ -277,7 +298,17 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
     const head = blockLines.find((l) => l.text.trim() !== '');
     if (head?.text.trim() === '@tg') {
       const start = blockLines.indexOf(head);
-      for (const l of blockLines.slice(start + 1)) if (l.text.trim()) queueEdges(l.text.trim(), l.n);
+      const rest = blockLines.slice(start + 1);
+      while (rest.length) {
+        const l = rest.shift()!;
+        const lines = [l.text.trim()];
+        // A property block may span several lines: it takes them up to the one that closes it.
+        if (lines[0]!.startsWith('{') && readPropertyBlock(lines[0]!).values === null) {
+          const end = rest.findIndex((_, i) => readPropertyBlock([lines[0], ...rest.slice(0, i + 1).map((x) => x.text)].join('\n')).values !== null);
+          if (end >= 0) lines.push(...rest.splice(0, end + 1).map((x) => x.text));
+        }
+        if (lines[0]) queue(lines.join('\n').trimEnd(), l.n);
+      }
     }
     blockLines = null;
   };
@@ -296,7 +327,7 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
         continue;
       case 'comment': {
         const m = EDGE_PREFIX.exec(l.text);
-        if (m && !l.verbatim) queueEdges(m[1]!, l.n);
+        if (m && !l.verbatim) queue(m[1]!.trimEnd(), l.n);
         continue;
       }
       case 'blank':
@@ -442,5 +473,10 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
   });
 
   const chunks: AsciidocChunk[] = chunkSections.map((c) => ({ headingPath: c.headingPath, text: sectionLines[c.index]!.join('\n').trim() }));
-  return { meta, metaError, conflicts, title, sections, edges, includes, xrefs, chunks, warnings };
+  for (const [s, blocks] of own) {
+    const kept = s && withoutDerived(mergeBlocks(s.startLine + 1, blocks), SECTION_DERIVED, 'section', propertyIssues);
+    if (kept) s.props = kept;
+  }
+  const props = withoutWritten(withoutDerived(mergeBlocks(0, own.get(null) ?? []), NOTE_DERIVED, 'note', propertyIssues), Object.keys(meta ?? {}), 'in the properties at the top of the note', propertyIssues);
+  return { meta, metaError, conflicts, title, sections, edges, includes, xrefs, chunks, warnings, ...(props ? { props } : {}), propertyIssues };
 }

@@ -5,7 +5,7 @@
  */
 
 import { edgeLine } from '../edges/parse.js';
-import { tgComments } from './properties.js';
+import { tgComments } from './comments.js';
 
 /** True for a typed edge list line, `- type:: …` or `- -type:: …`, with any edge type an edge line can carry. */
 export const isEdgeListLine = (line: string): boolean => /^\s*[-*+]\s+$/.test(edgeLine(line)?.prefix ?? '');

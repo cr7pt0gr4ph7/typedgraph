@@ -489,7 +489,7 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
   }
   const graph = buildLatGraph(project.index(), { code: { mode: 'annotated', files: project.codeSources() }, specs: project.specIndex(), schemas: set, notes: project.noteInputs(), parseYaml }).graph;
   const documents = checkDocuments(project.index(), project.specIndex(), set).map((d): OntologyFinding => ({ kind: d.kind, file: d.file, line: d.line, edge: '', message: d.message, ...(d.messageParts ? { messageParts: d.messageParts } : {}) }));
-  const properties = checkSectionProperties(project.index(), project.specIndex(), set).map((d): OntologyFinding => ({ ...d, edge: '' }));
+  const properties = checkSectionProperties(project.index(), project.specIndex(), set, project.annotations().annotations).map((d): OntologyFinding => ({ ...d, edge: '' }));
   const { fmt } = ctx;
   const missing: CheckFinding[] = hasSchemaNotes ? [] : [{ kind: MISSING_ONTOLOGY, file: folder.replace(/\/$/, '') || '.', line: null, edge: '', message: noOntology ?? '' }];
   const roles = roleFindings(project, set).map((f): CheckFinding => ({ kind: f.kind, file: CONFIG_FILE, line: null, edge: '', message: f.message }));
