@@ -40,8 +40,16 @@ export interface GraphSession extends SessionMeta {
   episodes: readonly Episode[];
 }
 
+/** Marks the target of the edge from a note to one of its section nodes; no written link can hold a NUL. */
+const NOTE_SECTION = '\0section:';
+
 function edge(type: string, target: string, line: number): ParsedEdge {
   return { type, sign: 1, target, subpath: null, alias: null, props: {}, line, heading: null };
+}
+
+/** The properties of a section's node: those of its comment, then the ones tg derives. */
+function sectionFrontmatter(s: Section, types: string[]): Record<string, unknown> {
+  return { ...s.props?.values, type: ['Section', ...types], section: s.id, file: s.filePath, depth: s.depth, startLine: s.startLine, endLine: s.endLine, summary: s.firstParagraph };
 }
 
 /**
@@ -55,7 +63,9 @@ function edge(type: string, target: string, line: number): ParsedEdge {
  * `openspec:` ids end at them, and a file's `openspec:` frontmatter becomes
  * `references` edges from its root section. A typed edge line in a section
  * (`motivated_by:: [[decisions#Why]] {since: 2}`) becomes an edge of that type,
- * sign and properties from the section, instead of a plain `references`.
+ * sign and properties from the section, instead of a plain `references`. Properties
+ * from a comment below a heading join those of its node; in a note, which is one
+ * node, such a section becomes a `Section` node the note `contains`.
  */
 // @tg: implements:: [[cli#Agent integration]] {since: "2026-10-04"}
 // @lat: [[cli#Agent integration]]
@@ -67,6 +77,9 @@ function edge(type: string, target: string, line: number): ParsedEdge {
 // @tg: implements:: [[openspec:spec-frameworks#Framework nodes in the graph]]
 // @tg: implements:: [[openspec:tg-sessions#Session nodes in the graph]]
 // @tg: implements:: [[openspec:tg-cli#Markdown notes outside the docs folder]] {confidence: partial}
+// @tg: implements:: [[openspec:section-properties#Properties of docs sections]]
+// @tg: implements:: [[openspec:section-properties#Properties of requirements and scenarios]]
+// @tg: implements:: [[openspec:section-properties#Properties of note sections]]
 export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): { graph: Graph; code: CodeLayer } {
   const known = new Set<string>(index.sections().map((s) => s.id));
   const specs = options.specs ?? null;
@@ -154,7 +167,8 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
     (elementsByFile.get(filePath) ?? []).filter((n) => n.line <= line && line <= n.endLine).sort((a, b) => b.line - a.line || a.endLine - b.endLine)[0] ?? null;
 
   const graph = new Graph(
-    (link, source) => (known.has(link) ? link : notePaths.size ? (resolveNote(link, source) ?? resolveFromNote(link)) : null),
+    // Only the note's own `contains` edge names its section node: a link to that section still ends at the note.
+    (link, source) => (link.startsWith(NOTE_SECTION) ? link.slice(NOTE_SECTION.length) : known.has(link) ? link : notePaths.size ? (resolveNote(link, source) ?? resolveFromNote(link)) : null),
     (link, sub) => (known.has(`${link}#${sub}`) && !mdxNotes.has(link) ? `${link}#${sub}` : notePaths.size && !resolveNote(link, '') ? resolveFromNote(`${link}#${sub}`) : null),
     // A file typed with an alias gets the primary type's label.
     { linkEdges: true, parseYaml: options.parseYaml, typeAliases: options.schemas?.aliases },
@@ -245,7 +259,7 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
       path: s.id,
       text: '',
       edges,
-      frontmatter: { type: ['Section', ...(s.depth > 1 || fm?.drawing ? (fm?.types ?? []) : [])], section: s.id, file: s.filePath, depth: s.depth, startLine: s.startLine, endLine: s.endLine, summary: s.firstParagraph },
+      frontmatter: sectionFrontmatter(s, index.typesOf(s)),
     });
     // Node titles default to the last path segment, which for a section id is not the heading.
     graph.node(s.id)!.props.title = s.heading;
@@ -259,12 +273,12 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
       path: r.id,
       text: '',
       edges: [...r.scenarios.map((sc) => edge('contains', sc.id, sc.line)), ...relations, ...(containsByOwner.get(r.id) ?? [])],
-      frontmatter: { ...(r.props ?? {}), type: [base, ...(r.labels ?? [])], requirement: r.id, framework: r.framework ?? 'openspec', capability: r.capability, name: r.name, text: r.text, file: r.file, line: r.line, status: r.status, change: r.change, removedBy: r.removedBy },
+      frontmatter: { ...r.own?.values, ...(r.props ?? {}), type: [base, ...(r.labels ?? [])], requirement: r.id, framework: r.framework ?? 'openspec', capability: r.capability, name: r.name, text: r.text, file: r.file, line: r.line, status: r.status, change: r.change, removedBy: r.removedBy },
     });
     // A user story or decision record shows its own title; OpenSpec requirements have only their name.
     graph.node(r.id)!.props.title = r.props?.title || r.name;
     for (const sc of r.scenarios) {
-      graph.upsertNote({ path: sc.id, text: '', edges: containsByOwner.get(sc.id) ?? [], frontmatter: { ...(sc.props ?? {}), type: ['Scenario', ...(sc.labels ?? [])], scenario: sc.id, requirement: r.id, name: sc.name, file: sc.file, line: sc.line } });
+      graph.upsertNote({ path: sc.id, text: '', edges: containsByOwner.get(sc.id) ?? [], frontmatter: { ...sc.own?.values, ...(sc.props ?? {}), type: ['Scenario', ...(sc.labels ?? [])], scenario: sc.id, requirement: r.id, name: sc.name, file: sc.file, line: sc.line } });
       graph.node(sc.id)!.props.title = sc.name;
     }
   }
@@ -295,13 +309,23 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
     graph.upsertNote({ path: ref, text: '', edges: [], frontmatter: { type: ['SessionRef'], anchor: ref } });
     graph.node(ref)!.props.title = ref;
   }
+  // A note stays one node with the results it had; only its sections that carry properties are nodes besides it, and
+  // without the note's type, so a query for notes of that type does not find them.
+  const noteSections = new Map<string, ParsedEdge[]>();
+  for (const s of index.noteSectionsWithProps(options.specs)) {
+    if (!notePaths.has(s.filePath) || graph.node(s.id)) continue;
+    graph.upsertNote({ path: s.id, text: '', edges: [], frontmatter: sectionFrontmatter(s, []) });
+    graph.node(s.id)!.props.title = s.heading;
+    // Edges of a note count lines from 0.
+    noteSections.set(s.filePath, [...(noteSections.get(s.filePath) ?? []), edge('contains', NOTE_SECTION + s.id, s.startLine - 1)]);
+  }
   // Notes last, so their includes and links end at the code and section nodes already there.
   for (const n of notes) {
     const { frontmatter, error } = noteFrontmatter(n.path, n.text, options.parseYaml);
     // An `@tg:` comment of an MDX page is an annotation where the page is read as code, and an edge of the note where it is not.
     const skipEdge = (e: ParsedEdge) => !!e.hidden && code.resolved.has(annotationKey(n.path, e.line + 1, e.type, e.subpath ? `${e.target}#${e.subpath}` : e.target));
     const page = pageNodes.get(n.path);
-    graph.upsertNote({ path: n.path, text: n.text, skipEdge, frontmatter, ...(error ? { frontmatterError: error } : {}), ...(page ? { edges: page.edges.map((e) => ({ ...e, code: true as const })), extraLabels: ['CodeFile'] } : {}) });
+    graph.upsertNote({ path: n.path, text: n.text, skipEdge, frontmatter, ...(error ? { frontmatterError: error } : {}), edges: [...(noteSections.get(n.path) ?? []), ...(page?.edges.map((e) => ({ ...e, code: true as const })) ?? [])], ...(page ? { extraLabels: ['CodeFile'] } : {}) });
   }
   // A section of a `Person` file also matches `(:LegalEntity)` when the ontology says `Person is LegalEntity`.
   if (options.schemas) graph.setTypeHierarchy(options.schemas.supertypes);

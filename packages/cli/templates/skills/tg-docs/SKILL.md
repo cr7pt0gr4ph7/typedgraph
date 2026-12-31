@@ -57,6 +57,19 @@ Access tokens expire after 15 minutes and refresh tokens rotate on every use.
 - **A relation with no name in the ontology** is a schema change: add an edge type to the schema note in `{{schema-folder}}` (`from`, `to`, `properties`) and use it. Do not invent a one-off synonym.
 - **An edge readers do not see** goes in a comment on a line of its own, one edge per line: `<!-- @tg: motivated_by:: [[constraints#Session limit]] {since: "2.3"} -->`. Prefer visible edge lines; hide one where the page is written for people who do not know the graph.
 
+## Properties of one section
+
+Frontmatter holds the properties of a whole file. A fact about one section, requirement or scenario goes in a comment directly below its heading, which rendered Markdown does not show:
+
+```markdown
+## Staying signed in
+<!-- @tg: {audience: admins, owner: docs-team} -->
+
+Sessions stay open for 30 days.
+```
+
+`MATCH (s {audience: 'admins'}) RETURN s.title` finds it. `tg ontology check` accepts the properties the section's type declares and those declared for the type `Section`, which hold for any section. Names tg derives, such as `title`, `file`, `text` and `status`, cannot be set. An OpenSpec MODIFIED delta replaces the whole requirement, so repeat the comment in it. Requirements written as list items, such as Spec Kit's `FR-001`, cannot carry one.
+
 ## Parts inside a section: elements
 
 A section can mark its parts with XML elements that the ontology declares for its type, such as a Decision's `<option>`, a Requirement's `<rule>` or `<example>`, or a Constraint's `<exception>`. `tg ontology` prints each tag with its attributes and what it means. Put the tags on their own lines with blank lines inside, so the Markdown and links in between are still read:

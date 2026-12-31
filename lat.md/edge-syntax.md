@@ -10,7 +10,7 @@ How authors write typed, signed edges with properties inside markdown, and how e
 
 An edge is a single line `type:: [[Target]] {props}` where the property block is optional, so plain Graph Link Types lines stay valid unchanged.
 
-Implemented by [[packages/core/src/edges/parse.ts#parseEdges]], with property blocks parsed by [[packages/core/src/edges/props.ts#parseProps]]. Example: `knows:: [[Bob]] {since: 2020, label: "met at conf"}`. List items, blockquotes and comma-separated links are accepted, and the type may be any Dataview inline field key ([[edge-syntax#Edge type names]]); YAML frontmatter and fenced code are skipped. Source heading is recorded as edge metadata so sub-note nodes can be added later without breaking edges.
+Implemented by [[packages/core/src/edges/parse.ts#parseEdges]], with property blocks parsed by [[packages/core/src/edges/props.ts#parseProps]]. Example: `knows:: [[Bob]] {since: 2020, label: "met at conf"}`. List items, blockquotes and comma-separated links are accepted, and the type may be any Dataview inline field key ([[edge-syntax#Edge type names]]); YAML frontmatter and fenced code are skipped. Source heading is recorded as edge metadata so sub-note nodes can be added later without breaking edges. The same property block in a comment below a heading describes the section instead ([[lat.md/section-properties]]).
 
 ## Edges in comments
 

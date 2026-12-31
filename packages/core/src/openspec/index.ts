@@ -1,5 +1,6 @@
 import { levenshtein } from '../latmd/index.js';
 import { withoutTgComments } from '../latmd/comments.js';
+import { readSectionProps, REQUIREMENT_DERIVED, SCENARIO_DERIVED, withoutDerived, type PropertyIssue, type SectionProps } from '../latmd/properties.js';
 import { scanElements, type ElementOccurrence } from '../elements/scan.js';
 import { frameworkOfTarget, locateSpecFile, parseSpecFile, SPEC_FRAMEWORKS, specFramework, type SpecFrameworkId, type SpecFrameworkInfo, type SpecLocation } from './frameworks.js';
 
@@ -24,6 +25,8 @@ export interface SpecScenario {
   labels?: string[];
   /** Framework facts such as the EARS pattern or the scenario text. */
   props?: Record<string, string>;
+  /** Properties from the `<!-- @tg: {…} -->` comment below its heading. */
+  own?: SectionProps;
 }
 
 export interface SpecRequirement {
@@ -53,6 +56,8 @@ export interface SpecRequirement {
   aliases?: string[];
   /** Framework facts such as priority, title or the ADR status. */
   props?: Record<string, string>;
+  /** Properties from the `<!-- @tg: {…} -->` comment below its heading. */
+  own?: SectionProps;
   /** Typed edges the file itself states, such as an ADR that supersedes another. */
   relations?: { type: string; target: string }[];
 }
@@ -193,6 +198,8 @@ export class SpecIndex {
   private elementList: SpecElement[] = [];
   private elementIdx = new Map<string, SpecElement>();
   private texts = new Map<string, string>();
+  private issues: (PropertyIssue & { file: string; unowned?: true })[] = [];
+  private propsAt = new Set<string>();
   private byIdCache: Map<string, { r: SpecRequirement; at: SpecRequirement | SpecScenario }> | null = null;
 
   constructor(files: SpecFile[] = []) {
@@ -203,7 +210,9 @@ export class SpecIndex {
     for (const f of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
       const at = f.at ?? locateSpecFile(f.path);
       if (!at) continue;
-      const p = parseSpecFile(f.path, withoutTgComments(f.text), at);
+      const comments = readSectionProps(f.text);
+      const p = parseSpecFile(f.path, withoutTgComments(comments.text), at);
+      this.attachProps(f.path, comments, p.requirements);
       (at.change ? pending : main).push(...p.requirements);
       for (const name of p.removed) removed.push({ capability: at.group, name, change: at.change! });
       parsedFiles.push({ path: f.path, text: f.text, at, requirements: p.requirements });
@@ -227,6 +236,35 @@ export class SpecIndex {
     }
     for (const x of removed) this.byKey.get(this.key(specFramework('openspec')!, x.capability, x.name))?.removedBy.push(x.change);
     for (const f of parsedFiles) this.indexElements(f.path, f.text, f.at, f.requirements);
+  }
+
+  /** Give each requirement and scenario of one file the properties written below its heading. */
+  // @tg: implements:: [[openspec:section-properties#Properties of requirements and scenarios]]
+  private attachProps(file: string, { byHeading, issues: unread }: ReturnType<typeof readSectionProps>, requirements: SpecRequirement[]): void {
+    const issues: (PropertyIssue & { unowned?: true })[] = [...unread];
+    for (const [line, props] of byHeading) {
+      const r = requirements.find((x) => x.line === line);
+      const sc = r ? undefined : requirements.flatMap((x) => x.scenarios).find((x) => x.line === line);
+      const at = r ?? sc;
+      if (!at) {
+        issues.push({ line: Object.values(props.lines)[0] ?? line, message: 'property comment is below a heading that is no requirement or scenario, so nothing carries its properties', unowned: true });
+        continue;
+      }
+      this.propsAt.add(`${file}:${line}`);
+      const own = withoutDerived(props, [...(r ? REQUIREMENT_DERIVED : SCENARIO_DERIVED), ...Object.keys(at.props ?? {})], r ? (r.kind === 'decision' ? 'decision record' : 'requirement') : 'scenario', issues);
+      if (own) at.own = own;
+    }
+    this.issues.push(...issues.map((i) => ({ file, ...i })));
+  }
+
+  /** Whether the properties below the heading on this line belong to a requirement, scenario or decision record. */
+  ownsProps(file: string, line: number): boolean {
+    return this.propsAt.has(`${file}:${line}`);
+  }
+
+  /** Property comments, or parts of them, that cannot be read; `unowned` when the heading is no requirement or scenario. */
+  propertyIssues(): (PropertyIssue & { file: string; unowned?: true })[] {
+    return this.issues;
   }
 
   /** Elements of one spec file, each owned by the requirement or scenario above it. */

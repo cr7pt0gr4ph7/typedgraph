@@ -724,12 +724,15 @@ export function schemaSetFromNotes(notes: SchemaNote[]): SchemaSet {
   const userPrefix = new Map<string, string>();
   const dup = (what: string, name: StyledText, first: string, path: string) =>
     set.diagnostics.push({ path, line: 0, column: 0, ...styledMessage(st`${what} '${name}' is declared in both ${st.loc(first)} and ${st.loc(path)}; using ${st.loc(first)}`), code: 'duplicate-declaration' });
+  // No ontology owns the built-in type `Section`, so each may add properties to it.
+  const sectionParts: TypeSchema[] = [];
   const sorted = [...notes].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   for (const note of sorted) {
     set.diagnostics.push(...note.diagnostics);
     for (const t of note.types) {
       const prev = set.schemas.get(t.type);
-      if (prev) dup('Type', st.type(t.type), prev.path, note.path);
+      if (prev && t.type === 'Section' && onlyProperties(t)) sectionParts.push(t);
+      else if (prev) dup('Type', st.type(t.type), prev.path, note.path);
       else set.schemas.set(t.type, t);
     }
     for (const e of note.edgeTypes) {
@@ -768,6 +771,13 @@ export function schemaSetFromNotes(notes: SchemaNote[]): SchemaSet {
       if (kept.length !== t.aliases.length) set.schemas.set(t.type, kept.length ? { ...t, aliases: kept } : withoutAliases(t));
     }
   }
+  // @tg: implements:: [[openspec:section-properties#Properties for any section]]
+  for (const t of sectionParts) {
+    const first = set.schemas.get(t.type)!;
+    const owned = t.properties.filter((p) => first.properties.some((x) => x.name === p.name));
+    for (const p of owned) dup(`Property of type '${t.type}'`, st.prop(p.name), first.path, t.path);
+    set.schemas.set(t.type, { ...first, properties: [...first.properties, ...t.properties.filter((p) => !owned.includes(p))] });
+  }
   resolveAliasReferences(set);
   const check = (uri: string | null, subject: StyledText, path: string) => {
     if (!uri) return;
@@ -788,6 +798,9 @@ export function schemaSetFromNotes(notes: SchemaNote[]): SchemaSet {
   checkTypeNames(set);
   return set;
 }
+
+/** Whether a declaration says nothing about its type but its properties and what it means. */
+const onlyProperties = (t: TypeSchema): boolean => !t.edges && !t.style && !t.uri && !t.template && !t.ids.length && !t.elements?.length && !t.sections?.length && !t.is?.length && !t.abstract && !t.aliases?.length;
 
 function withoutAliases(t: TypeSchema): TypeSchema {
   const { aliases: _, ...rest } = t;

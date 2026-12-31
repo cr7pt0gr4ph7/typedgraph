@@ -4,6 +4,11 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+### Added
+
+- **Properties on a section.** `<!-- @tg: {audience: admins, owner: docs-team} -->` directly below a heading sets properties on that section, hidden in rendered Markdown. It works in `lat.md/`, on requirements, scenarios and decision records in spec files, and in Markdown notes outside the docs folder, where such a section becomes a `Section` node its note `contains`. `tg cypher` reads the properties and `tg check` reports a comment it cannot read.
+- **Ontology check of section properties.** `tg ontology check` reports a property in such a comment that the section's type does not declare, or a value it does not allow. Properties declared for the type `Section` are allowed on every section, requirement and scenario, and several schema notes may each declare some.
+
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.

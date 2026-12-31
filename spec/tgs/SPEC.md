@@ -156,6 +156,8 @@ How people and organisations relate.
 
 When the same type name, edge type name or prefix is declared more than once, readers MUST use the declaration from the schema note whose path sorts first (by code point) and MUST report a `duplicate-declaration` naming both notes. A prefix declared twice with the same IRI is not a duplicate.
 
+A host that treats `Section` as a built-in type (section 9) MAY merge declarations of `Section` that hold only `properties` and a `description`: the properties of every declaration then count, and a property declared by more than one keeps its first declaration and is reported as a `duplicate-declaration` (0.8).
+
 Type names and aliases (section 4.11) share one namespace (0.8), in which declared type names win. Readers MUST resolve duplicate type names first, as above. An alias equal to the name of a declared type MUST then be dropped from its type, wherever either is declared. When two types declare the same alias, readers MUST use the one that comes first, ordering notes by path and declarations within a note by their order in it (`schema` before `schemas`). Readers MUST report each dropped alias as a `duplicate-declaration` naming both notes; the type that declared it keeps its other aliases.
 
 ## 4. Type declarations

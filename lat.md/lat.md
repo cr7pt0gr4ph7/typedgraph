@@ -28,4 +28,5 @@ This directory defines the high-level concepts, business logic, and architecture
 - [[website-constraints]] — outside rules on the website: privacy policy, static hosting, published links
 - [[code-ontology]] — shared vocabulary of intent types and typed edges between intent and code
 - [[schema-graph]] — the ontology itself as a graph: schema ontology, schema nodes, `tgs:instance_of` join and hosts
+- [[section-properties]] — properties of a single section or requirement, in a comment below its heading
 - [[elements]] — document elements: schema descriptions, XML elements and headings, `#^id` addresses, element nodes and shape checks

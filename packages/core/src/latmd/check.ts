@@ -6,7 +6,7 @@ import { isSourceTarget, splitTarget, SOURCE_EXTENSIONS } from './links.js';
 import { isSessionTarget, parseAnchor } from '../sessions/anchor.js';
 import { leadingParagraphIssue, MAX_LEADING_LENGTH, flattenSections, specEntries } from './markdown.js';
 
-export type FindingKind = 'link' | 'code-ref' | 'index' | 'section' | 'annotation' | 'element' | 'evidence';
+export type FindingKind = 'link' | 'code-ref' | 'index' | 'section' | 'annotation' | 'element' | 'evidence' | 'property';
 
 export interface Finding {
   kind: FindingKind;
@@ -303,12 +303,21 @@ export function checkEvidence(input: CheckInput): Finding[] {
 
 export type CheckScope = 'md' | 'code-refs' | 'index' | 'sections';
 
+/** Property comments in docs files, notes and spec files that tg cannot read, or reads only in part. */
+// @tg: implements:: [[openspec:section-properties#Property comment findings]]
+function checkPropertyComments(input: CheckInput): Finding[] {
+  // A spec file may be a note as well: then its other headings are sections of the note, and both report what neither can read.
+  const issues = [...input.index.propertyIssues(), ...(input.specs?.propertyIssues() ?? []).filter((i) => !(i.unowned && input.index.isMarkdownNote(i.file)))];
+  const found = new Map(issues.map(({ file, line, message }): [string, Finding] => [`${file}:${line}:${message}`, { kind: 'property', file, line, message }]));
+  return [...found.values()];
+}
+
 /** Run every check, in lat.md's order: links, code references, index files, section structure. */
 // @tg: implements:: [[openspec:tg-check#Check]]
 // @tg: implements:: [[openspec:tg-check#Parity with lat.md]]
 export function checkLattice(input: CheckInput, scopes: CheckScope[] = ['md', 'code-refs', 'index', 'sections']): Finding[] {
   const out: Finding[] = [];
-  if (scopes.includes('md')) out.push(...checkLinks(input), ...checkSpecFrontmatter(input), ...checkEvidence(input));
+  if (scopes.includes('md')) out.push(...checkLinks(input), ...checkSpecFrontmatter(input), ...checkEvidence(input), ...checkPropertyComments(input));
   if (scopes.includes('code-refs')) out.push(...checkCodeRefs(input));
   if (scopes.includes('index')) out.push(...checkIndex(input));
   if (scopes.includes('sections')) out.push(...checkSections(input), ...checkElements(input));
