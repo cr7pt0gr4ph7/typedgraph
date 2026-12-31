@@ -68,7 +68,7 @@ Frontmatter holds the properties of a whole file. A fact about one section, requ
 Sessions stay open for 30 days.
 ```
 
-`MATCH (s {audience: 'admins'}) RETURN s.title` finds it. `tg ontology check` accepts the properties the section's type declares and those declared for the type `Section`, which hold for any section. Names tg derives, such as `title`, `file`, `text` and `status`, cannot be set. An OpenSpec MODIFIED delta replaces the whole requirement, so repeat the comment in it. Requirements written as list items, such as Spec Kit's `FR-001`, cannot carry one.
+`MATCH (s {audience: 'admins'}) RETURN s.title` finds it. `tg ontology check` accepts the properties the section's type declares and those declared for the type `Section`, which hold for any section. Names tg derives, such as `title`, `file`, `text` and `status`, cannot be set. An OpenSpec MODIFIED delta replaces the whole requirement, so repeat the comment in it. In a decision record, put it below the title, not below `## Status`, where GSD would read it as the status. Requirements written as list items, such as Spec Kit's `FR-001`, cannot carry one.
 
 ## Parts inside a section: elements
 

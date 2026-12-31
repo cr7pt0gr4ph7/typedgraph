@@ -14,7 +14,7 @@ A section, requirement or scenario carries properties of its own in an HTML comm
 
 A comment anywhere in the section was rejected, because one that moved with its paragraph would change owner without a word. Text after `-->` on the same line belongs to the HTML block and is reported.
 
-A MODIFIED delta has to repeat the comment, because `openspec archive` replaces the whole block. A requirement written as a list item, such as Spec Kit's `FR-001`, has no heading and cannot carry one.
+A MODIFIED delta has to repeat the comment, because `openspec archive` replaces the whole block. In a decision record the comment goes below the title: GSD reads one below `## Status` as the status. A requirement written as a list item, such as Spec Kit's `FR-001`, has no heading and cannot carry one.
 
 - motivated_by:: [[cli#Compatibility contract]] {weight: primary, note: "lat check and openspec validate and archive accept the comment"}
 

@@ -25,9 +25,21 @@ A docs section, a requirement and a scenario are nodes with properties tg derive
 - `show --json` has the comment in the requirement's `text`, the scenario's `rawText` and a delta's `description`.
 - Two checks read the comment as requirement text: it counts toward the 500 characters above which `validate` warns, and the word MUST or SHALL inside a comment satisfies the check for it.
 
-None of this calls for another placement.
+**The other frameworks, run** on the same files with and without the comment, comparing the output:
 
-**Spec Kit, Kiro and cc-sdd, BMAD, GSD, OpenFlow and ADR tools, not run.** Their command-line tools were not installed for this change, so how they treat the comment is untested. Only tg's own readers were: for a file of each format they give the same requirements, texts, statuses and scenarios with the comment as without it.
+| Tool | What ran | Result |
+| --- | --- | --- |
+| Spec Kit 1.5.1 | `setup-plan`, `setup-tasks`, `check-prerequisites` | Same output, `spec.md` untouched. The scripts only look for the file |
+| GSD 1.42.3 | `gap-analysis`, `roadmap get-phase` and `analyze`, `requirements mark-complete`, `phase complete` | Same results, comments kept. `get-phase` has the comment in the phase's raw text |
+| GSD 1.42.3 | its ADR parser, called directly | Same below the title. Below `## Status` the comment is read as the status, so a superseded record is no longer rejected; below other sections it becomes part of their text |
+| log4brains 1.1.0 | `adr list`, `build` | Same list. The page does not show the comment, the search index contains it |
+| adr-log 2.2.0 | table of contents | Same output |
+| adr-tools 2.0.4 | list, status logs, search | Same output |
+| markdownlint-cli2 0.25.0 | default rules | A comment directly below the heading is accepted |
+
+**Not run.** cc-sdd 3.1.0 and the BMAD 7.3.0 installer were installed, but they only set up instructions for an agent and have no command that reads a requirements file. How an agent following them treats the comment is untested. No installable OpenFlow tool was found; the npm package `openflow` is unrelated. For these formats only tg's own readers were checked: they give the same requirements, texts, statuses and scenarios with the comment as without it.
+
+The placement stays. In a decision record the comment belongs below the title, which is also where tg reads the record's properties.
 
 Only a requirement with a heading can carry the comment: Spec Kit user stories, Kiro requirements, BMAD `#### FR-1` headings and stories, and ADRs. Those written as list items or table rows cannot (Spec Kit `FR-001` and `SC-001`, Kiro criteria, BMAD v4 `FR1:` lines, GSD, OpenFlow); `tg check` reports a comment below one.
 
