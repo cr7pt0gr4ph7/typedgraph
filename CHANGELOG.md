@@ -4,6 +4,13 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+### Added
+
+- **`@typedgraph/explorer`**, a web page for exploring OpenSpec requirements. Run `npx @typedgraph/explorer` in a project with a `lat.md/` or `tg.md/` folder and open the link it prints.
+  - Each requirement shows its scenarios with their tests, the code that implements it and the design docs that explain it, with the source beside it. Docs sections show the same links from their side.
+  - An overview with the gaps by capability and the pending changes, search from every page with `/`, and a switch from each page to its Markdown file.
+  - Pages follow the files as they change. The explorer only reads, and listens on this machine only unless `--host` is given.
+
 ## 0.47.0 — 2026-12-26
 
 `tg` can now create and refresh dashboard drawings without an editor.
