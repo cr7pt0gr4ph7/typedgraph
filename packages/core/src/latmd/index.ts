@@ -3,7 +3,10 @@ import { flattenElements, type ElementOccurrence } from '../elements/scan.js';
 import { adocSections } from './adoc.js';
 import { noteFormat } from '../notes.js';
 import { splitFrontmatter } from '../schema/frontmatter.js';
+import { levenshtein } from './levenshtein.js';
 import { extOf, isSourceTarget, splitTarget, toPosix } from './links.js';
+
+export { levenshtein };
 
 /** One markdown file of the lattice: project-relative posix path (with `.md`) and text. */
 export interface LatFile {
@@ -35,18 +38,6 @@ export const ELEMENT_MARK = '#^';
 export interface FindMatch {
   section: Section;
   reason: string;
-}
-
-export function levenshtein(a: string, b: string): number {
-  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
-  for (let i = 0; i <= a.length; i++) dp[i]![0] = i;
-  for (let j = 0; j <= b.length; j++) dp[0]![j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      dp[i]![j] = a[i - 1] === b[j - 1] ? dp[i - 1]![j - 1]! : 1 + Math.min(dp[i - 1]![j - 1]!, dp[i - 1]![j]!, dp[i]![j - 1]!);
-    }
-  }
-  return dp[a.length]![b.length]!;
 }
 
 /** Trailing segments of a section id: `a#b#c` gives `b#c` and `c`. */
