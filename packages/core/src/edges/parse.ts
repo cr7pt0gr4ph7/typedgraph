@@ -1,3 +1,4 @@
+import { isNoteFile, type NoteScope } from '../notes.js';
 import type { StyledPart } from '../styling.js';
 import { parseProps, PropsSyntaxError, type Props, type PropValue } from './props.js';
 import { frontmatterClose, isDrawingText } from '../schema/frontmatter.js';
@@ -49,6 +50,8 @@ export interface ParseOptions {
    * `requirement: "[[Login]]"` reads as `requirement:: [[Login]]`. See `frontmatterEdges`.
    */
   frontmatterEdges?: boolean;
+  /** Which files a Markdown link may name as notes; `shared` unless the CLI says otherwise. */
+  noteScope?: NoteScope;
 }
 
 /** Edge type given to plain links when link edges are on. */
@@ -185,7 +188,7 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
       if (close !== -1) comment = null;
       if (kind === 'other') continue;
       const m = edgeLine(inside);
-      const links = m ? scanLinks(m.value, path) : null;
+      const links = m ? scanLinks(m.value, path, options.noteScope) : null;
       if (!m || !links || links.links.length === 0) continue;
       const value = m.value;
       let props: Props = {};
@@ -209,9 +212,9 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
     }
 
     const m = edgeLine(line);
-    const links = m ? scanLinks(m.value, path) : null;
+    const links = m ? scanLinks(m.value, path, options.noteScope) : null;
     if (!m || !links || links.links.length === 0) {
-      if (options.linkEdges) edges.push(...proseLinks(line, path, n, heading));
+      if (options.linkEdges) edges.push(...proseLinks(line, path, n, heading, options.noteScope));
       continue;
     }
 
@@ -247,7 +250,7 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
 
 type LinkParts = Pick<ParsedEdge, 'target' | 'subpath' | 'alias'>;
 
-function scanLinks(value: string, path: string | null): {
+function scanLinks(value: string, path: string | null, scope?: NoteScope): {
   links: LinkParts[];
   end: number;
 } {
@@ -265,7 +268,7 @@ function scanLinks(value: string, path: string | null): {
     } else {
       const md = MD_LINK.exec(value);
       if (!md) break;
-      const link = markdownTarget(md[2]!, path);
+      const link = markdownTarget(md[2]!, path, scope);
       if (link) links.push({ ...link, alias: md[1]!.trim() || null });
       i = MD_LINK.lastIndex;
     }
@@ -359,7 +362,7 @@ function propValue(v: unknown): PropValue | undefined {
  */
 // @lat: [[edge-syntax#Markdown link targets]]
 // @tg: implements:: [[openspec:edge-parsing#Markdown link targets]]
-export function markdownTarget(dest: string, sourcePath: string | null): { target: string; subpath: string | null } | null {
+export function markdownTarget(dest: string, sourcePath: string | null, scope: NoteScope = 'shared'): { target: string; subpath: string | null } | null {
   let raw = dest.trim();
   if (raw.startsWith('<') && raw.endsWith('>')) raw = raw.slice(1, -1).trim();
   if (!raw || SCHEME.test(raw)) return null;
@@ -375,7 +378,7 @@ export function markdownTarget(dest: string, sourcePath: string | null): { targe
   }
   const base = decoded.slice(decoded.lastIndexOf('/') + 1);
   const dot = base.lastIndexOf('.');
-  if (dot > 0 && !['.md', '.mdx', '.adoc'].includes(base.slice(dot).toLowerCase())) return null;
+  if (dot > 0 && !isNoteFile(base, scope)) return null;
   const segments: string[] = [];
   if (!decoded.startsWith('/') && sourcePath?.includes('/')) segments.push(...sourcePath.slice(0, sourcePath.lastIndexOf('/')).split('/'));
   for (const seg of decoded.split('/')) {
@@ -399,7 +402,7 @@ export function markdownTarget(dest: string, sourcePath: string | null): { targe
 /** Plain wikilinks and markdown links to notes in a prose line, as untyped edges; images and code spans are skipped. */
 // @lat: [[graph-model#Plain link edges]]
 // @tg: implements:: [[openspec:graph-model#Plain link edges]]
-function proseLinks(line: string, path: string | null, n: number, heading: string | null): ParsedEdge[] {
+function proseLinks(line: string, path: string | null, n: number, heading: string | null, scope?: NoteScope): ParsedEdge[] {
   const text = line.replace(INLINE_CODE, (c) => ' '.repeat(c.length));
   const out: ParsedEdge[] = [];
   for (const m of text.matchAll(PROSE_LINK)) {
@@ -409,7 +412,7 @@ function proseLinks(line: string, path: string | null, n: number, heading: strin
       const target = m[2]?.trim();
       if (target) link = { target, subpath: m[3]?.trim() || null, alias: m[4]?.trim() || null };
     } else {
-      const t = markdownTarget(m[6]!, path);
+      const t = markdownTarget(m[6]!, path, scope);
       if (t) link = { ...t, alias: m[5].trim() || null };
     }
     if (link) out.push({ type: LINK_EDGE_TYPE, sign: 1, ...link, props: {}, line: n, heading });

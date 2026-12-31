@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileSelection, Graph, isSessionTarget, isSourceTarget, isSpecTarget, noteFormat, noteFrontmatter, noteMarkdown, parseAsciidoc, parseEdges, pathResolver, type Diagnostic, type Finding, type LinkResolver } from '@typedgraph/core';
+import { fileSelection, Graph, isSessionTarget, isAsciidocNote, isNoteFile, isSourceTarget, isSpecTarget, otherSpellings, noteFormat, noteFrontmatter, noteMarkdown, parseAsciidoc, parseEdges, pathResolver, type Diagnostic, type Finding, type LinkResolver } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
 import type { Project } from './project.mjs';
 
@@ -13,7 +13,7 @@ function linksSomewhere(project: Project, resolver: LinkResolver, from: string, 
   const written = subpath ? `${target}#${subpath}` : target;
   if (isSpecTarget(written)) return ['requirement', 'scenario'].includes(project.specIndex()?.resolve(written)?.kind ?? '') || written.includes('#^');
   // An attachment, such as an embedded image, is not a note.
-  if (/\.[a-z0-9]{1,5}$/i.test(target) && !/\.(mdx?|adoc)$/i.test(target)) return true;
+  if (/\.[a-z0-9]{1,5}$/i.test(target) && !isNoteFile(target)) return true;
   if (written.includes('#^')) return project.index().resolve(written).kind === 'element';
   return project.index().section(project.index().resolveRef(written).resolved) !== undefined;
 }
@@ -27,7 +27,7 @@ export interface NoteCheck {
  * Check the notes matched by the `notes` entries: broken includes and cross references, ambiguous links, source
  * links that name a missing file or symbol, and unreadable property blocks are errors; edge syntax that would
  * render, property conflicts, links from a Markdown note to nothing (a note may be planned), entries that together
- * match no file, and `.adoc` files inside the docs folder are warnings, as are `code` entries that together match no file.
+ * match no file, and AsciiDoc files inside the docs folder are warnings, as are `code` entries that together match no file.
  */
 // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]]
 // @tg: implements:: [[openspec:asciidoc-notes#lat.md folder stays Markdown-only]]
@@ -46,8 +46,8 @@ export function checkNotes(project: Project): NoteCheck {
   const left = (exclude: string[] | undefined) => (exclude ? ' that "exclude" leaves in' : '');
   if (notes.include?.length && !paths.length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX file needs an entry that ends in .mdx)` });
   if (code.include?.length && !project.sourceFiles().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'code-empty', message: `"code" matches no code file${left(code.exclude)}: ${code.include.join(', ')}` });
-  const resolver = pathResolver(() => paths);
-  const graph = new Graph(resolver, undefined, { linkEdges: true, parseYaml });
+  const resolver = pathResolver(() => paths, 'cli');
+  const graph = new Graph(resolver, undefined, { linkEdges: true, noteScope: 'cli', parseYaml });
   for (const path of paths) {
     const text = project.text(path) ?? '';
     const fm = noteFrontmatter(path, text, parseYaml);
@@ -62,12 +62,14 @@ export function checkNotes(project: Project): NoteCheck {
     const text = project.text(path) ?? '';
     const adoc = noteFormat(path) === 'adoc';
     // `tg check` follows the links of annotations itself.
-    const annotated = noteFormat(path) === 'mdx' ? new Set(project.annotations().annotations.flatMap((a) => (a.file === path ? [a.line] : []))) : null;
-    for (const e of (adoc ? parseAsciidoc(text, path, { linkEdges: true }) : parseEdges(noteMarkdown(path, text), path, { linkEdges: true })).edges) {
+    const annotated = project.isCodePath(path) ? new Set(project.annotations().annotations.flatMap((a) => (a.file === path ? [a.line] : []))) : null;
+    for (const e of (adoc ? parseAsciidoc(text, path, { linkEdges: true, noteScope: 'cli' }) : parseEdges(noteMarkdown(path, text), path, { linkEdges: true, noteScope: 'cli' })).edges) {
       const line = e.line + 1;
       if (e.hidden && annotated?.has(line)) continue;
-      if (adoc && (e.type === 'includes' || (e.type === 'links_to' && /\.adoc$/i.test(e.target)))) {
-        if (!existsSync(join(project.root, e.target))) {
+      if (adoc && (e.type === 'includes' || (e.type === 'links_to' && isAsciidocNote(e.target)))) {
+        // An include names its file exactly; a cross reference may leave the extension out.
+        const names = [e.target, ...(e.type === 'includes' ? [] : otherSpellings(e.target).filter((p) => paths.includes(p)))];
+        if (!names.some((p) => existsSync(join(project.root, p)))) {
           findings.push({ kind: 'link', file: path, line, target: e.target, message: `${e.type === 'includes' ? 'include' : 'cross reference'} target "${e.target}" not found` });
         }
       } else if (isSourceTarget(e.target) && !(noteFormat(e.target) === 'mdx' && (linksSomewhere(project, resolver, path, e.target, e.subpath) || !existsSync(join(project.root, e.target))))) {

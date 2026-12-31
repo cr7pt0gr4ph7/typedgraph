@@ -1,4 +1,4 @@
-import { specEntries, traceRequirements, type Graph, type RequirementTrace } from '@typedgraph/core';
+import { isMarkdownNote, specEntries, traceRequirements, type Graph, type RequirementTrace } from '@typedgraph/core';
 import { z } from 'zod';
 import { computeDrift, DRIFT_CODES, type Drift } from './drift.mjs';
 import { diffSince, GitError, isWorkTree, resolveRef, showFile, type Diff, type FileChange } from './git.mjs';
@@ -68,7 +68,7 @@ export interface ReviewOptions {
 /** Typed edges the diff adds to and removes from docs and spec files: the base and the working text, each parsed. */
 // @tg: implements:: [[openspec:tg-review#Doc edges in the diff]]
 function docEdges(project: Project, base: string, changes: FileChange[], current: Graph): { added: DocEdge[]; removed: DocEdge[] } {
-  const docs = changes.filter((c) => /\.mdx?$/.test(c.path) || /\.mdx?$/.test(c.oldPath));
+  const docs = changes.filter((c) => isMarkdownNote(c.path) || isMarkdownNote(c.oldPath));
   if (!docs.length) return { added: [], removed: [] };
   const before = new Project(project.root);
   for (const c of docs) {

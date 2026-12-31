@@ -112,14 +112,14 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
   };
   const parsedNotes = notes
     .filter((n) => noteFormat(n.path) === 'adoc')
-    .map((n) => ({ ...n, parsed: parseAsciidoc(n.text, n.path, { parseYaml: options.parseYaml, linkEdges: true }) }));
+    .map((n) => ({ ...n, parsed: parseAsciidoc(n.text, n.path, { parseYaml: options.parseYaml, linkEdges: true, noteScope: 'cli' }) }));
   // Source files a note includes or links get code nodes, so an include ends at the file it names.
   const noteCodeTargets = parsedNotes.flatMap((n) => n.parsed.edges.filter((e) => isSourceTarget(e.target) && !mdxNotes.has(e.target)).map((e) => (e.subpath ? `${e.target}#${e.subpath}` : e.target)));
-  const code = options.code ? buildCodeLayer(options.code.files, options.code.mode, resolveSection, noteCodeTargets, mdxNotes) : { nodes: [], unresolved: [], resolved: new Set<string>() };
+  const code = options.code ? buildCodeLayer(options.code.files, options.code.mode, resolveSection, noteCodeTargets, mdxNotes, 'cli') : { nodes: [], unresolved: [], resolved: new Set<string>() };
   for (const n of code.nodes) known.add(n.path);
   // A note is reached by its path or its name, as in a vault.
   for (const n of notes) known.add(n.path);
-  const resolveNote = pathResolver(() => notePaths);
+  const resolveNote = pathResolver(() => notePaths, 'cli');
   for (const r of specs?.requirements() ?? []) {
     known.add(r.id);
     for (const sc of r.scenarios) known.add(sc.id);
@@ -157,7 +157,7 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
     (link, source) => (known.has(link) ? link : notePaths.size ? (resolveNote(link, source) ?? resolveFromNote(link)) : null),
     (link, sub) => (known.has(`${link}#${sub}`) && !mdxNotes.has(link) ? `${link}#${sub}` : notePaths.size && !resolveNote(link, '') ? resolveFromNote(`${link}#${sub}`) : null),
     // A file typed with an alias gets the primary type's label.
-    { linkEdges: true, parseYaml: options.parseYaml, typeAliases: options.schemas?.aliases },
+    { linkEdges: true, noteScope: 'cli', parseYaml: options.parseYaml, typeAliases: options.schemas?.aliases },
   );
 
   /** A link target written in a doc: a section, an OpenSpec requirement or scenario, or a code node in the graph. */

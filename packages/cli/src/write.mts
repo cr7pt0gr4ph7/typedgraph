@@ -338,7 +338,7 @@ function codeSource(project: Project, name: string): CodeSource | null {
 }
 
 /** The `@tg:` annotations of one declaration. */
-const annotationsOf = (c: CodeSource) => scanAnnotations(c.file, c.before).annotations.filter((a) => a.kind === 'tg' && a.source.kind === 'symbol' && a.source.symbolPath === c.symbol);
+const annotationsOf = (c: CodeSource) => scanAnnotations(c.file, c.before, 'cli').annotations.filter((a) => a.kind === 'tg' && a.source.kind === 'symbol' && a.source.symbolPath === c.symbol);
 
 // @tg: implements:: [[openspec:tg-write#Comments in MDX pages]]
 function planCodeLink(project: Project, c: CodeSource, wanted: Edge, line: string): Plan {

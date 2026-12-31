@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { formatAnchor, isSessionTarget, lookupSymbol, MIN_ID_PREFIX, parseMarker, resolveAnchor, type Graph, type GraphEdge } from '@typedgraph/core';
+import { formatAnchor, isMarkdownNote, isSessionTarget, lookupSymbol, MIN_ID_PREFIX, parseMarker, resolveAnchor, type Graph, type GraphEdge } from '@typedgraph/core';
 import { z } from 'zod';
 import { computeImpact, ImpactInputError } from './impact.mjs';
 import { annotationSymbol, inFolder, intentGraph, intentOfTarget, fromCode, locOf, parseTarget, resolveAnnotationTarget, type Target } from './intent.mjs';
@@ -94,9 +94,9 @@ function startsOf(project: Project, graph: Graph, targets: Target[], since: stri
       for (const f of [...new Set(anns.filter((a) => inFolder(file, a.file)).map((a) => a.file))].sort()) addCode(f, null, true);
       continue;
     }
-    const mdxNote = file !== null && /\.mdx$/i.test(file) && project.noteFiles().includes(file);
-    // An MDX page may be a note and hold annotations as well.
-    if (mdxNote) {
+    const page = file !== null && isMarkdownNote(file) && !file.endsWith('.md') && project.noteFiles().includes(file);
+    // An MDX or `.markdown` page may be a note and hold annotations as well.
+    if (page) {
       refuseHidden(file, given);
       if (anns.some((a) => a.file === file && (symbol === null || annotationSymbol(a) === symbol))) addCode(file, symbol, symbol === null);
       // An element or export is no section, so the page stands for it.
@@ -105,7 +105,7 @@ function startsOf(project: Project, graph: Graph, targets: Target[], since: stri
         continue;
       }
     }
-    if (file !== null && !file.endsWith('.md') && !mdxNote) {
+    if (file !== null && !file.endsWith('.md') && !page) {
       // An AsciiDoc note is a node, though it is not read as one here.
       if (project.noteFiles().includes(file)) refuseHidden(file, given);
       if (symbol && lookupSymbol(file, project.text(file), symbol).status === 'absent') throw new ContextInputError(`symbol "${symbol}" not found in "${file}"`);

@@ -2,6 +2,7 @@ import { parseEdges, type Diagnostic, type Sign } from '../edges/parse.js';
 import type { Props } from '../edges/props.js';
 import type { LatIndex, LinkResult } from '../latmd/index.js';
 import { edgeNames, type TypeSchema } from '../schema/schema.js';
+import { isMarkdownNote, noteFormat, type NoteScope } from '../notes.js';
 import { scanFile, type CodeSymbol } from './symbols.js';
 
 export interface AnnotationEdge {
@@ -37,7 +38,6 @@ export const ATTACH_WINDOW = 3;
 // @tg: implements:: [[openspec:tg-annotations#lat annotations]]
 const LAT_REF = /(?:\/\/|#)\s*@lat:\s*\[\[([^\]]+)\]\]/g;
 const TG_REF = /(?:\/\/+|#+|--|\/\*+|\*+|<!--|;+)\s*@tg:\s*(.*)$/;
-const MDX_FILE = /\.mdx$/i;
 const MDX_COMMENT_START = /^\s*(?:\{?\s*\/\*|\*|\/\/|<!--)/;
 const MDX_COMMENT_LINE = /^\s*(?:\{\s*\/\*.*\*\/\s*\}|\/\/.*|<!--.*-->)\s*$/;
 const COMMENT_LINE = /^\s*(?:\/\/|#|\*|\/\*|\*\/|--|<!--)/;
@@ -62,12 +62,12 @@ export function splitSegments(payload: string): string[] {
 }
 
 // @tg: implements:: [[openspec:tg-annotations#tg annotations]]
-function parsePayload(payload: string, path: string, line: number): { edges: AnnotationEdge[]; diagnostics: Diagnostic[] } {
+function parsePayload(payload: string, path: string, line: number, noteScope: NoteScope): { edges: AnnotationEdge[]; diagnostics: Diagnostic[] } {
   const edges: AnnotationEdge[] = [];
   const diagnostics: Diagnostic[] = [];
   for (const raw of splitSegments(payload.replace(/\s*(?:\*\/\s*\}?|-->)\s*$/, ''))) {
     const seg = raw.startsWith('[[') ? `references:: ${raw}` : raw;
-    const r = parseEdges(seg, path);
+    const r = parseEdges(seg, path, { noteScope });
     for (const e of r.edges) edges.push({ type: e.type, sign: e.sign, target: e.subpath ? `${e.target}#${e.subpath}` : e.target, props: e.props });
     for (const d of r.diagnostics) diagnostics.push({ ...d, line });
     if (r.edges.length === 0 && r.diagnostics.length === 0) {
@@ -142,13 +142,14 @@ function testCallAfter(lines: string[], runEnd1: number): string | null {
  * Find `@lat:` and `@tg:` annotations in one source file. `path` is
  * project-relative. Annotations attach to the declaration that follows the
  * comment within {@link ATTACH_WINDOW} lines, else to the file with a warning; in an MDX page also to the part around
- * the comment, and to the page without a warning.
+ * the comment, and to the page without a warning. `noteScope` says which files a Markdown link in an edge may name as
+ * notes.
  */
 // @tg: implements:: [[cli#Annotations]] {since: "2026-10-04"}
 // @lat: [[cli#Annotations]]
 // @tg: implements:: [[openspec:tg-annotations#lat annotations]]
 // @tg: implements:: [[openspec:tg-annotations#tg annotations]]
-export function scanAnnotations(path: string, text: string): AnnotationScan {
+export function scanAnnotations(path: string, text: string, noteScope: NoteScope = 'shared'): AnnotationScan {
   const annotations: Annotation[] = [];
   const diagnostics: Diagnostic[] = [];
   if (!text.includes('@lat:') && !text.includes('@tg:')) return { annotations, diagnostics };
@@ -156,7 +157,7 @@ export function scanAnnotations(path: string, text: string): AnnotationScan {
   let symbols: CodeSymbol[] | null | undefined;
   const symbolsOf = (): CodeSymbol[] | null => (symbols === undefined ? (symbols = scanFile(path, text)?.symbols ?? null) : symbols);
 
-  const mdx = MDX_FILE.test(path);
+  const mdx = noteFormat(path) === 'mdx';
   const sourceAt = (i: number, runEnd1: number) => (mdx ? attachMdx(symbolsOf() ?? [], lines, i) : attach(symbolsOf(), runEnd1));
 
   for (let i = 0; i < lines.length; i++) {
@@ -168,9 +169,9 @@ export function scanAnnotations(path: string, text: string): AnnotationScan {
       annotations.push({ kind: 'lat', file: path, line: i + 1, edges: [{ type: 'references', sign: 1, target: m[1]!, props: {} }], source: sourceAt(i, runEnd1) });
     }
     const tg = TG_REF.exec(line);
-    // In an MDX page `@tg: {…}` sets properties for its readers as a note; it is no edge.
-    if (tg && !(mdx && tg[1]!.startsWith('{'))) {
-      const { edges, diagnostics: d } = parsePayload(tg[1]!, path, i + 1);
+    // In a Markdown or MDX page `@tg: {…}` sets properties for its readers as a note; it is no edge.
+    if (tg && !(isMarkdownNote(path) && tg[1]!.startsWith('{'))) {
+      const { edges, diagnostics: d } = parsePayload(tg[1]!, path, i + 1, noteScope);
       diagnostics.push(...d);
       if (edges.length) {
         const testName = testCallAfter(lines, runEnd1);

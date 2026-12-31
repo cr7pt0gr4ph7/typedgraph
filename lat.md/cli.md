@@ -1025,6 +1025,14 @@ Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty grap
 - motivated_by:: [[architecture#Source of truth]] {since: "0.41"}
 - motivated_by:: [[cli#Compatibility contract]] {since: "0.41", note: "docs names win over notes"}
 
+## Note extensions
+
+[[packages/core/src/notes.ts#noteFile]] is the one place that knows which extensions are notes, so another spelling of a format is one more line in its table.
+
+A line says how the file is read, which usual spelling a link may stand for, whether annotations are scanned in it, and whether it needs an entry of its own in `notes`. `cliOnly` keeps an extension to the CLI: core functions that Obsidian, VS Code and the sidecar call too take a `NoteScope`, `shared` by default, and only the CLI passes `cli`. So in those hosts a link to such a file stays what it was.
+
+- motivated_by:: [[cli#Markdown notes]] {since: "0.48"}
+
 ## File lists in the config
 
 `notes` and `code` in `.tg/config.json` are lists of files, folders or globs of either, with `{a,b}` groups; `!` takes files back out and the last match wins. A list is short for `{include: […]}`.

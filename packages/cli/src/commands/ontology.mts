@@ -1,4 +1,4 @@
-import { schemaGraph, buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemantics, isKnownType, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, type StyledPart, type StyledText } from '@typedgraph/core';
+import { schemaGraph, buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemantics, isAsciidocNote, isKnownType, isNoteFile, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, type StyledPart, type StyledText } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag, PLAIN_FLAG } from '../cli.mjs';
 import { parseYaml } from '@typedgraph/node-vault';
 import { ONTOLOGY_GROUP } from '../cli/groups.mjs';
@@ -392,7 +392,7 @@ function where(graph: Graph, sourceId: string, line: number): { file: string; li
 }
 
 /** A note outside the docs folder: its id is its file. */
-const isNote = (n: GraphNode) => !n.stub && n.props.path === n.id && /\.(mdx?|adoc)$/i.test(n.id);
+const isNote = (n: GraphNode) => !n.stub && n.props.path === n.id && isNoteFile(n.id);
 
 /** Typed edges in docs, notes and code that the ontology does not allow. */
 // @tg: implements:: [[openspec:tg-cli#Ontology check]]
@@ -459,7 +459,7 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
     for (const [k, v] of Object.entries(e.props)) {
       if (BUILTIN_PROPS.has(k)) continue;
       // The AsciiDoc reader records the section an edge is written in; nobody wrote that property.
-      if (k === 'section' && source && isNote(source) && /\.adoc$/i.test(source.id)) continue;
+      if (k === 'section' && source && isNote(source) && isAsciidocNote(source.id)) continue;
       const p = props.get(k);
       if (!p) {
         push('undeclared-property', st`'${st.edge(e.type)}' declares no property '${st.prop(k)}'${props.size ? st` (declared: ${st.join([...props.keys()].map(st.prop))})` : ''}`);

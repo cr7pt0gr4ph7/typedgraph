@@ -5,7 +5,7 @@ import { walkProject } from '../walk.mjs';
 import { command, EXIT_ERROR, EXIT_OK, flags, register, SETUP_GROUP, type Ctx, type ParsedFlags, toJson, jsonFlag } from '../cli.mjs';
 import { unifiedDiff } from '../diff.mjs';
 import { DOCS_DIRS, existingDocsDir, type DocsDir } from '../root.mjs';
-import { TG_CONFIG_PATH, DEFAULT_SCHEMA_FOLDER, DEFAULT_TEMPLATES_FOLDER, deserializeConfig, parseMarkdown, serializeConfig, withConfig, type RoleConfig, type SpecFrameworkId, type TgConfig } from '@typedgraph/core';
+import { TG_CONFIG_PATH, DEFAULT_SCHEMA_FOLDER, DEFAULT_TEMPLATES_FOLDER, deserializeConfig, isAsciidocNote, noteFile, parseMarkdown, serializeConfig, withConfig, type RoleConfig, type SpecFrameworkId, type TgConfig } from '@typedgraph/core';
 import { AGENT_IDS, AGENTS, detectAgents, parseAgents, type Agent } from './agents.mjs';
 import { CORE_ONTOLOGY_FILE, moveToCore } from '../core-ontology.mjs';
 import { forSchema, forTemplates, ONTOLOGY_TEMPLATES, OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } from './gen.mjs';
@@ -381,13 +381,13 @@ function planSpecScaffolds(root: string, specs: readonly SpecFrameworkId[], add:
 }
 
 /**
- * AsciiDoc notes: when the project holds `.adoc` files outside the docs folder and has no `notes` globs yet,
+ * AsciiDoc notes: when the project holds `.adoc` or `.asciidoc` files outside the docs folder and has no `notes` globs yet,
  * propose them in `.tg/config.json`, and keep the derived caches in `.tg/` out of git without ignoring the config.
- * Projects without `.adoc` files are left exactly as they were.
+ * Projects without AsciiDoc files are left exactly as they were.
  */
 // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]] {confidence: partial, reviewed: "fp:ef52f36e3316"}
 function planNotes(root: string, patch: Partial<TgConfig>, notes: string[]): boolean {
-  const adoc = walkProject(root).filter((e) => e.toLowerCase().endsWith('.adoc') && !DOCS_DIRS.some((d) => e.startsWith(`${d}/`)));
+  const adoc = walkProject(root).filter((e) => isAsciidocNote(e) && !DOCS_DIRS.some((d) => e.startsWith(`${d}/`)));
   if (!adoc.length) return false;
   const { error } = readConfig(root);
   // A config that only holds the default roles does not say that the notes were left out on purpose.
@@ -395,10 +395,12 @@ function planNotes(root: string, patch: Partial<TgConfig>, notes: string[]): boo
   if (error) {
     notes.push(`${error}; its notes globs were not changed.`);
   } else if (raw && Object.keys(raw).every((k) => k === 'roles')) {
-    const folders = [...new Set(adoc.map((e) => (e.includes('/') ? e.slice(0, e.indexOf('/')) : '')))].sort();
-    const globs = folders.map((f) => (f ? `${f}/**/*.adoc` : '*.adoc'));
+    const top = (e: string) => (e.includes('/') ? e.slice(0, e.indexOf('/')) : '');
+    const folders = [...new Set(adoc.map(top))].sort();
+    const extsOf = (files: string[]) => [...new Set(files.map((e) => noteFile(e)!.ext))].sort();
+    const globs = folders.flatMap((f) => extsOf(adoc.filter((e) => top(e) === f)).map((ext) => (f ? `${f}/**/*${ext}` : `*${ext}`)));
     patch.notes = globs;
-    notes.push(`${adoc.length} .adoc file${adoc.length === 1 ? '' : 's'} found; ${TG_CONFIG_PATH} proposes ${globs.join(', ')} as notes. Edit the globs to taste.`);
+    notes.push(`${adoc.length} ${extsOf(adoc).join(' and ')} file${adoc.length === 1 ? '' : 's'} found; ${TG_CONFIG_PATH} proposes ${globs.join(', ')} as notes. Edit the globs to taste.`);
   }
   return true;
 }

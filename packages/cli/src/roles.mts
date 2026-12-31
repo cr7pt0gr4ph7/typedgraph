@@ -1,8 +1,8 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isCodeOnly, isSessionTarget, isSpecTarget, limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf,
-  noteMarkdown, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
+  cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isAsciidocNote, isCodeOnly, isMarkdownNote, isSessionTarget, isSpecTarget,
+  limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf, noteMarkdown, noteNames, otherSpellings, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
 } from '@typedgraph/core';
 import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
@@ -173,16 +173,19 @@ export class ProjectRoles {
   /** The notes of this name: the index knows a note by its sections only, and one may have none. */
   private notesNamed(name: string): string[] {
     if (!name) return [];
-    const end = `/${name.toLowerCase()}`;
-    return this.project.noteFiles().filter((f) => [end, `${end}.md`, `${end}.mdx`, `${end}.adoc`].some((e) => `/${f.toLowerCase()}`.endsWith(e)));
+    const ends = [name, ...noteNames(name).flat()].map((n) => `/${n.toLowerCase()}`);
+    return this.project.noteFiles().filter((f) => ends.some((e) => `/${f.toLowerCase()}`.endsWith(e)));
   }
 
   private markdownLink(dest: string, file: string | null): string[] {
     const raw = dest.replace(/^<|>$/g, '').trim();
-    const at = raw.startsWith('#') ? { target: file ?? '', subpath: raw.slice(1) } : markdownTarget(raw, file);
+    const at = raw.startsWith('#') ? { target: file ?? '', subpath: raw.slice(1) } : markdownTarget(raw, file, 'cli');
     if (!at) return [];
-    // As the link resolver does: a `.md` target finds the MDX page when there is no such Markdown file.
-    if (!this.noteSet.has(at.target) && this.noteSet.has(`${at.target}x`)) at.target += 'x';
+    // As the link resolver does: a `.md` target finds a page of another spelling when there is no such file.
+    if (!this.noteSet.has(at.target)) {
+      const others = otherSpellings(at.target).filter((p) => this.noteSet.has(p));
+      if (others.length) return others;
+    }
     const parsed = this.project.index().files.get(at.target);
     if (parsed) {
       const s = at.subpath ? parsed.flat.find((x) => slug(x.heading) === slug(at.subpath!)) : undefined;
@@ -368,12 +371,12 @@ export class RoleLens {
 
   private source(id: string): { file: string; lines: readonly SourceLine[] } | null {
     if (isSpecTarget(id)) return this.project.specIndex()?.source(id) ?? null;
-    if (/\.mdx?$/i.test(id) && this.graph.node(id)) {
+    if (isMarkdownNote(id) && this.graph.node(id)) {
       const note = this.project.text(id);
       return note === null ? null : { file: id, lines: note.split(/\r?\n/).map((t, i) => ({ line: i + 1, text: t })) };
     }
     const s = this.project.index().section(id);
-    if (!s || s.filePath.toLowerCase().endsWith('.adoc')) return null;
+    if (!s || isAsciidocNote(s.filePath)) return null;
     const text = this.project.text(s.filePath);
     return typeof text === 'string' ? { file: s.filePath, lines: text.split(/\r?\n/).slice(s.startLine - 1, s.endLine).map((t, i) => ({ line: s.startLine + i, text: t })) } : null;
   }

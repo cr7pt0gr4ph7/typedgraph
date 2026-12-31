@@ -2,7 +2,7 @@ import { frontmatterEdges, markdownTarget, parseEdges, type Diagnostic, type Par
 import type { Props } from '../edges/props.js';
 import { parseAsciidoc, type AsciidocSection } from '../asciidoc/parse.js';
 import { mdxPropsDiagnostics, noteMarkdown } from '../mdx.js';
-import { noteFormat } from '../notes.js';
+import { noteFormat, noteStem, type NoteScope } from '../notes.js';
 import { st, styledMessage } from '../styling.js';
 import type { YamlParser } from '../asciidoc/meta.js';
 import { scanElements, scanHeadings, type ElementOccurrence } from '../elements/scan.js';
@@ -260,7 +260,7 @@ export class Graph implements GraphView {
     const target = link.trim();
     const resolved = this.resolve(target, sourcePath);
     if (resolved && this.nodeMap.has(resolved)) return resolved;
-    const stub = stubId(target);
+    const stub = stubId(target, this.options.noteScope);
     return this.nodeMap.get(stub)?.stub ? stub : null;
   }
 
@@ -315,7 +315,7 @@ export class Graph implements GraphView {
       return;
     }
     this.incompleteEdgeNotes.delete(note.path);
-    const adoc = noteFormat(note.path) === 'adoc' ? parseAsciidoc(note.text, note.path, { parseYaml: this.options.parseYaml, linkEdges: this.options.linkEdges }) : null;
+    const adoc = noteFormat(note.path) === 'adoc' ? parseAsciidoc(note.text, note.path, { parseYaml: this.options.parseYaml, linkEdges: this.options.linkEdges, noteScope: this.options.noteScope }) : null;
     if (adoc) this.adocSections.set(note.path, adoc.sections);
     else this.adocSections.delete(note.path);
     const text = adoc ? note.text : noteMarkdown(note.path, note.text);
@@ -333,7 +333,7 @@ export class Graph implements GraphView {
       id: note.path,
       labels: this.expandLabels(this.canonicalLabels(written)),
       // A frontmatter `title` (OKF's display name) wins over the document title and the file name.
-      props: { ...(frontmatter ?? {}), ...canonicalTypeProps(types, this.typeAliases), path: note.path, title: frontmatterTitle(frontmatter) ?? adoc?.title ?? titleOf(note.path) },
+      props: { ...(frontmatter ?? {}), ...canonicalTypeProps(types, this.typeAliases), path: note.path, title: frontmatterTitle(frontmatter) ?? adoc?.title ?? titleOf(note.path, this.options.noteScope) },
       stub: false,
     });
     const { edges: inText, diagnostics: bodyDiagnostics } = adoc ? { edges: adoc.edges, diagnostics: adoc.warnings } : parseEdges(text, note.path, this.options);
@@ -363,8 +363,8 @@ export class Graph implements GraphView {
     this.nodeMap.delete(note.path);
     this.written.delete(note.path);
     this.writtenTypes.delete(note.path);
-    const from = endpointLink(fm.from, note.path);
-    const to = endpointLink(fm.to, note.path);
+    const from = endpointLink(fm.from, note.path, this.options.noteScope);
+    const to = endpointLink(fm.to, note.path, this.options.noteScope);
     const rawType = typeof fm.edgeType === 'string' ? fm.edgeType.trim() : '';
     const sign: Sign = rawType.startsWith('-') ? -1 : 1;
     const type = rawType.replace(/^[+-]/, '').trim();
@@ -426,7 +426,7 @@ export class Graph implements GraphView {
   // @tg: implements:: [[openspec:graph-model#Incremental updates]]
   private sourcesOfStubs(path: string): Set<string> {
     const out = new Set<string>();
-    for (const stub of this.stubsByName.get(nameKey(path)) ?? []) for (const s of this.incoming.get(stub) ?? []) out.add(s);
+    for (const stub of this.stubsByName.get(nameKey(path, this.options.noteScope)) ?? []) for (const s of this.incoming.get(stub) ?? []) out.add(s);
     return out;
   }
 
@@ -542,11 +542,11 @@ export class Graph implements GraphView {
   // @lat: [[graph-model#Nodes]]
   // @tg: implements:: [[openspec:graph-model#Stub nodes for unresolved links]]
   private ensureStub(link: string): string {
-    const id = stubId(link);
-    if (!this.stubRefs.has(id)) setAdd(this.stubsByName, nameKey(id), id);
+    const id = stubId(link, this.options.noteScope);
+    if (!this.stubRefs.has(id)) setAdd(this.stubsByName, nameKey(id, this.options.noteScope), id);
     this.stubRefs.set(id, (this.stubRefs.get(id) ?? 0) + 1);
     if (!this.nodeMap.has(id)) {
-      this.nodeMap.set(id, { id, labels: [], props: { title: titleOf(id), path: null }, stub: true });
+      this.nodeMap.set(id, { id, labels: [], props: { title: titleOf(id, this.options.noteScope), path: null }, stub: true });
     }
     return id;
   }
@@ -559,7 +559,7 @@ export class Graph implements GraphView {
       return;
     }
     this.stubRefs.delete(id);
-    setDel(this.stubsByName, nameKey(id), id);
+    setDel(this.stubsByName, nameKey(id, this.options.noteScope), id);
     if (this.nodeMap.get(id)?.stub) this.nodeMap.delete(id);
   }
 
@@ -637,14 +637,14 @@ const MDLINK = /^\[[^\]]*\]\((.*)\)$/;
  * Endpoint of an edge note from a frontmatter value: `[[X]]`, `[t](x.md)` or
  * bare link text. Unquoted `[[X]]` in YAML arrives as `[["X"]]` and is accepted.
  */
-function endpointLink(v: unknown, sourcePath: string): { target: string; subpath: string | null } | null {
+function endpointLink(v: unknown, sourcePath: string, scope?: NoteScope): { target: string; subpath: string | null } | null {
   while (Array.isArray(v) && v.length === 1) v = v[0];
   if (typeof v !== 'string' || !v.trim()) return null;
   const raw = v.trim();
   const wiki = WIKILINK.exec(raw);
   if (wiki) return wiki[1]!.trim() ? { target: wiki[1]!.trim(), subpath: wiki[2]?.trim() || null } : null;
   const md = MDLINK.exec(raw);
-  if (md) return markdownTarget(md[1]!, sourcePath);
+  if (md) return markdownTarget(md[1]!, sourcePath, scope);
   return { target: raw, subpath: null };
 }
 
@@ -653,14 +653,14 @@ function frontmatterTitle(frontmatter: Record<string, unknown> | null | undefine
   return typeof t === 'string' && t.trim() ? t.trim() : null;
 }
 
-export function titleOf(path: string): string {
+export function titleOf(path: string, scope: NoteScope = 'shared'): string {
   const base = path.split('/').pop() ?? path;
-  return base.replace(/\.(?:mdx?|adoc)$/, '');
+  return noteStem(base, scope, true);
 }
 
 /** Node id of a stub: the link text without a note extension. */
-function stubId(link: string): string {
-  return link.replace(/\.(?:mdx?|adoc)$/, '');
+function stubId(link: string, scope?: NoteScope): string {
+  return noteStem(link, scope ?? 'shared', true);
 }
 
 /**
@@ -668,9 +668,9 @@ function stubId(link: string): string {
  * extension, case-folded. A link and the note it resolves to always share it (resolution is by name or
  * by path suffix, case-insensitively); unrelated names may share it too, which only costs a re-resolve.
  */
-function nameKey(id: string): string {
+function nameKey(id: string, scope?: NoteScope): string {
   const path = id.split('#')[0]!.trim();
-  return path.slice(path.lastIndexOf('/') + 1).replace(/\.(?:mdx?|adoc)$/i, '').normalize('NFC').toLowerCase();
+  return noteStem(path.slice(path.lastIndexOf('/') + 1), scope ?? 'shared').normalize('NFC').toLowerCase();
 }
 
 function setAdd<K, V>(m: Map<K, Set<V>>, k: K, v: V): void {

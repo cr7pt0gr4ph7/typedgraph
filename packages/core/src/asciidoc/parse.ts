@@ -9,7 +9,7 @@ import type { Props } from '../edges/props.js';
 import { frontmatterClose, splitFrontmatter } from '../schema/frontmatter.js';
 import { oneLineYaml, parseMapping, type YamlParser } from './meta.js';
 import { scanLines, type ScannedLine } from './scan.js';
-import { noteFormat } from '../notes.js';
+import { isAsciidocNote, isNoteFile, noteFormat, noteStem, type NoteScope } from '../notes.js';
 import { st, styledMessage, type StyledText } from '../styling.js';
 
 export interface AsciidocOptions {
@@ -17,6 +17,8 @@ export interface AsciidocOptions {
   parseYaml?: YamlParser;
   /** Also turn `xref:` and `<<…>>` references into `links_to` edges. */
   linkEdges?: boolean;
+  /** Which files a cross reference may name as notes; `shared` unless the CLI says otherwise. */
+  noteScope?: NoteScope;
 }
 
 export interface AsciidocSection {
@@ -417,8 +419,11 @@ export function parseAsciidoc(text: string, path: string, options: AsciidocOptio
     const fragment = hash === -1 ? null : raw.slice(hash + 1) || null;
     if (filePart && SCHEME.test(filePart)) return;
     // A path with an extension, or any path followed by `#id`, names a file; a bare word is an id in this file.
-    const isFile = filePart !== '' && (/\.adoc$/i.test(filePart) || hash !== -1);
-    const file = isFile ? relativeTo(path, /\.[A-Za-z0-9]+$/.test(filePart) ? filePart : `${filePart}.adoc`) : null;
+    const isFile = filePart !== '' && ((isAsciidocNote(filePart) && isNoteFile(filePart, options.noteScope ?? 'shared')) || hash !== -1);
+    const named = /\.[A-Za-z0-9]+$/.test(filePart);
+    let file = isFile ? relativeTo(path, named ? filePart : `${filePart}.adoc`) : null;
+    // Without an extension a file may name itself, whatever its own spelling is.
+    if (file && !named && noteStem(file) === noteStem(path)) file = path;
     const x: AsciidocXref = { raw, file, fragment, text: label?.trim() || null, line: n };
     xrefs.push(x);
     if (options.linkEdges && file && file !== path) {

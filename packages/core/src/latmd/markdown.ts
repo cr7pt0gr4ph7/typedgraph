@@ -1,5 +1,6 @@
 import { parseEdges, type ParsedEdge } from '../edges/parse.js';
 import { scanElements, type ElementOccurrence } from '../elements/scan.js';
+import type { NoteScope } from '../notes.js';
 import { isDrawingText } from '../schema/frontmatter.js';
 import { withoutTgComments } from './comments.js';
 import { toPosix } from './links.js';
@@ -145,7 +146,7 @@ export function paragraphText(written: string): string {
  * lat.md's CommonMark parse on authored docs; not a general markdown parser.
  */
 // @tg: implements:: [[openspec:lat-resolver#Section tree]]
-export function parseMarkdown(filePath: string, text: string): ParsedMarkdown {
+export function parseMarkdown(filePath: string, text: string, noteScope: NoteScope = 'shared'): ParsedMarkdown {
   const posix = toPosix(filePath);
   const file = posix.replace(/\.md$/, '');
   const lines = text.split(/\r?\n/);
@@ -325,7 +326,7 @@ export function parseMarkdown(filePath: string, text: string): ParsedMarkdown {
       refs.push({ target: m[1]!, alias: m[2] ?? null, fromSection: from, file, line });
     }
   }
-  const edges = parseEdges(text, filePath).edges;
+  const edges = parseEdges(text, filePath, { noteScope }).edges;
   // lat.md reads no comment, but an edge tg reads from one has to end somewhere, so its link is checked like any other.
   for (const e of edges) {
     if (e.hidden) refs.push({ target: e.subpath ? `${e.target}#${e.subpath}` : e.target, alias: e.alias, fromSection: flat.filter((s) => s.startLine <= e.line + 1).at(-1)?.id ?? '', file, line: e.line + 1 });

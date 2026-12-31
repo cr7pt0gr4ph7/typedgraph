@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileSelection, LatIndex, lookupSymbol, readSchemaNote, scanAnnotations, schemaSetFromNotes, SpecIndex, splitFrontmatter, type Annotation, type Diagnostic, type SchemaSet, type SpecFrameworkId, type CheckedConfig } from '@typedgraph/core';
+import { fileSelection, isAsciidocNote, LatIndex, lookupSymbol, noteFile, readSchemaNote, scanAnnotations, schemaSetFromNotes, SpecIndex, splitFrontmatter, type Annotation, type Diagnostic, type SchemaSet, type SpecFrameworkId, type CheckedConfig } from '@typedgraph/core';
 import { parse as parseYaml } from 'yaml';
 import { detectSpecs, specFiles } from './specs.mjs';
 import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from './config.mjs';
@@ -103,7 +103,7 @@ export class Project {
 
   index(): LatIndex {
     if (!this.indexCache) {
-      this.indexCache = new LatIndex(this.mdFiles().map((path) => ({ path, text: this.text(path) ?? '' })));
+      this.indexCache = new LatIndex(this.mdFiles().map((path) => ({ path, text: this.text(path) ?? '' })), 'cli');
       // Notes are found by locate, section and search; they are never checked as lat.md files.
       this.indexCache.setNotes(this.noteInputs());
     }
@@ -116,7 +116,7 @@ export class Project {
   }
 
   /**
-   * Markdown and `.adoc` files outside the docs folders that match a `notes` entry of the config, and `.mdx` files that
+   * Markdown and AsciiDoc files outside the docs folders that match a `notes` entry of the config, and `.mdx` files that
    * match one ending in `.mdx`: read as notes. An entry is a file, folder or glob, `!` takes files back out, and the
    * last match wins. Schema notes, templates and what `notes.exclude` leaves out are never notes.
    */
@@ -128,9 +128,13 @@ export class Project {
       const { include: globs = [], exclude = DEFAULT_EXCLUDE, useGitignore } = fileSelection(this.config().config.notes);
       if (!globs.length) return (this.noteCache = []);
       const matches = globMatcher(globs);
-      const matchesMdx = globMatcher(globs, (glob) => /\.mdx$/i.test(glob));
+      const own = new Map<string, (path: string) => boolean>();
+      const matchesOwn = (ext: string) => own.get(ext) ?? own.set(ext, globMatcher(globs, (glob) => glob.toLowerCase().endsWith(ext))).get(ext)!;
       const skip = [...DOCS_DIRS.map((d) => `${d}/`), this.schemaFolder(), resolveTemplatesFolder(this.root, undefined).folder];
-      this.noteCache = walkProject(this.root, new Exclusion(this.root, exclude, useGitignore)).filter((e) => /\.(mdx?|adoc)$/i.test(e) && !skip.some((d) => e.startsWith(d)) && (/\.mdx$/i.test(e) ? matchesMdx(e) : matches(e)));
+      this.noteCache = walkProject(this.root, new Exclusion(this.root, exclude, useGitignore)).filter((e) => {
+        const file = noteFile(e);
+        return file !== null && !skip.some((d) => e.startsWith(d)) && (file.ownEntry ? matchesOwn(file.ext) : matches)(e);
+      });
     }
     return this.noteCache;
   }
@@ -140,9 +144,9 @@ export class Project {
     return this.noteFiles().map((path) => ({ path, text: this.text(path) ?? '' }));
   }
 
-  /** `.adoc` files under the docs folder: they are not lat.md sections, and `tg check` says so. */
+  /** AsciiDoc files under the docs folder: they are not lat.md sections, and `tg check` says so. */
   latAdocFiles(): string[] {
-    return this.latEntries().filter((e) => e.toLowerCase().endsWith('.adoc')).map((e) => `${this.latDirName}/${e}`);
+    return this.latEntries().filter((e) => isAsciidocNote(e)).map((e) => `${this.latDirName}/${e}`);
   }
 
   /**
@@ -229,7 +233,7 @@ export class Project {
     return this.codeMatcher?.(path) ?? true;
   }
 
-  /** What `code` leaves out: by default also Markdown, AsciiDoc and the docs folders, whose annotations are examples. */
+  /** What `code` leaves out: by default also `.md` and AsciiDoc files and the docs folders, whose annotations are examples. */
   private codeExclusion(): Exclusion {
     if (!this.codeExclusionCache) {
       const { exclude = DEFAULT_CODE_EXCLUDE, useGitignore } = fileSelection(this.config().config.code);
@@ -270,7 +274,7 @@ export class Project {
         if (size > MAX_SOURCE_BYTES) continue;
         const t = this.text(f);
         if (t === null || t.includes('\0')) continue;
-        const r = scanAnnotations(f, t);
+        const r = scanAnnotations(f, t, 'cli');
         annotations.push(...r.annotations);
         diagnostics.push(...r.diagnostics);
       }

@@ -103,7 +103,7 @@ function unitsOfRanges(project: Project, path: string, ranges: LineRange[], stat
 
 /** Symbols present at the base and gone now, with the annotations they carried. */
 function removedUnits(change: FileChange, baseText: string, project: Project): UnitSeed[] {
-  const base = scanAnnotations(change.oldPath, baseText).annotations;
+  const base = scanAnnotations(change.oldPath, baseText, 'cli').annotations;
   const before = symbolRanges(change.oldPath, baseText, base);
   if (!before) return [];
   const nowText = change.status === 'deleted' ? null : project.text(change.path);
@@ -249,7 +249,7 @@ function lostCoverage(graph: Graph, project: Project, base: string, changes: Fil
     if (c.status === 'added' || !project.isCodePath(c.oldPath)) continue;
     const baseText = showFile(project.root, base, c.oldPath);
     if (baseText === null || (!baseText.includes('@tg:') && !baseText.includes('@lat:'))) continue;
-    const before = scanAnnotations(c.oldPath, baseText).annotations;
+    const before = scanAnnotations(c.oldPath, baseText, 'cli').annotations;
     const now = c.status === 'deleted' ? [] : project.annotations().annotations.filter((a) => a.file === c.path);
     const nowKeys = new Set(now.flatMap((a) => a.edges.map((e) => key(e.type, resolveAnnotationTarget(project, e.target), c.path, annotationSymbol(a), e.props.test))));
     for (const a of before) {

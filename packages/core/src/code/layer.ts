@@ -1,6 +1,7 @@
 import type { ParsedEdge } from '../edges/parse.js';
 import type { Graph } from '../graph/graph.js';
 import { isSourceTarget, splitTarget } from '../latmd/links.js';
+import type { NoteScope } from '../notes.js';
 import { scanAnnotations, type Annotation } from './annotations.js';
 import { langOfFile, scanFile, type CodeSymbol } from './symbols.js';
 
@@ -62,6 +63,7 @@ export function buildCodeLayer(
   extraTargets: readonly string[] = [],
   /** MDX pages among `files` that are notes too; the caller joins their `CodeFile` node with the note. */
   pages: ReadonlySet<string> = new Set(),
+  noteScope: NoteScope = 'shared',
 ): CodeLayer {
   if (mode === 'off') return { nodes: [], unresolved: [], resolved: new Set() };
   interface Scanned {
@@ -79,7 +81,7 @@ export function buildCodeLayer(
       get symbols() {
         return (symbols ??= scanFile(f.path, f.text)?.symbols ?? []);
       },
-      annotations: scanAnnotations(f.path, f.text).annotations,
+      annotations: scanAnnotations(f.path, f.text, noteScope).annotations,
     });
   }
 

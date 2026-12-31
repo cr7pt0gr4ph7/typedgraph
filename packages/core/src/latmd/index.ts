@@ -2,7 +2,7 @@ import { flattenSections, parseMarkdown, type ParsedMarkdown, type Section, type
 import { flattenElements, type ElementOccurrence } from '../elements/scan.js';
 import { adocSections } from './adoc.js';
 import { noteMarkdown } from '../mdx.js';
-import { noteFormat } from '../notes.js';
+import { isMarkdownNote, noteFile, noteFormat, noteStem, type NoteScope } from '../notes.js';
 import { splitFrontmatter } from '../schema/frontmatter.js';
 import { levenshtein } from './levenshtein.js';
 import { extOf, isSourceTarget, splitTarget, toPosix } from './links.js';
@@ -105,8 +105,9 @@ export class LatIndex {
   private elementIdx = new Map<string, AddressedElement>();
   private elementDups: AddressedElement[] = [];
 
-  constructor(files: LatFile[] = []) {
-    for (const f of files) this.files.set(toPosix(f.path), parseMarkdown(f.path, f.text));
+  /** `noteScope` says which files a Markdown link in an edge may name as notes. */
+  constructor(files: LatFile[] = [], private readonly noteScope: NoteScope = 'shared') {
+    for (const f of files) this.files.set(toPosix(f.path), parseMarkdown(f.path, f.text, this.noteScope));
     this.reindex();
   }
 
@@ -114,7 +115,7 @@ export class LatIndex {
   update(path: string, text: string | null): void {
     const key = toPosix(path);
     if (text === null) this.files.delete(key);
-    else this.files.set(key, parseMarkdown(key, text));
+    else this.files.set(key, parseMarkdown(key, text, this.noteScope));
     this.reindex();
   }
 
@@ -151,7 +152,7 @@ export class LatIndex {
     for (const s of this.flatCache) addSuffixes(index, s.file);
     const inLattice = new Set(index.keys());
     const addBare = (name: string, file: string) => {
-      const bare = name.replace(/\.(?:adoc|mdx)$/i, '');
+      const bare = noteStem(name);
       if (inLattice.has(bare)) return;
       if (!index.has(bare)) index.set(bare, new Set());
       index.get(bare)!.add(file);
@@ -163,11 +164,11 @@ export class LatIndex {
         if (inLattice.has(suffix)) continue;
         if (!index.has(suffix)) index.set(suffix, new Set());
         index.get(suffix)!.add(s.file);
-        // A note's file is also found by its name without `.adoc` or `.mdx`, as a lattice file is without `.md`.
-        if (/\.(?:adoc|mdx)$/i.test(suffix)) addBare(suffix, s.file);
+        // A note's file is also found by its name without an extension, as a lattice file is without `.md`.
+        if (noteStem(suffix) !== suffix) addBare(suffix, s.file);
       }
-      // The whole path of an MDX note works without its extension too.
-      if (/\.mdx$/i.test(s.file)) addBare(s.file.toLowerCase(), s.file);
+      // The whole path of a Markdown note works without its extension too, as it does for `.md`, whose ids have none.
+      if (isMarkdownNote(s.file)) addBare(s.file.toLowerCase(), s.file);
     }
     this.fileIdx = new Map([...index].map(([k, v]) => [k, [...v]]));
     this.elementIdx = new Map();

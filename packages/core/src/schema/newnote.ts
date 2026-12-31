@@ -135,7 +135,7 @@ export function planNewNote(req: NewNoteRequest): NewNotePlan {
     vars['parent-link'] = `[[${req.parent.title}]]`;
     vars['parent-id'] = req.parent.id;
   }
-  const adoc = req.linkedBody !== null && !!req.templatePath && noteFormat(req.templatePath) === 'adoc';
+  const adoc = req.linkedBody !== null && !!req.templatePath && noteFormat(req.templatePath, 'shared') === 'adoc';
   const expanded = expandTokens(body, vars);
   const content = adoc
     ? renderAdocNote(newNoteProperties(schema, { placeholders: generated, ids }), expanded)
