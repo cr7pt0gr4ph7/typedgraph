@@ -6,7 +6,7 @@ icon: braces
 
 *Let `tg` read the MDX pages of a documentation website as notes, and link their parts to what they implement.*
 
-The `tg` CLI reads `.mdx` files like Markdown notes: frontmatter, headings, links and typed edges. Name them in [`notes`](cli/topics/configuration.md) with an entry that ends in `.mdx`, for example `{ "notes": ["docs/**/*.{adoc,md,mdx}"] }`; `docs` or `docs/**` reads only `.md` and `.adoc` files.
+The `tg` CLI reads `.mdx` files like Markdown notes: frontmatter, headings, links and typed edges. Name them in [`notes`](cli/topics/configuration.md) with an entry that ends in `.mdx`, for example `{ "notes": ["docs/**/*.{adoc,md,mdx}"] }`; `docs` or `docs/**` reads every other kind of note, but no `.mdx` file.
 
 `import` and `export` blocks, JSX tags and `{expressions}` are left out; Markdown between tags is read.
 

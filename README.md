@@ -58,6 +58,7 @@ ORDER BY hours DESC
 - **Roles in the Graph view.** Name a question you ask often as a role in `.tg/config.json`, such as people and companies only, and pick it as a filter in the view's controls. Agents can work behind the same roles (see [Roles](#roles)).
 - **AsciiDoc notes.** `.adoc` files are typed notes too: properties in a leading `////` block or `:tg-*:` attributes, edges in `// @tg: cites:: [[Source]]` comments, so Asciidoctor renders the file exactly as before. See the [docs](https://typedgraph.org/docs/asciidoc.html#asciidoc).
 - **MDX notes in the CLI.** `tg` reads `.mdx` pages like Markdown notes when `notes` in `.tg/config.json` names them, such as `docs/**/*.{md,mdx}`, and leaves out their JavaScript and JSX tags. Write edge properties with escaped braces: `- cites:: [[Source]] \{since: "2.3"\}`. A `{/* @tg: implements:: [[X]] */}` comment links a section, a component with an `id` or an `export` of a page to what it implements. See the [docs](https://typedgraph.org/docs/mdx.html#mdx).
+- **`.markdown` and `.asciidoc` files in the CLI.** `tg` reads them as it reads `.md` and `.adoc` notes, also through a folder in `notes`. See the [docs](https://typedgraph.org/docs/asciidoc.html#note-extensions).
 - **Edge embeds.** `{{edge: Alice -knows-> Bob . since}}` shows an edge's property inside your prose.
 - **Optional sidecar.** A LadybugDB mirror for full Cypher, local vector search (Ollama), GraphRAG with citations, and an **MCP server** for agents.
 

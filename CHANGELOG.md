@@ -4,6 +4,15 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+### Added
+
+- **`.markdown` and `.asciidoc` notes.** Every command that reads `notes` reads these files as it reads `.md` and `.adoc` ones, and links find them with or without the extension. `tg init` proposes `.asciidoc` files too. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read them as well; the settings that turn `.adoc` off cover `.asciidoc`. The docs folder, schema notes and `tg export` stay `.md` only.
+
+### Changed
+
+- **Folders in `notes` take in `.markdown` and `.asciidoc` files.** `tg check` and `tg ontology check` can report new findings in such files below a folder you already list. An entry such as `!docs/**/*.markdown` takes them out. `tg validate`, `tg sync` and the diagnostics in Obsidian read every such file in the vault.
+- **`.asciidoc` files are no longer scanned as code.** As with `.adoc`, `@tg:` comments in them count when the file is a note, and `@lat:` comments are not read. `.markdown` files are still scanned.
+
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.

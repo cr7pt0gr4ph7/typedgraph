@@ -1,4 +1,4 @@
-import { checkLattice, noteFormat, pathResolver, type CheckScope, type Finding } from '@typedgraph/core';
+import { checkLattice, pathResolver, type CheckScope, type Finding } from '@typedgraph/core';
 import { evidenceNotes } from '../sessions-cache.mjs';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VALIDATION_GROUP, jsonFlag } from '../cli.mjs';
 import { formatFinding, formatLocation, highlightLinks } from '../colors.mjs';
@@ -53,13 +53,12 @@ export const check = command({
     const scopes = scope ? [SCOPES[scope]!] : undefined;
     const needsCode = !scope || scope === 'code-refs';
     const annotations = needsCode ? project.annotations() : { annotations: [], diagnostics: [] };
-    const isMdxNote = (path: string) => noteFormat(path) === 'mdx' && project.noteFiles().includes(path);
-    const reach = pathResolver(() => project.noteFiles());
+    const reach = pathResolver(() => project.noteFiles(), 'cli');
     const lattice = checkLattice(
       {
         index: project.index(),
         annotations: annotations.annotations,
-        reachesNote: (from, target) => isMdxNote(from) && reach(target, from) !== null,
+        reachesNote: (from, target) => project.noteFiles().includes(from) && reach(target, from) !== null,
         latEntries: project.latEntries(),
         latDirName: project.latDirName,
         readLatFile: (rel) => project.text(`${project.latDirName}/${rel}`),

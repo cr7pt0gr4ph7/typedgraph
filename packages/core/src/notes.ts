@@ -21,12 +21,15 @@ interface NoteFile {
 /** Every note extension. A new spelling is a new line here; the usual spelling of a family comes first. */
 const NOTE_FILES: readonly NoteFile[] = [
   { ext: '.md', format: 'md', usual: '.md', scanned: false },
+  { ext: '.markdown', format: 'md', usual: '.md', scanned: true, cliOnly: true },
   { ext: '.mdx', format: 'mdx', usual: '.md', scanned: true, ownEntry: true },
   { ext: '.adoc', format: 'adoc', usual: '.adoc', scanned: false },
+  { ext: '.asciidoc', format: 'adoc', usual: '.adoc', scanned: false, cliOnly: true },
 ];
 
 /** What tg knows about a file by its extension, in any case; null when it is no note. */
 // @lat: [[cli#Note extensions]]
+// @tg: implements:: [[openspec:tg-cli#Note file extensions]]
 export function noteFile(path: string, scope: NoteScope = 'cli'): Readonly<NoteFile> | null {
   const lower = path.toLowerCase();
   return NOTE_FILES.find((f) => lower.endsWith(f.ext) && (scope === 'cli' || !f.cliOnly)) ?? null;

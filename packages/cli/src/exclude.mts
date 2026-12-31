@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compileIgnore, type IgnoreRules } from '@typedgraph/core';
+import { compileIgnore, noteFile, type IgnoreRules } from '@typedgraph/core';
 import { expandBraces } from './globs.mjs';
 import { DOCS_DIRS } from './root.mjs';
 
@@ -28,8 +28,14 @@ const WALK_EXCLUDE = ['/.*'];
 export const DEFAULT_EXCLUDE: readonly string[] = ['.*'];
 /** What `code` leaves out without an `exclude` of its own, next to the files that {@link isDocsFile} names. */
 export const DEFAULT_CODE_EXCLUDE: readonly string[] = [...DEFAULT_EXCLUDE, ...DOCS_DIRS.map((d) => `/${d}/`)];
-/** Markdown and AsciiDoc files; no pattern, because one like `*.md` would also match a folder of that name. */
-export const isDocsFile = (path: string): boolean => path.endsWith('.md') || path.toLowerCase().endsWith('.adoc');
+/**
+ * `.md` and AsciiDoc files, by the table of note extensions; no pattern, because one like `*.md` would also match a folder
+ * of that name. `.MD` in capitals has always been read as code and stays so.
+ */
+export function isDocsFile(path: string): boolean {
+  const file = noteFile(path);
+  return file !== null && !file.scanned && (file.ext !== '.md' || path.endsWith('.md'));
+}
 
 const parse = (entry: string): { negate: boolean; glob: string } => {
   const negate = entry.startsWith('!');

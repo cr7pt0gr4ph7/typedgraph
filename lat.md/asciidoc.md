@@ -41,9 +41,9 @@ Sections get heading-path ids like Markdown; explicit ids and the ids Asciidocto
 
 ## Ambiguous across formats
 
-A bare link matches `.md` and `.adoc` notes; when both exist it is reported and resolves to nothing, and a link with an extension names that file only (a `.md` link may find an `.mdx` page).
+A bare link matches `.md` and `.adoc` notes; when both exist it is reported and resolves to nothing, and a link with an extension names that file only (a `.md` or `.adoc` link may find another spelling, such as `.mdx`).
 
-[[packages/core/src/graph/resolve.ts#pathResolver]] returns no match and lists both paths through its `ambiguous` method, which the graph turns into an `ambiguous-link` diagnostic. Guessing would link a chapter to the wrong note without anyone noticing. How `.mdx` joins in is in [[mdx#Links and ids]].
+[[packages/core/src/graph/resolve.ts#pathResolver]] returns no match and lists both paths through its `ambiguous` method, which the graph turns into an `ambiguous-link` diagnostic. Guessing would link a chapter to the wrong note without anyone noticing. How `.mdx` joins in is in [[mdx#Links and ids]], and how `.markdown` and `.asciidoc` do in the CLI in [[cli#Note extensions#Links between spellings]].
 
 - motivated_by:: [[graph-model#Nodes]]
 
@@ -51,7 +51,7 @@ A bare link matches `.md` and `.adoc` notes; when both exist it is reported and 
 
 Each host indexes `.adoc` notes beside Markdown with a setting to turn them off, and never registers itself as an editor for them.
 
-Obsidian reads them with `vault.getFiles()` and `cachedRead` because its metadata cache has nothing for them, and re-reads edits itself. The node loader ([[packages/node-vault/src/index.ts#listNotes]]) serves the sidecar and VS Code. The CLI reads only files matched by the `notes` entries ([[cli#Markdown notes]]) of the committed `.tg/config.json`, never scans `.adoc` as code, and warns about `.adoc` in `lat.md/` through `checkNotes` in `packages/cli/src/notes.mts`, so `tg check` and `lat check` agree on every `lat.md/` folder.
+Obsidian reads them with `vault.getFiles()` and `cachedRead` because its metadata cache has nothing for them, and re-reads edits itself. The node loader ([[packages/node-vault/src/index.ts#listNotes]]) serves the sidecar and VS Code. The CLI reads only files matched by the `notes` entries ([[cli#Markdown notes]]) of the committed `.tg/config.json`, reads `.asciidoc` the same way ([[cli#Note extensions]]), never scans AsciiDoc as code, and warns about it in `lat.md/` through `checkNotes` in `packages/cli/src/notes.mts`, so `tg check` and `lat check` agree on every `lat.md/` folder.
 
 - motivated_by:: [[architecture#Source of truth]]
 - motivated_by:: [[asciidoc#Line parser in core]]

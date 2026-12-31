@@ -71,6 +71,7 @@ function exact(all: string[], name: string): string | null {
 // @lat: [[sidecar#Shared core]]
 // @tg: implements:: [[openspec:asciidoc-notes#Link resolution across formats]]
 // @tg: implements:: [[openspec:tg-cli#Links to MDX notes]] {confidence: partial}
+// @tg: implements:: [[openspec:tg-cli#Links across note extensions]]
 // @tg: implements:: [[openspec:graph-model#Link resolution outside Obsidian]]
 export function pathResolver(paths: () => Iterable<string>, scope: NoteScope = 'shared'): LinkResolver {
   const candidates = (link: string, sourcePath: string): string[] => {

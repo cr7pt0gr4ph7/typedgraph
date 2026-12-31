@@ -24,7 +24,7 @@ export interface FileSelection {
   /**
    * Files that are left out even when `include` names them, as patterns with the meaning they have in a `.gitignore`.
    * An entry starting with `!` brings files back, also those that git ignores; the last match wins. The list replaces
-   * the default one: files and folders whose name starts with a dot and, for `code`, also Markdown and
+   * the default one: files and folders whose name starts with a dot and, for `code`, also `.md` and
    * AsciiDoc files, `lat.md/` and `tg.md/`. `.git`, `.tg` and `node_modules` are left out unless an entry is `!.git`,
    * `!.tg` or `!node_modules`.
    */
@@ -47,14 +47,14 @@ export const fileSelection = (list: FileList | undefined): FileSelection => (Arr
 export interface TgConfig {
   /**
    * Files, folders or globs, relative to the project root, of the Markdown and AsciiDoc files outside the docs folder
-   * read as notes. A folder means every `.md` and `.adoc` file below it; an MDX file is a note only when an entry ends
-   * in `.mdx`, as `docs/*.{md,mdx}` does. An entry starting with `!` takes files back out; the last match wins. An
-   * object with `include`, `exclude` and `useGitignore` also chooses what is left out.
+   * read as notes. A folder means every `.md`, `.markdown`, `.adoc` and `.asciidoc` file below it; an MDX file is a note
+   * only when an entry ends in `.mdx`, as `docs/*.{md,mdx}` does. An entry starting with `!` takes files back out; the
+   * last match wins. An object with `include`, `exclude` and `useGitignore` also chooses what is left out.
    */
   notes: FileList;
   /**
    * Files, folders or globs, relative to the project root, of the files scanned for code annotations and symbols. An
-   * entry starting with `!` takes files back out; the last match wins. Absent means every file. Markdown and
+   * entry starting with `!` takes files back out; the last match wins. Absent means every file. `.md` and
    * AsciiDoc files, `lat.md/`, `tg.md/`, dot files and folders and what git ignores are left out, unless an object with
    * `include`, `exclude` and `useGitignore` says otherwise.
    */

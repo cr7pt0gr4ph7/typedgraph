@@ -16,4 +16,4 @@ icon: settings
 | Type styles, Edge styles | JSON style defaults. |
 | Refresh delay | Debounce before blocks re-run. |
 | Code in the graph, Code folder | Show source symbols as nodes (off, annotated, all) and which vault folder to scan. |
-| AsciiDoc notes | Index `.adoc` files as notes (on by default). |
+| AsciiDoc notes | Index `.adoc` and `.asciidoc` files as notes (on by default). |
