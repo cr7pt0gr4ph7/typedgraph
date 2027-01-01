@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "config-schema": "node scripts/build-config-schema.mjs",
+    "build:config-schema": "node scripts/build-config-schema.mjs",
     "typecheck": "tsc -p packages/core && tsc -p packages/plugin && tsc -p packages/sidecar && tsc -p packages/cli && tsc -p packages/node-vault && tsc -p packages/graph-ui && svelte-check --workspace packages/explorer --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p packages/vscode",
     "build": "npm run build -w @typedgraph/plugin",
     "build:sidecar": "npm run build -w @typedgraph/sidecar",
