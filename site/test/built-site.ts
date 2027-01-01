@@ -9,7 +9,7 @@ export const DIST = join(REPO, 'site/dist');
 
 /** Build the whole website once, the way the Pages workflow does. */
 export function buildSite(): void {
-  execFileSync('npm', ['run', '-s', 'site:build'], { cwd: REPO, stdio: 'pipe', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' } });
+  execFileSync('npm', ['run', '-s', 'build:site'], { cwd: REPO, stdio: 'pipe', env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1', NODE_ENV: 'production' } });
 }
 
 /** Every file below `dir` with this ending, as paths relative to it with `/`. */
