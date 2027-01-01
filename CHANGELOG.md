@@ -10,7 +10,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
   - Each requirement shows its scenarios with their tests, the code that implements it and the design docs that explain it, with the source beside it. Docs sections show the same links from their side.
   - An overview with the gaps by capability and the pending changes, search from every page with `/`, and a switch from each page to its Markdown file.
   - Pages follow the files as they change. The explorer only reads, and listens on this machine only unless `--host` is given.
-  - `build` writes the pages as a static site that works on GitHub Pages and other hosts, in any folder, and `preview` serves it to look at it first. `dev` is the live server and runs when no command is given.
+  - `build` writes the pages as a static site that works on GitHub Pages and other hosts, in any folder, and `preview` serves it to look at it first. `dev` is the live server and runs when no command is given. `.tg/explorer.json` sets the output folder for a project.
 
 ## 0.47.0 — 2026-12-26
 
