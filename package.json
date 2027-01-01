@@ -17,7 +17,7 @@
     "explorer": "npm run explorer -w @typedgraph/explorer --",
     "verify": "npm run -s typecheck && vitest run --reporter=dot && lat check",
     "version:bump": "node scripts/version-bump.mjs",
-    "action:release": "node scripts/move-action-tag.mjs",
+    "release:action": "node scripts/move-action-tag.mjs",
     "site": "npm run dev -w @typedgraph/site --",
     "site:generate": "npm run generate -w @typedgraph/site --",
     "build:site": "npm run build -w @typedgraph/site --",
