@@ -1,0 +1,87 @@
+[
+ {
+  "n": 1,
+  "wish": "Default page title \"Typed Graph Explorer\"",
+  "spec_at_c0c5b67c": "missing",
+  "requirement": "Addressable pages",
+  "messages": [
+   "m016"
+  ]
+ },
+ {
+  "n": 2,
+  "wish": "Hide the shortcut key while the search field has the focus",
+  "spec_at_c0c5b67c": "different",
+  "requirement": "Explorer search",
+  "messages": [
+   "m108"
+  ]
+ },
+ {
+  "n": 3,
+  "wish": "\"Click to set filter\" only while no filter is set",
+  "spec_at_c0c5b67c": "different",
+  "requirement": "Requirements behind a figure",
+  "messages": [
+   "m077"
+  ]
+ },
+ {
+  "n": 4,
+  "wish": "No icon at the capability name on the phone page",
+  "spec_at_c0c5b67c": "different",
+  "requirement": "Icons by kind",
+  "messages": [
+   "m080"
+  ]
+ },
+ {
+  "n": 5,
+  "wish": "An icon for a rejected option",
+  "spec_at_c0c5b67c": "missing",
+  "requirement": "Typed parts of a section",
+  "messages": [
+   "m044",
+   "m062"
+  ]
+ },
+ {
+  "n": 6,
+  "wish": "Previews point at their link",
+  "spec_at_c0c5b67c": "partly",
+  "requirement": "Link previews",
+  "messages": [
+   "m050",
+   "m098",
+   "m102"
+  ]
+ },
+ {
+  "n": 7,
+  "wish": "A link after the id of an element, shown on hover, that changes the address",
+  "spec_at_c0c5b67c": "partly",
+  "requirement": "Links to elements",
+  "messages": [
+   "m101"
+  ]
+ },
+ {
+  "n": 8,
+  "wish": "Search hits name their own kind",
+  "spec_at_c0c5b67c": "partly",
+  "requirement": "Explorer search",
+  "messages": [
+   "m106",
+   "m116"
+  ]
+ },
+ {
+  "n": 9,
+  "wish": "Exact text of the tooltip at a count",
+  "spec_at_c0c5b67c": "partly",
+  "requirement": "Requirement list",
+  "messages": [
+   "m024"
+  ]
+ }
+]

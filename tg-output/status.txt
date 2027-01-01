@@ -1,0 +1,5 @@
+Sessions enabled; cache 5.2 MB in .tg/sessions/ (never committed)
+claude: 1 session, 63 episodes, 3605 turns, 2026-12-31 to 2026-12-31
+  skipped records: none
+  redactions: assignment 2, dropped-file 7
+  found, not indexed: 0
