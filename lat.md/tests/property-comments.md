@@ -68,6 +68,26 @@ Comments in deeply indented items are read, those in indented or fenced code are
 
 A section of a spec file that is also a note keeps only the properties that belong to no requirement.
 
+## Requirement as a table row
+
+A comment in any cell of a row gives that requirement the properties, and its text and priority stay clean.
+
+## Table in a section
+
+A comment in a table of a docs section belongs to the section and is not in its summary.
+
+## Table with a hidden link
+
+Behind a role, the summary of a table that links a hidden section has the marker and still not the comment.
+
+## Unreadable comment in a cell
+
+`tg check` reports malformed and unclosed comments in cells, and those in a spec row that is no requirement.
+
+## Comment shown in a table
+
+Comments in code spans and in tables inside fences are left alone.
+
 ## Element with an id
 
 The element has the properties, its attributes win, and its section, requirement and text stay clean.

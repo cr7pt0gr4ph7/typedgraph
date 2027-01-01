@@ -80,3 +80,11 @@ A requirement's text and an element's text are the same with and without a comme
 ## Core has no host imports
 
 The core package source never imports `obsidian` and never touches DOM globals, so the sidecar can reuse it unchanged.
+
+## Edge in a cell
+
+An edge in a comment in a table cell starts at the section around the table, and a broken target is reported once.
+
+## Edge shown in a table
+
+Code spans, fences and lines with a pipe outside a table make no edge.

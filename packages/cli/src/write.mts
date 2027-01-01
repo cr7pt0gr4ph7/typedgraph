@@ -30,6 +30,7 @@ import {
   scanFile,
   splitSegments,
   sectionBlock,
+  tgComments,
   shapeTemplate,
   type Graph,
   type Props,
@@ -482,7 +483,7 @@ export function planLink(project: Project, o: LinkOptions): Plan {
 }
 
 /** Remove one typed edge, or with `all` every matching one, from a section or a code comment: the mirror of {@link planLink}. */
-// @tg: implements:: [[openspec:tg-write#Unlink command]], implements:: [[openspec:tg-write#Unlink in a comment]], implements:: [[openspec:tg-write#Unlink evidence]]
+// @tg: implements:: [[openspec:tg-write#Unlink command]], implements:: [[openspec:tg-write#Unlink in a comment]], implements:: [[openspec:tg-write#Unlink evidence]], implements:: [[openspec:tg-write#Unlink in a table cell]]
 export function planUnlink(project: Project, o: UnlinkOptions): Plan {
   const { line, wanted, section, code } = linkInput(project, o);
   if (code) return planCodeUnlink(project, code, wanted, line.slice(2), o);
@@ -502,6 +503,17 @@ export function planUnlink(project: Project, o: UnlinkOptions): Plan {
   let after = before;
   for (const n of [...new Set(hits.map((e) => e.line))].sort((a, b) => b - a)) {
     const text = before.split('\n')[n - 1]!;
+    const cells = tgComments(before).filter((c) => c.cell && c.line === n);
+    const chosen = hits.filter((h) => h.line === n);
+    const inCell = cells.filter((c) => parseEdges(`${c.body}\n`).edges.some((e) => sameRelation(project, e, wanted) && chosen.some((h) => h.sign === e.sign && propsKey(h.props) === propsKey(e.props))));
+    if (inCell.length) {
+      if (inCell.some((c) => parseEdges(`${c.body}\n`).edges.length !== 1)) throw new WriteInputError(`line ${n} of ${found.filePath} holds other edges too; edit it by hand`);
+      let row = text;
+      // The comment goes with the space before it; the row stays.
+      for (const { cell } of inCell.reverse()) row = row.slice(0, cell!.from).replace(/ $/, '') + row.slice(cell!.to);
+      after = after.split('\n').map((l, k) => (k === n - 1 ? row : l)).join('\n');
+      continue;
+    }
     if (text.includes('<!--') !== text.includes('-->')) throw new WriteInputError(`line ${n} of ${found.filePath} opens or closes a comment; edit it by hand`);
     if (parseEdges(`${text}\n`).edges.length !== 1) throw new WriteInputError(`line ${n} of ${found.filePath} holds other edges too; edit it by hand`);
     after = removeLine(after, n);

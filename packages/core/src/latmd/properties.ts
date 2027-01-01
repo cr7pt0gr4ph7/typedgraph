@@ -1,4 +1,5 @@
 import { parseProps, PropsSyntaxError, type Props } from '../edges/props.js';
+import { blankSpan } from '../edges/tables.js';
 import { tgComments } from './comments.js';
 
 /** Properties a node gets from `@tg:` comments: a section, requirement, scenario, element, note or piece of code. */
@@ -27,6 +28,8 @@ export interface PropertyBlock {
   sections: number[];
   /** 1-based lines of the list items it is indented below, innermost first. */
   items: number[];
+  /** True for a comment in a cell of a table, whose row may be a requirement. */
+  row?: true;
   values: Props;
 }
 
@@ -43,6 +46,7 @@ export interface SectionPropsReading {
  * block among them, are left as they are.
  */
 // @tg: implements:: [[openspec:section-properties#Property comment]]
+// @tg: implements:: [[openspec:section-properties#Properties in table cells]]
 export function readSectionProps(text: string): SectionPropsReading {
   const blocks: PropertyBlock[] = [];
   const issues: PropertyIssue[] = [];
@@ -54,11 +58,12 @@ export function readSectionProps(text: string): SectionPropsReading {
       issues.push({ line: c.line, message: 'property comment is never closed with -->' });
       continue;
     }
-    for (let n = c.line; n <= c.endLine; n++) lines[n - 1] = '';
+    if (c.cell) lines[c.line - 1] = blankSpan(lines[c.line - 1]!, c.cell);
+    else for (let n = c.line; n <= c.endLine; n++) lines[n - 1] = '';
     if (c.tail) issues.push({ line: c.endLine, message: `text after --> on the same line is part of the comment and not read: "${c.tail}"; put it on its own line` });
     const r = readPropertyBlock(c.body);
     if (r.issue) issues.push({ line: c.bodyLine + r.issue.line, message: r.issue.message });
-    if (r.values) blocks.push({ line: c.line, sections: c.sections, items: c.items, values: r.values });
+    if (r.values) blocks.push({ line: c.line, sections: c.sections, items: c.items, ...(c.cell ? { row: true as const } : {}), values: r.values });
   }
   return { text: lines.join('\n'), blocks, issues };
 }

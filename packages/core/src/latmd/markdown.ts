@@ -1,7 +1,7 @@
 import { parseEdges, type ParsedEdge } from '../edges/parse.js';
 import { scanElements, type ElementOccurrence } from '../elements/scan.js';
 import { frontmatterClose, isDrawingText } from '../schema/frontmatter.js';
-import { withoutTgComments } from './comments.js';
+import { withoutCellComments, withoutTgComments } from './comments.js';
 import { toPosix } from './links.js';
 import { ELEMENT_DERIVED, mergeBlocks, noteProps, readSectionProps, SECTION_DERIVED, withoutDerived, withoutWritten, type PropertyBlock, type PropertyIssue, type SectionProps } from './properties.js';
 
@@ -168,7 +168,8 @@ export function parseMarkdown(filePath: string, written: string, kind: 'docs' | 
   const text = own?.text ?? written;
   const posix = toPosix(filePath);
   const file = posix.replace(/\.md$/, '');
-  const lines = text.split(/\r?\n/);
+  // Links of edges in table cells come from the edges themselves, like those of other comments.
+  const lines = (own ? withoutCellComments(text) : text).split(/\r?\n/);
   const frontmatter = parseFrontmatter(text.replace(/\r\n/g, '\n'));
 
   let i = 0;

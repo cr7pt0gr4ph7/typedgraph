@@ -197,6 +197,13 @@ With `--proposed-by <target>`, or when `tg mcp` was started with `--proposed-by`
 - **WHEN** a comment holds two edges on two lines and `tg unlink ... --write` names the one on its opening line
 - **THEN** it exits 2 and the file does not change
 
+### Requirement: Unlink in a table cell
+`tg unlink` SHALL remove an edge in an `@tg:` comment in a cell of a Markdown table together with the comment, and SHALL keep the row. It SHALL refuse, with exit 2, a comment that holds other edges too.
+
+#### Scenario: Comment in a cell
+- **WHEN** `tg unlink ... --write` names the edge of a comment in a cell
+- **THEN** the comment is gone and the rest of the row and file is unchanged
+
 ### Requirement: Unlink evidence
 `tg unlink` SHALL remove an edge to a `session:` anchor from a section's evidence block, chosen by the same arguments as any other edge. When the block that `tg link` wrote holds nothing else, the block SHALL go with its last line.
 

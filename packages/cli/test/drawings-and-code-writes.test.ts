@@ -217,6 +217,26 @@ describe('unlink', () => {
       expect(read(several, 'lat.md/decisions.md')).toBe(text);
     }
   });
+
+  // @lat: [[tests/tg-write#Drawings and code sources#Unlink in a table cell]]
+  // @tg: verifies:: [[openspec:tg-write#Unlink in a table cell#Comment in a cell]] {level: integration}
+  it('removes a hidden edge from a table cell and keeps the row', async () => {
+    const args = ['unlink', 'decisions#Other', 'cites', 'reqs#Refresh', '--write'];
+    const table = (cell: string) => `${DEC}\n| A | B |\n| - | - |\n| x${cell} <!-- ${TG} {a: b} --> | y |\n| z | |\n`;
+    const dir = project({ 'lat.md/decisions.md': table(` <!-- ${TG} cites:: [[reqs#Refresh]] {since: "1"} -->`) });
+    expect((await tg(dir, ...args)).code).toBe(0);
+    expect(read(dir, 'lat.md/decisions.md')).toBe(table(''));
+    const text = table(` <!-- ${TG} cites:: [[reqs#Refresh]], [[reqs#Token expiry]] -->`);
+    const two = project({ 'lat.md/decisions.md': text });
+    expect((await tg(two, ...args)).code).toBe(2);
+    expect(read(two, 'lat.md/decisions.md')).toBe(text);
+    // Two comments of one row: only the one the properties name goes.
+    const [a, b] = ['1', '2'].map((v) => ` <!-- ${TG} cites:: [[reqs#Refresh]] {since: "${v}"} -->`) as [string, string];
+    const row = project({ 'lat.md/decisions.md': table(a + b) });
+    expect((await tg(row, ...args)).code).toBe(2);
+    expect((await tg(row, ...args, '--props', '{since: "2"}')).code).toBe(0);
+    expect(read(row, 'lat.md/decisions.md')).toBe(table(a));
+  });
 });
 
 describe('unlink among similar edges', () => {

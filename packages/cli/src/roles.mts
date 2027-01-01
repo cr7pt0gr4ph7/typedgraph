@@ -343,7 +343,7 @@ export class RoleLens {
     const end = after.indexOf(LEAD_END);
     const text = (end === -1 ? after.split(/\n\s*\n/)[0]! : after.slice(0, end)).trimEnd();
     const written = s.lines.filter((l) => first <= l.line && l.line <= last).map((l) => l.text).join('\n').trimEnd();
-    return text === written ? paragraph : paragraphText(noteMarkdown(s.file, text)).trim();
+    return text === written ? paragraph : paragraphText(withoutTgComments(noteMarkdown(s.file, text))).trim();
   }
 
   /** Hidden nodes that matched something: each title the role shows, and the number of the others by type; nothing for silent ones. */
