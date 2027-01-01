@@ -20,7 +20,7 @@
     "action:release": "node scripts/move-action-tag.mjs",
     "site": "npm run dev -w @typedgraph/site --",
     "site:generate": "npm run generate -w @typedgraph/site --",
-    "site:build": "npm run build -w @typedgraph/site --",
+    "build:site": "npm run build -w @typedgraph/site --",
     "site:preview": "npm run preview -w @typedgraph/site --",
     "example:install": "node scripts/install-example.mjs",
     "build:vscode": "npm run build -w typegraph-vscode",
