@@ -15,6 +15,10 @@ Every address in `site/test/former-pages.json`, the pages published before Astro
 
 No page loads a script, style sheet, icon, image or video from another origin.
 
+## Same frame on every page
+
+All pages but `404.html` share their navigation and footer links, each marks its entry in the navigation, and no source file brings a header, footer or `<head>`.
+
 ## Missing address in a folder
 
 Opened as `docs/cli/edgs.html`, `404.html` names that address, and its style, logo, links and search results are files of the website. It has no navigation or footer, and search engines are asked not to list it.
