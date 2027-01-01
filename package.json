@@ -21,6 +21,7 @@
     "site:generate": "npm run generate -w @typedgraph/site --",
     "site:preview": "npm run preview -w @typedgraph/site --",
     "package:vscode": "npm run package -w typegraph-vscode",
+    "cli": "npm run cli -w @typedgraph/cli",
     "version:bump": "node scripts/version-bump.mjs",
     "example:install": "node scripts/install-example.mjs",
     "release:action": "node scripts/move-action-tag.mjs",
