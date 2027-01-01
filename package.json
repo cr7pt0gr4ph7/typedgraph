@@ -27,7 +27,7 @@
     "check:install": "node scripts/check-plugin-install.mjs",
     "eval:search": "node eval/search/build.mjs",
     "eval:context": "vitest run packages/cli/test/context-eval.test.ts --silent=false",
-    "eval:harvest": "vitest run packages/cli/test/harvest-eval.test.ts --silent=false",
+    "eval:harvest": "vitest run packages/cli/test/harvest-eval.test.ts --silent=false"
   },
   "devDependencies": {
     "@asciidoctor/core": "^4.1.1",
