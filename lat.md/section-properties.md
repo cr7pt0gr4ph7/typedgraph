@@ -14,7 +14,7 @@ A section, requirement, element, note or piece of code carries properties of its
 
 Text after `-->` on the same line belongs to the HTML block and is reported.
 
-A MODIFIED delta has to repeat the comment, because `openspec archive` replaces the whole block. In a decision record the comment goes below the title: GSD reads one below `## Status` as the status. A requirement written as a list item, such as Spec Kit's `FR-001`, has no heading and cannot carry one.
+A MODIFIED delta has to repeat the comment, because `openspec archive` replaces the whole block. In a decision record the comment goes below the title: GSD reads one below `## Status` as the status.
 
 - motivated_by:: [[cli#Compatibility contract]] {weight: primary, note: "lat check and openspec validate and archive accept the comment"}
 
@@ -22,9 +22,11 @@ A MODIFIED delta has to repeat the comment, because `openspec archive` replaces 
 
 A property comment belongs to the node an edge written in its place would start at, so there is one rule for where `@tg:` works.
 
-In Markdown that is the element node around it, else the section, else the note; above the first heading of a docs file nothing owns an edge, so `tg check` reports the comment. In a spec file it is the innermost requirement, scenario or record above it, also from below a subheading. In code it is the declaration that follows, else the file ([[cli#Annotations]]); in AsciiDoc the section [[asciidoc#Comments anchor forward]] names, else the note.
+In Markdown that is the element node around it, else the section, else the note; above the first heading of a docs file nothing owns an edge, so `tg check` reports the comment. In a spec file it is the innermost requirement, scenario or record above it, also from below a subheading, or the list item it is indented below. In code it is the declaration that follows, else the file ([[cli#Annotations]]); in AsciiDoc the section [[asciidoc#Comments anchor forward]] names, else the note.
 
 Allowing it only directly below a heading was the first design, because a comment that moves with its paragraph changes owner. Edge lines do the same, and a second rule was harder to learn than that is risky.
+
+A requirement that is a list item, such as Spec Kit's `FR-001`, takes the comment as Markdown nests it: indented it is part of the item, unindented it ends the list and belongs to the heading. Taking an unindented one for the item above would be ambiguous for a story whose last criterion it follows.
 
 Whether an element without an `id` is a node is for the ontology to say, which parsers do not read. Its section has the properties until [[packages/core/src/elements/nodes.ts#elementProperties]] gives them to the element.
 

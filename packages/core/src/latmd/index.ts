@@ -147,7 +147,10 @@ export class LatIndex {
 
   /** Sections of notes outside the docs folder that have properties of their own; those of a spec file's requirements belong to the requirements. */
   noteSectionsWithProps(specs?: SpecIndex | null): Section[] {
-    return this.noteSections.filter((s) => s.props && !specs?.ownsProps(s.filePath, s.props));
+    return this.noteSections.flatMap((s) => {
+      const props = s.props && specs ? specs.withoutOwned(s.filePath, s.props) : s.props;
+      return !props ? [] : props === s.props ? [s] : [{ ...s, props }];
+    });
   }
 
   /** The types a section's file is written with, which its sections below the title carry; those of a note for all of its sections. */

@@ -29,6 +29,8 @@ const BASE: Record<string, string> = {
   'lat.md/decisions.md': '---\ntype: Decision\n---\n# Decisions\n\nIndex.\n\n## Staying signed in\n<!-- @tg: {audience: admins, owner: docs-team} -->\nSessions stay open. See [[decisions#Plain]].\n\n## Plain\n\nNothing.\n',
   'Types/types.md': TYPES,
 };
+/** Files by which tg sees that a project uses Spec Kit, BMAD and OpenFlow. */
+const INSTALLED = { '.specify/memory/constitution.md': '', '_bmad/config.yaml': '', 'openflow.json': '{}' };
 const NOTES = {
   '.tg/config.json': '{"notes": ["docs"]}',
   'docs/guide.md': '---\ntype: Guide\n---\n# Guide\n\nStart here.\n\n## Admin area\n<!-- @tg: {audience: admins} -->\n\nFor admins.\n\n## Rest\n\nFor all.\n',
@@ -72,7 +74,7 @@ it('adds up several comments, over several lines and below a setext heading', ()
   const text = 'Title\nmore\n===\n\n<!-- @tg: {\n  a: 1,\n\n  b: [x, y]} -->\n<!-- note -->\n<!-- @tg: {a: 2} -->\nText.\n';
   const r = readSectionProps(text);
   expect(r.issues).toEqual([]);
-  expect(r.blocks).toEqual([{ line: 5, sections: [3], values: { a: 1, b: ['x', 'y'] } }, { line: 10, sections: [3], values: { a: 2 } }]);
+  expect(r.blocks).toEqual([{ line: 5, sections: [3], items: [], values: { a: 1, b: ['x', 'y'] } }, { line: 10, sections: [3], items: [], values: { a: 2 } }]);
   expect(parseMarkdown('lat.md/a.md', text).flat[0]!.props).toMatchObject({ heading: 1, values: { a: 2, b: ['x', 'y'] }, lines: { a: 10, b: 5 } });
   expect(r.text.split('\n')).toHaveLength(text.split('\n').length);
   expect(r.text).toContain('<!-- note -->\n\nText.');
@@ -187,7 +189,7 @@ it('reports a comment below another heading of a spec file', async () => {
   const files = { 'openspec/specs/auth/spec.md': SPEC.replace('## Purpose\n', '## Purpose\n<!-- @tg: {audience: all} -->\n') };
   const r = await tg(project(files), 'check');
   expect(r.code).toBe(1);
-  expect(r.out + r.err).toMatch(/auth\/spec\.md:4: property comment is below no heading of a requirement/);
+  expect(r.out + r.err).toMatch(/auth\/spec\.md:4: property comment belongs to no requirement/);
   const note = project({ ...files, '.tg/config.json': '{"notes": ["openspec/specs"]}' });
   expect((await tg(note, 'check')).out).not.toContain('property comment');
   expect(await rows(note, "MATCH (s:Section {audience: 'all'}) RETURN s.title")).toEqual([['Purpose']]);
@@ -253,6 +255,68 @@ it('gives a comment below a subheading to the requirement or record', async () =
   expect(await rows(dir, "MATCH (r:Requirement {audience: 'admins', risk: 'high'}) RETURN r.name")).toEqual([['Session limit']]);
   expect(await rows(dir, "MATCH (d:Decision {owner: 'core'}) RETURN d.title, d.status")).toEqual([['Use X', 'active']]);
   expect((await tg(dir, 'check')).code).toBe(0);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties of requirements in lists#Requirement as a list item]] {level: integration}
+// @lat: [[tests/property-comments#Requirement as a list item]]
+it('gives an indented comment to the requirement that is a list item', async () => {
+  const note = '<!-- @tg: {risk: high} -->';
+  const dir = project({
+    ...INSTALLED,
+    'specs/001-auth/spec.md': `# Auth\n\n### Functional Requirements\n\n- **FR-001**: The system MUST end sessions.\n  ${note}\n- **FR-002**: The system MUST lock accounts.\n`,
+    '.planning/REQUIREMENTS.md': `# R\n\n## v1\n\n### Auth\n\n- [ ] **AUTH-01**: Sign in\n      ${note}\n- [ ] **AUTH-02**: Sign out\n`,
+    'docs/prd.md': `# PRD\n\n## Requirements\n\n- FR1: Sign in.\n\n  ${note}\n- FR2: Sign out.\n`,
+    'docs/current/login/requirements.md': `# Login\n\n- **FR-003**: Sign in.\n  - a detail\n    ${note}\n- **FR-004**: Sign out.\n`,
+  });
+  expect(await rows(dir, "MATCH (r:Requirement {risk: 'high'}) RETURN r.name, r.text ORDER BY r.name")).toEqual([
+    ['AUTH-01', 'Sign in'],
+    ['FR-001', 'The system MUST end sessions.'],
+    ['FR-003', 'Sign in.'],
+    ['FR1', 'Sign in.'],
+  ]);
+  expect((await tg(dir, 'check')).out).not.toContain('property comment');
+  expect((await tg(dir, 'ontology', 'check')).code).toBe(0);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties of requirements in lists#Criterion as a numbered item]] {level: integration}
+// @lat: [[tests/property-comments#Criterion as a numbered item]]
+it('tells a criterion from the requirement around it by indentation', async () => {
+  const dir = project({ '.kiro/specs/login/requirements.md': '# R\n\n### Requirement 1: Login\n\n#### Acceptance Criteria\n\n1. WHEN a THEN b SHALL c\n   <!-- @tg: {audience: admins} -->\n2. WHEN d THEN e SHALL f\n\n<!-- @tg: {risk: low} -->\n' });
+  expect(await rows(dir, "MATCH (s:Scenario {audience: 'admins'}) RETURN s.name")).toEqual([['1.1']]);
+  expect(await rows(dir, "MATCH (r:Requirement {risk: 'low'}) RETURN r.name, r.audience")).toEqual([['Requirement 1', null]]);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties of requirements in lists#Unindented comment below an item]] {level: integration}
+// @lat: [[tests/property-comments#Unindented comment below an item]]
+it('reports an unindented comment below a list item', async () => {
+  const r = await tg(project({ ...INSTALLED, 'specs/001-auth/spec.md': '# Auth\n\n### Functional Requirements\n\n- **FR-001**: The system MUST end sessions.\n<!-- @tg: {risk: high} -->\n' }), 'check');
+  expect(r.code).toBe(1);
+  expect(r.out + r.err).toMatch(/001-auth\/spec\.md:6: property comment belongs to no requirement.*indented/);
+});
+
+// @lat: [[tests/property-comments#Comments in nested lists and code]]
+it('knows the list items around a comment', () => {
+  const c = '<!-- @tg: {a: b} -->';
+  const items = (...lines: string[]) => tgComments(lines.join('\n')).map((x) => x.items);
+  expect(items('- one', '  10. two', `      ${c}`, `  ${c}`, c)).toEqual([[2, 1], [1], []]);
+  expect(items('- one', '', '  more', '', `  ${c}`, '', 'End.', `  ${c}`)).toEqual([[1], []]);
+  expect(items('- one', '', `      ${c}`, '', '  ```', `  ${c}`, '  ```', `  ${c}`)).toEqual([[1]]);
+  expect(items('1. one', '   - two', '', '     ```', `     ${c}`, '     ```', `     ${c}`)).toEqual([[2, 1]]);
+  expect(items('- one', '***', `  ${c}`, '## H', `  ${c}`)).toEqual([[], []]);
+  expect(items('- one', '', '  ````', '  ```', `  ${c}`, '  ```', '  ````')).toEqual([]);
+  expect(items('Text', '', '    - code', `      ${c}`)).toEqual([]);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties of requirements in lists#List item in a note]] {level: integration}
+// @lat: [[tests/property-comments#List item in a note]]
+it('keeps the properties of list items off the section of the note', async () => {
+  const dir = project({
+    ...INSTALLED,
+    '.tg/config.json': '{"notes": ["specs"]}',
+    'specs/001-auth/spec.md': '# Auth\n\n## Functional Requirements\n<!-- @tg: {audience: all} -->\n\n- **FR-001**: The system MUST end sessions.\n  <!-- @tg: {risk: high} -->\n',
+  });
+  expect(await rows(dir, "MATCH (s:Section {audience: 'all'}) RETURN s.title, s.risk")).toEqual([['Functional Requirements', null]]);
+  expect(await rows(dir, "MATCH (r {risk: 'high'}) RETURN r.name")).toEqual([['FR-001']]);
 });
 
 const OPTIONS = '## A\n\nText.\n\n<option id="redis" outcome="rejected">\n<!-- @tg: {owner: x, outcome: chosen, tag: y} -->\nFast.\n</option>\n\n<risk>\n<!-- @tg: {level: high} -->\nSlow.\n</risk>\n\n<details>\n<!-- @tg: {owner: z} -->\nMore.\n</details>\n';

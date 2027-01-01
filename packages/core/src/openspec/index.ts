@@ -244,9 +244,11 @@ export class SpecIndex {
 
   /** Give each requirement and scenario of one file the properties written in its part of the file. */
   // @tg: implements:: [[openspec:section-properties#Properties of requirements and scenarios]]
+  // @tg: implements:: [[openspec:section-properties#Properties of requirements in lists]]
   private attachProps(file: string, { blocks, issues: unread }: ReturnType<typeof readSectionProps>, requirements: SpecRequirement[], elements: ElementOccurrence[]): void {
     const issues: (PropertyIssue & { unowned?: true })[] = [...unread];
     const byItem = new Map<SpecRequirement | SpecScenario, PropertyBlock[]>();
+    const starts = new Map([...requirements.flatMap((r) => r.scenarios), ...requirements].map((x) => [x.line, x] as const));
     for (const b of blocks) {
       const around = elementsAround(elements, b.line);
       const named = around.find((e) => e.attrs.id?.trim());
@@ -256,10 +258,10 @@ export class SpecIndex {
         this.propsAt.add(`${file}:${b.line}`);
         continue;
       }
-      // The innermost section around it that is a requirement or scenario: a comment below `#### Notes` is the requirement's.
-      const at = b.sections.flatMap((line) => requirements.find((x) => x.line === line) ?? requirements.flatMap((x) => x.scenarios).find((x) => x.line === line) ?? [])[0];
+      // The innermost list item or section around it that is a requirement or scenario: a comment below `#### Notes` is the requirement's.
+      const at = [...b.items, ...b.sections].flatMap((line) => starts.get(line) ?? [])[0];
       if (!at) {
-        issues.push({ line: b.line, message: 'property comment is below no heading of a requirement or scenario, so nothing carries its properties', unowned: true });
+        issues.push({ line: b.line, message: 'property comment belongs to no requirement or scenario, so nothing carries its properties; below a list item it has to be indented', unowned: true });
         continue;
       }
       this.propsAt.add(`${file}:${b.line}`);
@@ -278,9 +280,10 @@ export class SpecIndex {
     return this.ownedByElement;
   }
 
-  /** Whether these properties of a file belong to its requirements, scenarios, decision record or their elements. */
-  ownsProps(file: string, own: SectionProps): boolean {
-    return own.blocks.every((b) => this.propsAt.has(`${file}:${b.line}`));
+  /** These properties of a section without the ones that belong to requirements, scenarios, decision records or their elements. */
+  withoutOwned(file: string, own: SectionProps): SectionProps | undefined {
+    const rest = own.blocks.filter((b) => !this.propsAt.has(`${file}:${b.line}`));
+    return rest.length === own.blocks.length ? own : mergeBlocks(own.heading, rest);
   }
 
   /** Property comments, or parts of them, that cannot be read; `unowned` when no requirement or scenario is around it. */

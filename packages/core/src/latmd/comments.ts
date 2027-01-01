@@ -9,6 +9,8 @@ export interface TgComment {
   heading: number | null;
   /** 1-based lines of the headings of the sections around it, innermost first. */
   sections: number[];
+  /** 1-based lines of the list items it is indented below, innermost first. */
+  items: number[];
   /** What follows `@tg:` up to the end of the comment, as written, and the line it starts on. */
   body: string;
   bodyLine: number;
@@ -18,41 +20,64 @@ export interface TgComment {
 }
 
 // As in parseEdges: a backtick fence has no backtick after it, so ```code``` at the start of a line opens nothing.
-const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const FENCE = /^\s*(`{3,}(?=[^`]*$)|~{3,})/;
 const HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 const SETEXT = /^ {0,3}(?:=+|-+)[ \t]*$/;
 /** A line that starts a list item, quote, table or HTML block, so an underline below it makes no heading. */
 const NO_SETEXT = /^ {0,3}(?:[-*+>|<]|\d+[.)]|$)/;
-const COMMENT = /^ {0,3}<!--/;
+const COMMENT = /^\s*<!--/;
+const ITEM = /^(\s*)(?:[-*+]|\d{1,9}[.)])(?:\s+|$)/;
+const BREAK = /^ {0,3}([-*_])[ \t]*(?:\1[ \t]*){2,}$/;
 const TG = /^\s*@tg:\s*/;
 
 /**
  * The `<!-- @tg: … -->` comments of a Markdown text that start a line outside fenced code and frontmatter, whatever
- * they carry; `readSectionProps` reads the ones that hold a property block.
+ * they carry; `readSectionProps` reads the ones that hold a property block. A comment belongs to a list item when it is
+ * indented further than the item's marker, as the item's other text is.
  */
 export function tgComments(text: string): TgComment[] {
   if (!text.includes('@tg:')) return [];
   const lines = text.split(/\r?\n/);
   const out: TgComment[] = [];
-  let fence: string | null = null;
+  let fence: { mark: string; col: number } | null = null;
   // The heading above, as long as only blank lines and comments follow it.
   let heading: number | null = null;
   let paragraph = false;
   const open: { line: number; depth: number }[] = [];
+  // The list items around the line, outermost first: the column of the marker and of the text after it.
+  const items: { line: number; marker: number; text: number }[] = [];
+  let blank = true;
+  // Whether the line above is text of an item, which a line indented by four or more continues instead of being code.
+  let itemText = false;
   for (let n = Math.max(0, frontmatterClose(lines) + 1); n < lines.length; n++) {
     const line = lines[n]!;
+    const col = line.search(/\S/);
     const f = FENCE.exec(line)?.[1];
     if (fence) {
-      if (f && f[0] === fence[0] && f.length >= fence.length && !line.trim().replace(/^[`~]+/, '')) fence = null;
+      if (f && f[0] === fence.mark[0] && f.length >= fence.mark.length && col <= (fence.col > 3 ? fence.col : 0) + 3 && !line.trim().replace(/^[`~]+/, '')) fence = null;
       continue;
     }
-    if (f) {
-      fence = f;
+    if (col === -1) {
+      blank = true;
+      itemText = false;
+      paragraph = false;
+      continue;
+    }
+    const comment = COMMENT.test(line);
+    const rule = !paragraph && BREAK.test(line);
+    const marker = rule ? null : ITEM.exec(line);
+    const ends = blank || comment || !!f || !!marker || rule;
+    while (ends && items.length && col <= items.at(-1)!.marker) items.pop();
+    const code = col > (items.at(-1)?.text ?? 0) + 3 && !itemText;
+    blank = false;
+    if (f && !code) {
+      fence = { mark: f, col };
+      itemText = false;
       heading = null;
       paragraph = false;
       continue;
     }
-    if (COMMENT.test(line)) {
+    if (comment && !code) {
       const start = n;
       const from = line.indexOf('<!--') + 4;
       let end = n;
@@ -63,8 +88,9 @@ export function tgComments(text: string): TgComment[] {
       const close = inside.indexOf('-->');
       const content = closed ? inside.slice(0, close) : inside;
       const tg = TG.exec(content)?.[0];
-      if (tg !== undefined) out.push({ line: start + 1, endLine: last + 1, heading, sections: open.map((h) => h.line).reverse(), body: content.slice(tg.length), bodyLine: start + tg.split('\n').length, tail: closed ? inside.slice(close + 3).trim() : '', closed });
+      if (tg !== undefined) out.push({ line: start + 1, endLine: last + 1, heading, sections: open.map((h) => h.line).reverse(), items: items.map((i) => i.line).reverse(), body: content.slice(tg.length), bodyLine: start + tg.split('\n').length, tail: closed ? inside.slice(close + 3).trim() : '', closed });
       paragraph = false;
+      itemText &&= col > (items.at(-1)?.text ?? 0) + 3;
       n = last;
       continue;
     }
@@ -73,11 +99,16 @@ export function tgComments(text: string): TgComment[] {
       const depth = HEADING.test(line) ? /#+/.exec(line)![0].length : line.trim()[0] === '=' ? 1 : 2;
       while (open.length && open.at(-1)!.depth >= depth) open.pop();
       open.push({ line: heading, depth });
+      items.length = 0;
+      itemText = false;
       paragraph = false;
       continue;
     }
-    if (line.trim()) heading = null;
-    paragraph = paragraph ? !!line.trim() : !NO_SETEXT.test(line);
+    heading = null;
+    paragraph ||= !NO_SETEXT.test(line);
+    if (code) continue;
+    if (marker) items.push({ line: n + 1, marker: col, text: marker[0].length });
+    itemText = items.length > 0;
   }
   return out;
 }

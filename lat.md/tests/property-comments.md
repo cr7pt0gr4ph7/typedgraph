@@ -44,6 +44,26 @@ Scenario headings and ADR titles take properties too.
 
 Below a subheading of a requirement or an ADR, the requirement or the record has the properties.
 
+## Requirement as a list item
+
+An indented comment below `FR-001` is that requirement's only, in Spec Kit, GSD, BMAD and OpenFlow files.
+
+## Criterion as a numbered item
+
+Indented below a numbered criterion, the criterion has the properties; after the list, the requirement around it.
+
+## Unindented comment below an item
+
+`tg check` reports the comment when no heading around it is a requirement, and says to indent it.
+
+## Comments in nested lists and code
+
+Comments in deeply indented items are read, those in indented or fenced code are not.
+
+## List item in a note
+
+A section of a spec file that is also a note keeps only the properties that belong to no requirement.
+
 ## Element with an id
 
 The element has the properties, its attributes win, and its section, requirement and text stay clean.

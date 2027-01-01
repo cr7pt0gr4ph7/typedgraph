@@ -25,6 +25,8 @@ export interface PropertyBlock {
   line: number;
   /** 1-based lines of the headings of the sections around it, innermost first; empty above the first heading. */
   sections: number[];
+  /** 1-based lines of the list items it is indented below, innermost first. */
+  items: number[];
   values: Props;
 }
 
@@ -56,7 +58,7 @@ export function readSectionProps(text: string): SectionPropsReading {
     if (c.tail) issues.push({ line: c.endLine, message: `text after --> on the same line is part of the comment and not read: "${c.tail}"; put it on its own line` });
     const r = readPropertyBlock(c.body);
     if (r.issue) issues.push({ line: c.bodyLine + r.issue.line, message: r.issue.message });
-    if (r.values) blocks.push({ line: c.line, sections: c.sections, values: r.values });
+    if (r.values) blocks.push({ line: c.line, sections: c.sections, items: c.items, values: r.values });
   }
   return { text: lines.join('\n'), blocks, issues };
 }
