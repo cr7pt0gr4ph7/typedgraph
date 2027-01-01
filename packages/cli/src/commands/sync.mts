@@ -21,7 +21,7 @@ import { st } from '../cli/styling.mjs';
  * and with `--write` add the missing ends, fix mismatches and, unless `--deletion-winner` is `keep`, remove ends
  * left over from deleted edges. A dry run by default; exit 1 when a dry run finds something to do.
  */
-// @tg: implements:: [[openspec:schema-notes#Maintain inverse edges]] {reviewed: "fp:5491dc397d5c"}
+// @tg: implements:: [[openspec:schema-notes#Maintain inverse edges]] {reviewed: "fp:4873b81c7367"}
 // @lat: [[cli#Inverse edges]]
 async function runSync(ctx: Ctx, flags: ParsedFlags<typeof SYNC_FLAGS>): Promise<number> {
   const vault = targetFolder(ctx, flags.get('vault'));
@@ -86,10 +86,10 @@ const SYNC_FLAGS = flags({
   'schema-folder': { ...SCHEMA_FOLDER_FLAG, complete: 'dir', description: st`folder of the schema notes (else ${st.value('schemaFolder')} in the vault's ${st.loc('.tg/config.json')}, else ${st.loc('Types/')})` },
   write: { kind: 'bool', description: st`apply the edits (default: dry run)` },
   // Without a flag the option comes from sync.inverseEdges in .tg/config.json, so none has a default of its own.
-  placement: { kind: 'choice', choices: INVERSE_EDGE_CHOICES.placement, description: st`where a missing end is written (else ${st.value('sync.inverseEdges.placement')} in ${st.loc('.tg/config.json')}, else ${st.default('heading')})` },
-  heading: { kind: 'string', placeholderRaw: [['cliDefault', DEFAULT_INVERSE_HEADING]], description: st`heading that collects written ends (else ${st.value('sync.inverseEdges.heading')}, else ${st.default('Relations')})` },
-  'property-winner': { kind: 'choice', choices: INVERSE_EDGE_CHOICES.propertyWinner, description: st`which end wins when properties disagree (else ${st.value('sync.inverseEdges.propertyWinner')}, else ${st.default('declared')})` },
-  'deletion-winner': { kind: 'choice', choices: INVERSE_EDGE_CHOICES.deletionWinner, description: st`what happens when one end was removed (else ${st.value('sync.inverseEdges.deletionWinner')}, else ${st.default('keep')})` },
+  placement: { kind: 'choice', choices: INVERSE_EDGE_CHOICES.placement, description: st`where a missing end is written: under ${st.flag('--heading')}, at the end of the note, or in its frontmatter, which also turns on ${st.flag('--frontmatter-edges')} (else ${st.value('sync.inverseEdges.placement')} in ${st.loc('.tg/config.json')}, else ${st.default('heading')})` },
+  heading: { kind: 'string', placeholderRaw: [['cliDefault', DEFAULT_INVERSE_HEADING]], description: st`heading for ${st.flag('--placement heading')}, created when missing (else ${st.value('sync.inverseEdges.heading')}, else ${st.default('Relations')})` },
+  'property-winner': { kind: 'choice', choices: INVERSE_EDGE_CHOICES.propertyWinner, description: st`whose properties are kept when they differ: ${st.value('declared')}, the end with the edge type's own name, or ${st.value('last-edited')}, the end in the file changed last (else ${st.value('sync.inverseEdges.propertyWinner')}, else ${st.default('declared')})` },
+  'deletion-winner': { kind: 'choice', choices: INVERSE_EDGE_CHOICES.deletionWinner, description: st`an edge written at one end only: ${st.value('keep')} writes the other end; ${st.value('declared')} removes it if it has the inverse name; ${st.value('last-edited')} removes it if the other note changed later (else ${st.value('sync.inverseEdges.deletionWinner')}, else ${st.default('keep')})` },
   'frontmatter-edges': FRONTMATTER_EDGES_FLAG,
 });
 
@@ -98,11 +98,13 @@ export const sync = command({
   aliases: ['inverses'],
   group: EDIT_GROUP,
   summary: st`Write the missing end of inverse and symmetric edges in a vault, and fix ends that disagree (dry run unless ${st.flag('--write')})`,
+  description: st`An edge type in the schema notes names its reverse with ${st.prop('inverseEdge')}: with ${st.code('worksAt: {inverseEdge: hasEmployee}')}, an edge from Ada to Acme is also written from Acme to Ada. An ${st.prop('inverseEdge')} equal to the type's own name makes the edge symmetric. Only Markdown notes are changed.`,
+  seeAlso: [{ type: 'command', target: ['validate'] }, { type: 'topic', target: ['config-file'] }],
   flags: SYNC_FLAGS,
   noProject: true,
   exitCodes: {
-    [EXIT_OK]: st`every inverse edge is written, or ${st.flag('--write')} applied the changes`,
-    [EXIT_FINDINGS]: st`inverse edges are missing; run with ${st.flag('--write')} to add them`,
+    [EXIT_OK]: st`nothing to change, or ${st.flag('--write')} applied the changes; skipped edges are only listed`,
+    [EXIT_FINDINGS]: st`a dry run found changes; run with ${st.flag('--write')} to apply them`,
     [EXIT_ERROR]: 'usage error or the vault is not a directory',
   },
   run(ctx, _args, flags): Promise<number> | number {
