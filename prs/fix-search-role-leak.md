@@ -2,6 +2,7 @@
 title: fix(cli): hide the text of hidden links in search results for roles
 head: claude/fix-search-role-leak
 base: main
+pr: 104
 ---
 Behind a role, search results no longer show the text of links to sections that the role hides.
 
