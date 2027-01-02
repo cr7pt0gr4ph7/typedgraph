@@ -110,8 +110,21 @@ it('reads the schema folder the vault config names, unless --schema-folder is gi
   const dir = folder({ 'Ontology/Edges.md': VAULT['Types/Edges.md'], 'Ada.md': VAULT['Ada.md'], 'Acme.md': '# Acme\n', '.tg/config.json': '{"schemaFolder": "Ontology"}' });
   const fromConfig = await tg(dir, 'sync');
   expect(fromConfig).toMatchObject({ code: 1, out: expect.stringContaining('add    Acme.md') as string });
-  expect((await tg(dir, 'sync', '--schema-folder', 'Types')).out).not.toContain('Acme.md');
+  const other = await tg(dir, 'sync', '--schema-folder', 'Types');
+  expect(other).toMatchObject({ code: 2, out: '', err: expect.stringContaining('No ontology declared: Types/') as string });
   expect(await tg(dir, 'sync', '--schema-folder', '../up')).toMatchObject({ code: 2, out: '', err: expect.stringContaining('--schema-folder must stay inside the project') as string });
+});
+
+// @lat: [[tests/inverse-edges#tg sync without schema notes]]
+// @tg: verifies:: [[openspec:tg-cli#Schema folder required#Sync without schema notes]] {level: integration}
+it('fails without schema notes instead of calling every edge written', async () => {
+  const dir = folder({ ...VAULT });
+  for (const args of [['--schema-folder', 'Typs'], ['--schema-folder', 'Typs', '--json'], ['--schema-folder', 'Typs', '--write']]) {
+    expect(await tg(dir, 'sync', ...args)).toMatchObject({ code: 2, out: '', err: expect.stringMatching(/^No ontology declared: Typs\/ has no schema notes\. Run tg init /) as string });
+  }
+  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toBe('# Acme\n');
+  // Schema notes without inverse edges are an ontology, so there is nothing to write.
+  expect(await tg(folder({ 'Types/Person.md': '---\nname: Person\n---\n', 'Ada.md': '' }), 'sync')).toMatchObject({ code: 0, err: '' });
 });
 
 // @lat: [[tests/inverse-edges#tg sync with nothing it can apply]]
