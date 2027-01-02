@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +11,7 @@ import { setSpawner } from '../src/session-hooks.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { planInit } from '../src/commands/init.mjs';
 import { AGENTS } from '../src/commands/agents.mjs';
+import { git, gitOut } from './support/git.js';
 import { tg } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
@@ -341,14 +341,14 @@ describe('tg sessions', () => {
   // @lat: [[tests/tg-sessions#Cache ignored without enable]]
   it.each([null, 'vectors.json', 'sessions/\n!sessions/\n'])('makes git ignore the cache that --sessions-dir fills without enable (.tg/.gitignore: %j)', async (before) => {
     const { root, env, home } = setup();
-    execFileSync('git', ['init', '-q'], { cwd: root });
+    git(root, 'init', '-q');
     if (before !== null) {
       mkdirSync(join(root, '.tg'));
       writeFileSync(join(root, '.tg/.gitignore'), before);
     }
     expect((await tg({ cwd: root, args: ['sessions', 'index', '--sessions-dir', `claude=${join(home, '.claude/projects')}`] }, { env })).code).toBe(0);
     expect(Object.keys(readManifest(root).sessions)).not.toHaveLength(0);
-    const status = execFileSync('git', ['status', '--porcelain', '-uall'], { cwd: root, encoding: 'utf8' });
+    const status = gitOut(root, 'status', '--porcelain', '-uall');
     expect(status).toContain('.tg/.gitignore');
     expect(status).not.toContain('.tg/sessions');
     if (before !== null) expect(readFileSync(join(root, '.tg/.gitignore'), 'utf8').startsWith(before)).toBe(true);

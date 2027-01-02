@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +10,7 @@ import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
 import { folder, write } from './support/folder.js';
+import { commit, git, initRepo, shallowClone } from './support/git.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -27,13 +27,8 @@ async function driftJson(cwd: string, ...args: string[]): Promise<{ code: number
   return { code: x.code, r: driftSchema.parse(JSON.parse(x.out)) };
 }
 
-const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
-
-/** Commit everything with a fixed author and committer date, so ages are deterministic. */
-function commit(dir: string, date: string, message = date): void {
-  git(dir, 'add', '-A');
-  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', message], { cwd: dir, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_DATE: `${date}T12:00:00Z`, GIT_COMMITTER_DATE: `${date}T12:00:00Z` } });
-}
+/** Commit everything with a fixed date, so ages are deterministic; the date is also the message. */
+const commitOn = (dir: string, date: string) => commit(dir, date, date);
 
 function edit(dir: string, path: string, from: string, to: string): void {
   const text = readFileSync(join(dir, path), 'utf8');
@@ -72,11 +67,8 @@ function project(extra: Record<string, string> = {}): string {
 /** A repository whose first commit (2026-01-01) holds the project. */
 function repo(extra: Record<string, string> = {}): string {
   const dir = project(extra);
-  git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'config', 'user.email', 'test@example.com');
-  git(dir, 'config', 'user.name', 'Test');
-  git(dir, 'config', 'commit.gpgsign', 'false');
-  commit(dir, '2026-01-01');
+  initRepo(dir);
+  commitOn(dir, '2026-01-01');
   return dir;
 }
 
@@ -97,7 +89,7 @@ describe('tg drift', () => {
     it('exits 0 on a warning and 1 with --strict', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       expect((await driftJson(dir)).code).toBe(0);
       expect((await driftJson(dir, '--strict')).code).toBe(1);
     });
@@ -106,10 +98,10 @@ describe('tg drift', () => {
     it('limits warnings to edges changed since the merge base but keeps expired debt', async () => {
       const dir = repo({ 'lat.md/gateway.md': `# Gateway\n\nThe gateway.\n\n## Stateless\n\nThe gateway keeps no state.\n\n- -contradicts:: [[decisions#Short-lived access tokens]] {ticket: "PLAT-481", until: "2026-Q4"}\n` });
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       git(dir, 'checkout', '-q', '-b', 'feature');
       write(dir, { 'NOTES.txt': 'unrelated\n' });
-      commit(dir, '2026-03-01');
+      commitOn(dir, '2026-03-01');
       const all = (await driftJson(dir, '--as-of', '2027-01-05')).r;
       expect(codes(all).sort()).toEqual(['contradiction-expired', 'stale-intent']);
       const since = (await driftJson(dir, '--as-of', '2027-01-05', '--since', 'main')).r;
@@ -121,7 +113,7 @@ describe('tg drift', () => {
     it('writes SARIF with the codes in use as rules and partial fingerprints', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const x = await tg({ cwd: dir, args: ['drift', '--format', 'sarif', '--as-of', '2026-12-08'] });
       const log = JSON.parse(x.out);
       expect(log.version).toBe('2.1.0');
@@ -145,7 +137,7 @@ describe('tg drift', () => {
     it('reports code changed after the decision it implements, with both commits', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const { r } = await driftJson(dir);
       expect(r.findings).toHaveLength(1);
       const f = r.findings[0]!;
@@ -159,9 +151,9 @@ describe('tg drift', () => {
     it('reports nothing when the decision changed after the code', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       edit(dir, 'lat.md/decisions.md', 'after 15 minutes.', 'after 15 minutes, as the code does.');
-      commit(dir, '2026-03-01');
+      commitOn(dir, '2026-03-01');
       expect((await driftJson(dir)).r.findings).toEqual([]);
     });
 
@@ -169,7 +161,7 @@ describe('tg drift', () => {
     it('reports nothing when the implements line was written with the code', async () => {
       const dir = repo();
       write(dir, { 'src/cache.ts': `// ${TG} implements:: [[decisions#Short-lived access tokens]]\nexport function cache(): number {\n  return 1;\n}\n` });
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       expect((await driftJson(dir)).r.findings).toEqual([]);
       write(dir, { 'src/later.ts': `// ${TG} implements:: [[decisions#Short-lived access tokens]]\nexport function later(): number {\n  return 1;\n}\n` });
       expect((await driftJson(dir)).r.findings).toEqual([]);
@@ -178,9 +170,9 @@ describe('tg drift', () => {
     it('does not count a blank line a later section brought into the decision', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       edit(dir, 'lat.md/decisions.md', 'Access tokens expire after 15 minutes.\n', 'Access tokens expire after 15 minutes.\n\n## Cache tokens\n\nTokens are cached.\n');
-      commit(dir, '2026-03-01');
+      commitOn(dir, '2026-03-01');
       expect((await driftJson(dir)).r.findings.map((f) => `${f.code} ${f.target}`)).toEqual(['stale-intent lat.md/decisions#Decisions#Short-lived access tokens']);
     });
 
@@ -197,7 +189,7 @@ describe('tg drift', () => {
     it('ignores a whitespace-only change', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', '  return 1;', '      return 1;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       expect((await driftJson(dir)).r.findings).toEqual([]);
     });
 
@@ -205,13 +197,13 @@ describe('tg drift', () => {
       const spec = `## Purpose\n\nAuth.\n\n## Requirements\n\n### Requirement: Token expiry\nTokens SHALL expire.\n\n#### Scenario: Expired\n- **WHEN** a token is old\n- **THEN** it is rejected\n\n### Requirement: Logout\nLogout SHALL end the session.\n\n#### Scenario: Out\n- **WHEN** a user logs out\n- **THEN** the session ends\n`;
       const dir = repo({ 'openspec/specs/auth/spec.md': spec, 'src/expiry.ts': `// ${TG} implements:: [[openspec:auth#Token expiry]]\nexport function expire(): boolean {\n  return true;\n}\n` });
       edit(dir, 'src/expiry.ts', 'return true;', 'return false;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       // A change to the next requirement does not refresh this one.
       edit(dir, 'openspec/specs/auth/spec.md', 'Logout SHALL end the session.', 'Logout SHALL end every session.');
-      commit(dir, '2026-03-01');
+      commitOn(dir, '2026-03-01');
       expect((await driftJson(dir)).r.findings.map((f) => f.target)).toEqual(['openspec:auth#Token expiry']);
       edit(dir, 'openspec/specs/auth/spec.md', 'Tokens SHALL expire.', 'Tokens SHALL expire after 15 minutes.');
-      commit(dir, '2026-04-01');
+      commitOn(dir, '2026-04-01');
       expect((await driftJson(dir)).r.findings).toEqual([]);
     });
   });
@@ -222,7 +214,7 @@ describe('tg drift', () => {
     it('reports a section that links a symbol changed after it', async () => {
       const dir = repo({ 'lat.md/auth.md': '# Auth\n\nHow sign-in works.\n\n## Tokens\n\nTokens rotate in [[src/token.ts#refresh]].\n' });
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const f = (await driftJson(dir)).r.findings.find((x) => x.code === 'stale-doc')!;
       expect(f).toMatchObject({ source: 'lat.md/auth#Auth#Tokens', target: 'src/token.ts#refresh', file: 'lat.md/auth.md', line: 7 });
       expect(f.sourceCommit).not.toBe(f.targetCommit);
@@ -245,7 +237,7 @@ describe('tg drift', () => {
     it('shows the annotation with the reviewed marker', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const f = (await driftJson(dir)).r.findings[0]!;
       const fp = symbolFingerprint(['export function refresh(): number {', '  return 2;', '}']);
       expect(f.fingerprint).toBe(fp);
@@ -260,10 +252,10 @@ describe('tg drift', () => {
     async function reviewed(): Promise<string> {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const f = (await driftJson(dir)).r.findings[0]!;
       edit(dir, 'src/token.ts', `// ${TG} implements:: [[decisions#Short-lived access tokens]]`, `// ${f.suggestion}`);
-      commit(dir, '2026-03-01');
+      commitOn(dir, '2026-03-01');
       return dir;
     }
 
@@ -285,7 +277,7 @@ describe('tg drift', () => {
     it('reports a marker that is not a fingerprint', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'access tokens]]', 'access tokens]] {reviewed: "2026-12-10"}');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const f = (await driftJson(dir)).r.findings.find((x) => x.code === 'reviewed-invalid')!;
       expect(f.severity).toBe('warning');
       expect(f.message).toContain('"2026-12-10"');
@@ -353,10 +345,10 @@ describe('tg drift', () => {
     it('skips history checks at the cut, keeps the others and hints once', async () => {
       const origin = repo(debtAndInvalid());
       edit(origin, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(origin, '2026-02-01');
+      commitOn(origin, '2026-02-01');
       const clone = mkdtempSync(join(tmpdir(), 'tg-drift-clone-'));
       dirs.push(clone);
-      execFileSync('git', ['clone', '-q', '--depth', '1', `file://${origin}`, clone], { stdio: 'ignore' });
+      shallowClone(origin, clone);
       const { r } = await driftJson(clone, '--as-of', '2027-01-05');
       expect(r.history).toBe('shallow');
       expect(r.skipped).toBeGreaterThan(0);
@@ -370,7 +362,7 @@ describe('tg drift', () => {
     it('does not count a skipped edge as checked', async () => {
       const clone = mkdtempSync(join(tmpdir(), 'tg-drift-clone-'));
       dirs.push(clone);
-      execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repo()}`, clone], { stdio: 'ignore' });
+      shallowClone(repo(), clone);
       const r = await tg({ cwd: clone, args: ['drift'] });
       expect(r.code).toBe(0);
       expect(r.out.trim().split('\n').at(-1)).toBe('No drift found: 0 of 1 edge and 0 deadlines checked.');
@@ -400,7 +392,7 @@ describe('tg drift', () => {
     it('lists tg_drift as read-only with an output schema and returns structured content', async () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
-      commit(dir, '2026-02-01');
+      commitOn(dir, '2026-02-01');
       const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
       const [a, b] = InMemoryTransport.createLinkedPair();
       await server.connect(a);

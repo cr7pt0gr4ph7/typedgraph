@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,6 +15,7 @@ import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cac
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
 import { folder, write } from './support/folder.js';
+import { git, gitOut } from './support/git.js';
 import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
@@ -142,7 +142,7 @@ const REFRESH = 'src/auth/token.ts#Session#refresh';
 const find = (c: Context, id: string, kind?: string) => c.items.find((i) => i.id === id && (!kind || i.kind === kind));
 
 /** What git lists as changed or untracked, file by file. */
-const untracked = (dir: string) => execFileSync('git', ['status', '--porcelain', '-uall'], { cwd: dir, encoding: 'utf8' });
+const untracked = (dir: string) => gitOut(dir, 'status', '--porcelain', '-uall');
 
 describe('tg context', () => {
   describe('Context command', () => {
@@ -395,7 +395,7 @@ describe('tg context', () => {
     // @lat: [[tests/tg-context#Cache kept out of git]]
     it('keeps its cache out of git', async () => {
       const dir = await project();
-      execFileSync('git', ['init', '-q'], { cwd: dir });
+      git(dir, 'init', '-q');
       expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).not.toBe('');
       expect(existsSync(join(dir, '.tg/cache/hook-context.json'))).toBe(true);
       expect(untracked(dir)).not.toContain('.tg/cache');
@@ -460,7 +460,7 @@ describe('episodes in tg context', () => {
   // @lat: [[tests/tg-context#Cache kept out of git]]
   it('keeps the episode cache out of git', async () => {
     const { root } = await withToken();
-    if (!existsSync(join(root, '.git'))) execFileSync('git', ['init', '-q'], { cwd: root });
+    if (!existsSync(join(root, '.git'))) git(root, 'init', '-q');
     computeContext(new Project(root), { targets: ['src/auth/token.ts'], now: NOW });
     expect(existsSync(join(root, '.tg/cache/episodes.json'))).toBe(true);
     expect(untracked(root)).not.toContain('.tg/cache');

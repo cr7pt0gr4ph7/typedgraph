@@ -1,29 +1,24 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
+import { commit, git, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
 // Split so tg check on this repository does not read fixtures as annotations.
 const LAT = '@' + 'lat:';
 const TG = '@' + 'tg:';
 
-const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
-
 /** A committed lat.md project. */
-function latProject(files: Record<string, string>, commit = true): string {
+function latProject(files: Record<string, string>, committed = true): string {
   // The index lists every top-level file and folder, as tg check requires.
   const entries = new Set(Object.keys(files).filter((p) => p.startsWith('lat.md/')).map((p) => p.slice(7).split('/')[0]!.replace(/\.md$/, '')));
   const dir = folder({ 'lat.md/lat.md': `# Lat\n\nIndex.\n\n${[...entries].map((e) => `- [[${e}]] — ${e}`).join('\n')}\n`, ...files });
-  if (commit) {
-    git(dir, 'init', '-q');
-    git(dir, 'config', 'user.email', 't@example.com');
-    git(dir, 'config', 'user.name', 't');
-    git(dir, 'add', '-A');
-    git(dir, 'commit', '-qm', 'init');
+  if (committed) {
+    initRepo(dir);
+    commit(dir, 'init');
   }
   return dir;
 }
@@ -65,8 +60,7 @@ it('changes nothing on a second run, and the migrated project checks clean', asy
   expect((await tg({ cwd: dir, args: ['migrate'], merged: 'stdout+stderr' })).code).toBe(0);
   expect((await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' })).out).toContain('All checks passed');
   expect((await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' })).code).toBe(0);
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-qm', 'migrated');
+  commit(dir, 'migrated');
   expect((await tg({ cwd: dir, args: ['migrate'], merged: 'stdout+stderr' })).out).toContain('Nothing to migrate');
 });
 
@@ -212,8 +206,7 @@ it('upgrades @lat comments to implements and verifies by the target type', async
 it('keeps the @lat line with --keep-lat', async () => {
   const dir = latProject({ ...BASE, 'src/token.ts': `// ${LAT} [[requirements#Token expiry]]\nexport function refresh() {}\n` });
   await tg({ cwd: dir, args: ['migrate', '--no-setup', '--no-since', '--keep-lat'], merged: 'stdout+stderr' });
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-qm', 'migrated');
+  commit(dir, 'migrated');
   // A second run must not add the typed line again.
   await tg({ cwd: dir, args: ['migrate', '--no-setup', '--no-since', '--keep-lat'], merged: 'stdout+stderr' });
   expect(read(dir, 'src/token.ts')).toBe(`// ${TG} implements:: [[requirements#Token expiry]]\n// ${LAT} [[requirements#Token expiry]]\nexport function refresh() {}\n`);

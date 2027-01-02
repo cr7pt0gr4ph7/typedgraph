@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { Project } from '../src/project.mjs';
 import { folder } from './support/folder.js';
+import { commit, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
 const annotation = `// ${'@' + 'tg:'} implements:: [[lat]]\nexport function f() {}\n`;
@@ -117,10 +117,8 @@ it('reads .git, .tg and node_modules only for an entry of their own', () => {
 it('reports no lost coverage for an excluded file that was deleted', async () => {
   for (const [exclude, lost] of [[['src/generated'], []], [['other'], ['src/generated/b.ts']]] as const) {
     const dir = project({ code: { exclude } }, { 'src/a.ts': annotation, 'src/generated/b.ts': annotation });
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, stdio: 'pipe' });
-    git('init', '-q');
-    git('add', '-A');
-    git('commit', '-qm', 'base');
+    initRepo(dir);
+    commit(dir, 'base');
     rmSync(join(dir, 'src/generated'), { recursive: true });
     const impact = JSON.parse((await tg({ cwd: dir, args: ['impact', '--since', 'HEAD', '--json'], merged: 'stdout+stderr' })).out) as { lost: { file: string }[] };
     expect(impact.lost.map((l) => l.file)).toEqual(lost);

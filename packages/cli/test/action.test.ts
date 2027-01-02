@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -8,6 +7,7 @@ import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchNa
 import '../src/commands/index.mjs';
 import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
 import { write } from './support/folder.js';
+import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -27,13 +27,6 @@ const temp = (prefix: string) => {
   dirs.push(d);
   return d;
 };
-
-const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
-const gitOut = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-function commit(dir: string, message: string): void {
-  git(dir, 'add', '-A');
-  git(dir, '-c', 'user.email=t@example.com', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);
-}
 
 const DECISIONS = `---
 type: Decision
@@ -64,7 +57,7 @@ Who works here.
  */
 function shallowCheckout(extra: Record<string, string> = {}): { origin: string; clone: string } {
   const origin = temp('tg-action-origin-');
-  git(origin, 'init', '-q', '-b', 'main');
+  initRepo(origin);
   write(origin, { 'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n- [[people]]\n', 'lat.md/decisions.md': DECISIONS, 'lat.md/people.md': PEOPLE, 'src/token.ts': `// ${TG} implements:: [[decisions#Short-lived access tokens]]\nexport function refresh(): number {\n  return 1;\n}\n`, ...extra });
   commit(origin, 'base');
   for (let i = 0; i < 3; i++) {
@@ -75,7 +68,7 @@ function shallowCheckout(extra: Record<string, string> = {}): { origin: string; 
   write(origin, { 'lat.md/decisions.md': `${DECISIONS}\n## Cache tokens\n\nTokens are cached for a minute.\n\n- decided_by:: [[people#Dana]]\n` });
   commit(origin, 'feature');
   const clone = temp('tg-action-clone-');
-  execFileSync('git', ['clone', '-q', '--depth', '1', '--branch', 'feature', `file://${origin}`, clone], { stdio: 'ignore' });
+  shallowClone(origin, clone, '--branch', 'feature');
   return { origin, clone };
 }
 

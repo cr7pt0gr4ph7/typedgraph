@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +9,7 @@ import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { handleOf, reviewSchema, type Review } from '../src/review.mjs';
 import { REVIEW_MARKER } from '../src/review-format.mjs';
 import { folder, write } from './support/folder.js';
+import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -24,14 +24,6 @@ async function review(cwd: string, ...args: string[]): Promise<{ code: number; r
   const x = await tg({ cwd, args: ['review', '--since', 'main', '--json', '--as-of', '2026-12-08', ...args] });
   expect(x.err).toBe('');
   return { code: x.code, r: reviewSchema.parse(JSON.parse(x.out)) };
-}
-
-const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
-const gitOut = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
-
-function commit(dir: string, message: string): void {
-  git(dir, 'add', '-A');
-  execFileSync('git', ['commit', '-q', '--allow-empty', '-m', message], { cwd: dir, stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_DATE: '2026-01-01T12:00:00Z', GIT_COMMITTER_DATE: '2026-01-01T12:00:00Z' } });
 }
 
 function edit(dir: string, path: string, from: string, to: string): void {
@@ -145,11 +137,8 @@ function repo(): string {
     'test/token.test.ts': TOKEN_TEST,
   });
   dirs.push(dir);
-  git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'config', 'user.email', 'test@example.com');
-  git(dir, 'config', 'user.name', 'Test');
-  git(dir, 'config', 'commit.gpgsign', 'false');
-  commit(dir, 'base');
+  initRepo(dir);
+  commit(dir, 'base', '2026-01-01');
   git(dir, 'checkout', '-q', '-b', 'feature');
   return dir;
 }
@@ -235,7 +224,7 @@ describe('tg review', () => {
     it('says in text that edges were skipped', async () => {
       const clone = mkdtempSync(join(tmpdir(), 'tg-review-clone-'));
       dirs.push(clone);
-      execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repo()}`, clone], { stdio: 'ignore' });
+      shallowClone(repo(), clone);
       edit(clone, 'src/token.ts', 'return 1;', 'return 2;');
       const r = await tg({ cwd: clone, args: ['review', '--since', 'HEAD', '--as-of', '2026-12-08'] });
       expect(r.code).toBe(0);

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +9,7 @@ import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { folder } from './support/folder.js';
+import { commit, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
 function project(): string {
@@ -261,14 +261,12 @@ it('the stop hook counts only the project folder of a monorepo, docs as docs', a
   const top = mkdtempSync(join(tmpdir(), 'tg-mono-'));
   const dir = join(top, 'sub');
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `export const v${i} = ${i};\n`).join('');
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: top, stdio: 'ignore' });
   for (const p of ['sub/lat.md', 'sub/src', 'other']) mkdirSync(join(top, p), { recursive: true });
   writeFileSync(join(dir, 'lat.md', 'lat.md'), '# Lat\n\nIndex.\n');
   writeFileSync(join(dir, 'src/auth.ts'), '');
   writeFileSync(join(top, 'other/a.ts'), '');
-  git('init', '-q');
-  git('add', '-A');
-  git('-c', 'user.email=test@example.com', '-c', 'user.name=Test', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'base');
+  initRepo(top);
+  commit(top, 'base');
   writeFileSync(join(top, 'other/a.ts'), lines(50));
   expect((await tg({ cwd: dir, args: ['hook', 'claude', 'Stop'], stdin: '{}' })).out).toBe('');
   writeFileSync(join(dir, 'src/auth.ts'), lines(6));

@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { expandBraces } from '../src/globs.mjs';
 import { Project } from '../src/project.mjs';
 import { folder, write } from './support/folder.js';
+import { commit, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
 function project(config: object, files: Record<string, string>): string {
@@ -68,10 +68,8 @@ it('reports code entries that match nothing or are no list', async () => {
 it('reports lost coverage only for code files', async () => {
   for (const [code, lost] of [[['src'], false], [['src', 'docs'], true]] as const) {
     const dir = project({ code }, { ...CODE, 'docs/setup.mdx': annotation('lat') });
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, stdio: 'pipe' });
-    git('init', '-q');
-    git('add', '-A');
-    git('commit', '-qm', 'base');
+    initRepo(dir);
+    commit(dir, 'base');
     write(dir, { 'docs/setup.mdx': 'export function f() {}\n' });
     const impact = JSON.parse((await tg({ cwd: dir, args: ['impact', '--since', 'HEAD', '--json'], merged: 'stdout+stderr' })).out) as { lost: { file: string }[] };
     expect(impact.lost.map((l) => l.file)).toEqual(lost ? ['docs/setup.mdx'] : []);

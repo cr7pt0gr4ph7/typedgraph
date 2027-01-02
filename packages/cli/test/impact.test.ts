@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,6 +8,7 @@ import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
 import { folder, write } from './support/folder.js';
+import { commit, git, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -25,8 +25,6 @@ async function impactJson(cwd: string, ...args: string[]): Promise<Impact> {
   expect(r.code).toBe(0);
   return impactSchema.parse(JSON.parse(r.out));
 }
-
-const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
 
 const TOKEN_TS = `import { clock } from './clock';
 
@@ -126,17 +124,9 @@ it('refreshes a session', () => {});
 function repo(extra: Record<string, string> = {}): string {
   const dir = folder({ ...FILES, ...extra });
   dirs.push(dir);
-  commitAll(dir);
+  initRepo(dir);
+  commit(dir, 'base');
   return dir;
-}
-
-function commitAll(dir: string): void {
-  git(dir, 'init', '-q', '-b', 'main');
-  git(dir, 'config', 'user.email', 'test@example.com');
-  git(dir, 'config', 'user.name', 'Test');
-  git(dir, 'config', 'commit.gpgsign', 'false');
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-q', '-m', 'base');
 }
 
 const edit = (dir: string, path: string, from: string, to: string) => writeFileSync(join(dir, path), readFileSync(join(dir, path), 'utf8').replace(from, to));
@@ -354,7 +344,8 @@ describe('tg impact', () => {
       const dir = join(top, 'pkg');
       write(dir, FILES);
       write(top, { 'other/a.ts': 'export const a = 1;\n' });
-      commitAll(top);
+      initRepo(top);
+      commit(top, 'base');
       edit(dir, 'src/auth/token.ts', 'return 1;', 'return 3;');
       edit(top, 'other/a.ts', '1', '2');
       const ids = ['src/auth/token.ts#Session#refresh'];
