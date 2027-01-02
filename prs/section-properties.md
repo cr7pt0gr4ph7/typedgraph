@@ -2,6 +2,7 @@
 title: feat(tg): properties on sections and requirements in a comment
 head: claude/section-properties
 base: main
+pr: 109
 ---
 A single section, requirement, element or function can now carry properties of its own, in a `@tg:` comment:
 
