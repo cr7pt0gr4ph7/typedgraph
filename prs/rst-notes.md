@@ -3,6 +3,7 @@ title: feat(cli): read reStructuredText pages as notes
 head: claude/rst-notes
 base: main
 based_on: claude/note-extensions-upstream
+pr: 111
 ---
 `tg` reads `.rst` files, such as the pages of a Sphinx project, as it reads Markdown notes: checked by `tg check`, found by `tg locate`, `tg section` and `tg search`, and queryable with `tg cypher`.
 
