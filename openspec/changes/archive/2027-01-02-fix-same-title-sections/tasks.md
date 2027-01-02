@@ -1,10 +1,11 @@
 ## 1. Code
 
 - [x] 1.1 Look a section up by its id and first line in the role lens
+- [x] 1.2 List every section of a node in the view of a role
 
 ## 2. Tests
 
-- [x] 2.1 A test for the new scenario with `@tg: verifies::` and an `@lat:` reference
+- [x] 2.1 A test for each new scenario with `@tg: verifies::` and an `@lat:` reference
 
 ## 3. Docs
 

@@ -105,17 +105,21 @@ export class ProjectRoles {
     const lens = this.lens(name, role);
     const visible: RoleNode[] = [];
     const hidden: Record<string, number> = {};
+    // Sections with the same titles are one node, and each counts.
+    const lines = new Map<string, number[]>();
+    for (const s of this.project.index().searchSections()) lines.set(s.id, [...(lines.get(s.id) ?? []), s.startLine]);
     for (const n of this.graph.nodes()) {
       const kind = kindOf(this.graph, n);
       if (!kind) continue;
       const type = nodeTypeOf(this.graph, n.id);
       const { file, line } = locOf(this.graph, n.id);
       if (without !== undefined && file?.startsWith(`${CHANGES_DIR}/${without}/`)) continue;
-      if (lens.sees(n.id)) visible.push({ id: n.id, type, kind, file: file ?? (kind === 'note' ? n.id : null), line });
-      else hidden[type] = (hidden[type] ?? 0) + 1;
+      const at = (kind === 'section' ? lines.get(n.id) : undefined) ?? [line];
+      if (lens.sees(n.id)) visible.push(...at.map((l) => ({ id: n.id, type, kind, file: file ?? (kind === 'note' ? n.id : null), line: l })));
+      else hidden[type] = (hidden[type] ?? 0) + at.length;
     }
     const items = visible.flatMap((v): RoleItem[] => {
-      const text = lens.text(v.id);
+      const text = lens.text(v.id, v.line ?? undefined);
       return text === null ? [] : [{ ...v, text }];
     });
     const view: RoleView = { name, purpose: role.purpose, outside: role.outside ?? DEFAULT_ROLE_OUTSIDE, budget: role.budget ?? DEFAULT_ROLE_BUDGET, visible, hidden, items, tokens: 0 };

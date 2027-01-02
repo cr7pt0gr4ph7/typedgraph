@@ -154,6 +154,10 @@ A valid role can be shown beside a broken one.
 
 With a config that is not JSON, or `roles` that is no object, every subcommand exits 2 with the reason.
 
+### Sections with the same titles in the content
+
+Of two sections with the same titles in a docs file, the content holds both, each with its line and text, and the preview counts both, also when they are hidden.
+
 ### Content without what is hidden
 
 No word planted in the title, text or alias of an excluded section occurs in the content, the preview or the JSON.

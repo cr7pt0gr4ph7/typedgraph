@@ -7,7 +7,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.
-- **Sections with the same titles behind a role.** When a file has several sections with the same titles, `tg_locate`, `tg_search` and `summary` in `tg_cypher` used the text of the first for all of them, and could show the text of a link to a hidden note in the summary of the others. Each section now has its own text, with the link replaced by the marker.
+- **Sections with the same titles behind a role.** When a file has several sections with the same titles, `tg_locate`, `tg_search` and `summary` in `tg_cypher` used the text of the first for all of them, and could show the text of a link to a hidden note in the summary of the others. Each section now has its own text, with the link replaced by the marker. `tg role show --content` prints each of them instead of only one, so the counts and sizes in `tg role show` and `tg role list` can be larger than before.
 
 ## 0.49.0 — 2027-01-02
 

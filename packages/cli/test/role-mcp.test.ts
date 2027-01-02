@@ -370,6 +370,24 @@ describe('commands behind a role', () => {
     for (const text of [located, found, section, summaries]) expect(text).not.toMatch(/zebra/i);
   });
 
+  // @tg: verifies:: [[openspec:tg-roles#Sections with the same titles#Content and counts]] {level: integration}
+  // @lat: [[tests/tg-roles#Command#Sections with the same titles in the content]]
+  it('shows and counts every one of several sections with the same titles in tg role show', async () => {
+    const example = (text: string) => `## Example\n\n${text}\n\n`;
+    const head = (type: string) => `---\ntype: ${type}\n---\n# ${type}s\n\nAll.\n\n`;
+    const root = project(role(), {
+      'lat.md/constraints.md': head('Constraint') + example('First walrus.') + example('Second otter, see [zebraalias](decisions.md#example).'),
+      'lat.md/decisions.md': head('Decision') + example('Zebra one.') + example('Zebra two.'),
+    });
+    const content = await tg(root, ['role', 'show', 'reviewer', '--content']);
+    expect(content.out).toMatch(/constraints\.md:8\n```text\n## Example\n\nFirst walrus\.\n```/);
+    expect(content.out).toMatch(/constraints\.md:12\n```text\n## Example\n\nSecond otter, see hidden:reviewer\/\w+ \(Decision\)\.\n```/);
+    expect(content.out).not.toMatch(/zebra/i);
+    const preview = (await tg(root, ['role', 'show', 'reviewer'])).out;
+    expect(preview).toContain('Constraint (2)');
+    expect(preview).toContain('Decision: 2');
+  });
+
   // @lat: [[tests/tg-roles#Leaks#HTML links in a leading paragraph]]
   it('hides the words of HTML links and components in the leading paragraph of a page', async () => {
     const config = { notes: ['book', 'book/*.mdx'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } };

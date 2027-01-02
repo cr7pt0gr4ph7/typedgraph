@@ -5,6 +5,7 @@ Sections of one file may have the same titles, such as two `Example` headings, a
 ## What Changes
 
 - Behind a role, `locate`, `search` and `summary` in queries show each section's own text, redacted.
+- `tg role show --content` prints each of them. It printed one, with the line of the last and the text of the first. `tg role show` and `tg role list` count each.
 
 ## Capabilities
 
