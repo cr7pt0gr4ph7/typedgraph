@@ -127,7 +127,7 @@ export const gen = command({
   seeAlso: [{ type: 'command', target: ['init'] }, { type: 'command', target: ['upgrade'] }],
   args: [{ name: 'target', kind: 'string', required: true, description: st`file to print, such as ${st.value('claude.md')}, ${st.value('skill.md')} or ${st.value('team-types.md')}; an unknown target lists them all` }],
   flags: {
-    integrations: { kind: 'choice', separator: ',', choices: [...INTEGRATION_IDS, 'none'], description: st`comma-separated integrations, or ${st.value('none')} (default: those in use); ${st.value('lat')} adds the ${st.cmd('lat check')} steps` },
+    integrations: { kind: 'choice', separator: ',', choices: [...INTEGRATION_IDS, 'none'], description: st`comma-separated integrations, or ${st.value('none')} (default: those in use); ${st.value('lat')} adds the ${st.cmd('lat check')} steps, ${st.value('github-action')} changes nothing in the printed text` },
     'schema-folder': SCHEMA_FOLDER_FLAG,
     'templates-folder': TEMPLATES_FOLDER_FLAG,
   },
