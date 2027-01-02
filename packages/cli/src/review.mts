@@ -68,7 +68,7 @@ export interface ReviewOptions {
 /** Typed edges the diff adds to and removes from docs and spec files: the base and the working text, each parsed. */
 // @tg: implements:: [[openspec:tg-review#Doc edges in the diff]]
 function docEdges(project: Project, base: string, changes: FileChange[], current: Graph): { added: DocEdge[]; removed: DocEdge[] } {
-  const docs = changes.filter((c) => c.path.endsWith('.md') || c.oldPath.endsWith('.md'));
+  const docs = changes.filter((c) => /\.mdx?$/.test(c.path) || /\.mdx?$/.test(c.oldPath));
   if (!docs.length) return { added: [], removed: [] };
   const before = new Project(project.root);
   for (const c of docs) {
@@ -205,7 +205,7 @@ export async function computeReview(project: Project, opts: ReviewOptions): Prom
       else touched.set(i.id, { id: i.id, title: i.title, kind: kindOf(locOf(graph, i.id).labels), via: 'code', file: i.file, line: i.line, tests: [...new Set(tests)].sort() });
     }
   for (const c of impact.changedIntent)
-    if (!touched.has(c.id)) touched.set(c.id, { id: c.id, title: c.title, kind: kindOf(locOf(graph, c.id).labels), via: 'doc', file: c.file, line: c.line, tests: [...new Set(c.verifiedBy.map((x) => x.file))].sort() });
+    if (!c.removed && !touched.has(c.id)) touched.set(c.id, { id: c.id, title: c.title, kind: kindOf(locOf(graph, c.id).labels), via: 'doc', file: c.file, line: c.line, tests: [...new Set(c.verifiedBy.map((x) => x.file))].sort() });
 
   const constraints = new Map<string, Review['constraints'][number]>();
   for (const u of impact.units)

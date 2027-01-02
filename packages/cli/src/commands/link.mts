@@ -76,7 +76,7 @@ export const unlink = command({
       ctx.err('tg unlink needs a section, an edge type and a target\n');
       return EXIT_ERROR;
     }
-    return writeCommand(ctx, (project) => planUnlink(project, { section: args[0]!, edgeType: args[1]!, target: args[2]!, props: flags.get('props'), negative: flags.get('negative') === true }), {
+    return writeCommand(ctx, (project) => planUnlink(project, { section: args[0]!, edgeType: args[1]!, target: args[2]!, props: flags.get('props'), negative: flags.get('negative') === true, all: flags.get('all') === true }), {
       write: flags.get('write') === true,
       base: flags.get('base'),
     });

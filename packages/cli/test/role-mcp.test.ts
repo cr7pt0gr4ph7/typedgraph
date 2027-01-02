@@ -215,6 +215,43 @@ describe('commands behind a role', () => {
     const hidden = (await closed.call('tg_expand', { text: `see [[${login}]]` })).text;
     expect(hidden).toContain(`see ${marker}`);
     expect(hidden).not.toContain('spec.md');
+    // The section that links to it lists the marker.
+    const linking = (await closed.call('tg_section', { query: LIMIT })).text;
+    expect(linking.slice(linking.indexOf('## This section references:'))).toContain(`* ${marker}\n`);
+    expect(linking).not.toContain(login);
+  });
+
+  // @lat: [[tests/tg-roles#Role results#Link in a hidden element]]
+  // @tg: verifies:: [[openspec:tg-agent-integration#Role results#Link in a hidden element]] {level: integration}
+  it('does not count a link in a hidden element as a reference', async () => {
+    const files = { 'lat.md/constraints.md': FILES['lat.md/constraints.md']!.replace('Quaggatext was chosen.', 'Quaggatext was chosen, as [[constraints#Session limit]] allows.') };
+    const from = '[[lat.md/constraints#Constraints#Rate limit]]';
+    const text = async (reviewer: object, name: string, query: string) => (await (await connect(project(reviewer, files))).call(name, { query })).text;
+    const hiding = role({ exclude: { types: ['Decision'] } });
+    for (const query of ['openspec:auth#Login', LIMIT]) for (const name of ['tg_refs', 'tg_section']) expect(await text(hiding, name, query), `${name} ${query}`).not.toContain(from);
+    expect(await text(hiding, 'tg_section', 'constraints#Rate limit')).not.toContain('This section references');
+    const showing = role({ select: [...SELECT, 'MATCH (e:Element) RETURN e'] });
+    expect(await text(showing, 'tg_refs', LIMIT)).toContain(from);
+  });
+
+  // @lat: [[tests/tg-roles#Role results#Hidden element by id]]
+  it('answers the id of a hidden element like that of a hidden section, and does not count links to it', async () => {
+    const files = { 'lat.md/notes.md': `${FILES['lat.md/notes.md']}\nSee [[constraints#^quagga]].\n`, 'src/b.ts': `// ${TG} implements:: [[constraints#^quagga]]\nexport function b() {}\n` };
+    const id = 'lat.md/constraints#^quagga';
+    for (const outside of ['marker', 'silent']) {
+      const { call } = await connect(project(role({ outside, exclude: { types: ['Element'] } }), files));
+      for (const name of ['tg_locate', 'tg_section', 'tg_refs']) {
+        const { text } = await call(name, { query: id });
+        if (outside === 'marker') expect(text, name).toMatch(/^\[?hidden:.*\nHidden from the role "reviewer"\.\n$/);
+        else expect(text.replaceAll(id, 'X'), name).toBe((await call(name, { query: 'lat.md/constraints#^nope' })).text.replaceAll('lat.md/constraints#^nope', 'X'));
+      }
+      const refs = (await call('tg_refs', { query: 'constraints#Rate limit' })).text;
+      expect(refs).toContain('No references found.');
+    }
+    const open = await connect(project(role({ select: [...SELECT, 'MATCH (e:Element) RETURN e'] }), files));
+    const refs = (await open.call('tg_refs', { query: 'constraints#Rate limit' })).text;
+    expect(refs).toContain(`[[${CHILD}]]`);
+    expect(refs).toContain('* src/b.ts:1');
   });
 
   // @lat: [[tests/tg-roles#Role results#Markdown notes]]
@@ -257,6 +294,25 @@ describe('commands behind a role', () => {
     const content = (await tg(root, ['role', 'show', 'reviewer', '--content'])).out;
     expect(content).toContain('More walrus.');
     expect(content).not.toMatch(/zebra/i);
+  });
+
+  // @tg: verifies:: [[openspec:tg-roles#Hidden links in visible text#Component that links a hidden note]] {level: integration}
+  // @lat: [[tests/mdx-notes#Hidden links]]
+  it('hides the names of hidden notes in an MDX page', async () => {
+    const root = project({ ...role(), select: ['MATCH (c:Chapter) RETURN c'] }, {
+      '.tg/config.json': JSON.stringify({ notes: ['book/*.mdx'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } }),
+      'book/intro.mdx': '---\ntype: Chapter\n---\n# Intro\n\nOpening about walrus, see [[Zebranote|zebraalias]].\n\n<Note>\n  - relies_on:: [[Zebranote]]\n  <Card title="Zebraheading" href="./Zebranote" />\n  <Card title="Zebraheading" href="./Zebranote.mdx">\n    Zebratext\n  </Card>\n</Note>\n\nClosing.\n',
+      'book/Zebranote.mdx': '---\ntype: Idea\n---\n# Zebraheading\n\nZebratext walrus.\n',
+    });
+    const { call } = await connect(root);
+    const seen = [
+      await call('tg_section', { query: 'book/intro.mdx#Intro' }),
+      await call('tg_search', { query: 'walrus' }),
+      await call('tg_context', { targets: ['book/intro.mdx'] }),
+    ].map((r) => r.text);
+    expect(seen[0]).toContain('Opening about walrus');
+    expect(seen[0]).toContain('Closing.');
+    for (const text of seen) expect(text).not.toMatch(/zebra/i);
   });
 
   // @lat: [[tests/tg-roles#Role results#Search with hidden matches]]

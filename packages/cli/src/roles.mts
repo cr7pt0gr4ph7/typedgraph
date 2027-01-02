@@ -1,11 +1,12 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isSessionTarget, isSpecTarget, limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf,
+  cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isCodeOnly, isSessionTarget, isSpecTarget, limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf,
   parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
 } from '@typedgraph/core';
+import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
-import { intentGraph, isCode, locOf } from './intent.mjs';
+import { intentGraph, locOf } from './intent.mjs';
 import type { Project } from './project.mjs';
 import { suggestName } from './suggest-name.mjs';
 
@@ -22,7 +23,7 @@ type Kind = 'section' | 'requirement' | 'scenario' | 'note';
 
 /** What a node counts as, or null when it is no intent of its own: code, an element inside a section, a session or a stub. */
 function kindOf(graph: Graph, n: GraphNode): Kind | null {
-  if (n.stub || isCode(graph, n.id) || n.labels.some((l) => NOT_INTENT.includes(l))) return null;
+  if (n.stub || isCodeOnly(graph, n) || n.labels.includes('CodeSymbol') || n.labels.some((l) => NOT_INTENT.includes(l))) return null;
   if (n.labels.includes('Section')) return 'section';
   if (typeof n.props.scenario === 'string' && n.props.scenario === n.id) return 'scenario';
   if (typeof n.props.requirement === 'string' && n.props.requirement === n.id) return 'requirement';
@@ -86,9 +87,7 @@ export class ProjectRoles {
     if (error !== undefined) throw new RoleInputError(`role "${name}" cannot be used: ${error} (${TG_CONFIG_PATH})`);
     const role = roles.get(name);
     if (role) return role;
-    if (!names.length) throw new RoleInputError(`no role "${name}": no roles are declared in ${TG_CONFIG_PATH}`);
-    const near = suggestName(name, names);
-    throw new RoleInputError(`no role "${name}"${near ? `; did you mean "${near}"?` : '.'} Declared roles: ${names.join(', ')}`);
+    throw new RoleInputError(unknownRole(name, names));
   }
 
   /** How a role reads this graph. Throws when one of its queries cannot be used. */
@@ -129,7 +128,7 @@ export class ProjectRoles {
   marked(role: string, marker: string): RoleNode[] {
     const out: RoleNode[] = [];
     for (const n of this.graph.nodes()) {
-      if (n.stub || isCode(this.graph, n.id) || markerOf(role, n.id) !== marker) continue;
+      if (n.stub || isCodeOnly(this.graph, n) || markerOf(role, n.id) !== marker) continue;
       const { file, line } = locOf(this.graph, n.id);
       out.push({ id: n.id, type: nodeTypeOf(this.graph, n.id), kind: kindOf(this.graph, n) ?? 'section', file, line });
     }
@@ -165,6 +164,8 @@ export class ProjectRoles {
     const nodeOf = (id: string) => nodeIdOf(this.project, this.graph, id);
     if (r.kind === 'section' || r.kind === 'element') return [nodeOf(r.id)];
     if (r.kind === 'ambiguous') return r.candidates.flatMap((c) => { const s = index.resolve(c); return s.kind === 'section' || s.kind === 'element' ? [nodeOf(s.id)] : []; });
+    // A part of an MDX page stands for the page.
+    if (r.kind === 'code') return this.notesNamed(r.file);
     if (r.kind !== 'missing') return [];
     return target.includes('#') ? above() : this.notesNamed(target);
   }
@@ -173,13 +174,15 @@ export class ProjectRoles {
   private notesNamed(name: string): string[] {
     if (!name) return [];
     const end = `/${name.toLowerCase()}`;
-    return this.project.noteFiles().filter((f) => [end, `${end}.md`, `${end}.adoc`].some((e) => `/${f.toLowerCase()}`.endsWith(e)));
+    return this.project.noteFiles().filter((f) => [end, `${end}.md`, `${end}.mdx`, `${end}.adoc`].some((e) => `/${f.toLowerCase()}`.endsWith(e)));
   }
 
   private markdownLink(dest: string, file: string | null): string[] {
     const raw = dest.replace(/^<|>$/g, '').trim();
     const at = raw.startsWith('#') ? { target: file ?? '', subpath: raw.slice(1) } : markdownTarget(raw, file);
     if (!at) return [];
+    // As the link resolver does: a `.md` target finds the MDX page when there is no such Markdown file.
+    if (!this.noteSet.has(at.target) && this.noteSet.has(`${at.target}x`)) at.target += 'x';
     const parsed = this.project.index().files.get(at.target);
     if (parsed) {
       const s = at.subpath ? parsed.flat.find((x) => slug(x.heading) === slug(at.subpath!)) : undefined;
@@ -194,6 +197,13 @@ export class ProjectRoles {
     // A decision record is one node, so a link to its file names it; other spec files hold many.
     return reqs.length === 1 ? [reqs[0]!.id] : reqs.length ? [] : [at.target];
   }
+}
+
+/** Why no role has this name, with the nearest declared one. */
+export function unknownRole(name: string, names: string[]): string {
+  if (!names.length) return `no role "${name}": no roles are declared in ${TG_CONFIG_PATH}`;
+  const near = suggestName(name, names);
+  return `no role "${name}"${near ? `; did you mean "${near}"?` : '.'} Declared roles: ${names.join(', ')}`;
 }
 
 /** One line of what a role says about hidden matches: a type and title, or how many of a type there are. */
@@ -243,6 +253,11 @@ export class RoleLens {
 
   sees(id: string): boolean {
     return this.appearance(id) === 'visible';
+  }
+
+  /** Whether the role may know of a source file: every one, but an MDX page that is a note only when it sees that note. */
+  seesFile(file: string): boolean {
+    return !this.project.noteFiles().includes(file) || this.sees(file);
   }
 
   /** What stands in place of a hidden node, or null when the role hides it silently. */
@@ -325,14 +340,14 @@ export class RoleLens {
   limited(): GraphView {
     return (this.limitedGraph ??= limitGraph(this.graph, this.seen, this.name, (text, node, property) => {
       if (property === 'summary' || (property === 'text' && node.labels.includes('Requirement'))) return this.lead(node.id, text);
-      const file = typeof node.props.file === 'string' ? node.props.file : node.id;
+      const file = typeof node.props.file === 'string' ? node.props.file : typeof node.props.path === 'string' ? node.props.path : node.id;
       return this.redact(text, file);
     }));
   }
 
   private source(id: string): { file: string; lines: readonly SourceLine[] } | null {
     if (isSpecTarget(id)) return this.project.specIndex()?.source(id) ?? null;
-    if (id.toLowerCase().endsWith('.md') && this.graph.node(id)) {
+    if (/\.mdx?$/i.test(id) && this.graph.node(id)) {
       const note = this.project.text(id);
       return note === null ? null : { file: id, lines: note.split(/\r?\n/).map((t, i) => ({ line: i + 1, text: t })) };
     }
@@ -443,7 +458,7 @@ export function roleFindings(project: Project, set: SchemaSet): RoleFinding[] {
   try {
     declared = declaredRoles(project);
   } catch (e) {
-    if (e instanceof RoleInputError) return [{ kind: 'role-invalid', message: `no role can be read: ${e.message}` }];
+    if (e instanceof RoleInputError) return [{ kind: 'role-invalid', message: `no role can be read: ${configFindingMessage(e.message)}` }];
     throw e;
   }
   const out: RoleFinding[] = [...declared.errors].map(([name, error]) => ({ kind: 'role-invalid', message: `role "${name}" cannot be used: ${error}` }));

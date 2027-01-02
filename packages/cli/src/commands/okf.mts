@@ -1,10 +1,10 @@
 import { existsSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { checkOkf } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VALIDATION_GROUP, type Ctx, jsonFlag } from '../cli.mjs';
 import { st } from '../cli/styling.mjs';
 import { formatFinding } from '../colors.mjs';
 import { readOkfNotes } from '../okf.mjs';
+import { targetFolder } from '../root.mjs';
 
 // @tg: implements:: [[openspec:okf-compat#OKF conformance check]] {reviewed: "fp:9161e7dee8a1"}
 export const okf = command({
@@ -32,12 +32,16 @@ export const okf = command({
 
 function checkFolder(ctx: Ctx, args: string[]): number {
   const [dirArg] = args;
-  const dir = resolve(ctx.cwd, dirArg ?? '.');
+  const dir = targetFolder(ctx, dirArg);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) {
     ctx.err(`${dir} is not a directory\n`);
     return EXIT_ERROR;
   }
   const { notes } = readOkfNotes(dir);
+  if (!notes.length) {
+    ctx.err(`no markdown files to check in ${dir}; files that .gitignore excludes and top-level dot folders are not read\n`);
+    return EXIT_ERROR;
+  }
   const findings = checkOkf(notes);
   const errors = findings.filter((f) => f.severity === 'error');
   const warnings = findings.filter((f) => f.severity === 'warning');
