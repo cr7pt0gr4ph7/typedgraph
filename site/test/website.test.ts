@@ -656,6 +656,19 @@ describe('code blocks', () => {
   });
 });
 
+describe('dark mode', () => {
+  // @lat: [[tests/website#Scrollbars in dark mode]]
+  it('gives every scrollbar the colors of the dark page', () => {
+    const css = readPage('assets/style.css');
+    const block = (selector: string) => css.slice(css.indexOf(`${selector} {`)).split('}')[0]!;
+    for (const selector of [":root:not([data-theme='light'])", ":root[data-theme='dark']"]) {
+      expect(block(selector), selector).toContain('color-scheme: dark;');
+      expect(block(selector), selector).toMatch(/scrollbar-color: #[\da-f]{6} transparent;/);
+    }
+    expect(block(':root')).not.toMatch(/color-scheme|scrollbar-color/);
+  });
+});
+
 describe('command help', () => {
   const EXIT_NAMES = ['EXIT_OK', 'EXIT_FINDINGS', 'EXIT_ERROR'];
   const shownCommands = () =>

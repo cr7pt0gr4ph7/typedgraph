@@ -126,6 +126,14 @@ Arguments and options share one *Options* table, because in the usage line they 
 
 Each argument and option of a usage line is a link to its row; `site/src/docs-page.ts` scrolls there only as far as needed and highlights the row for a moment. While the mouse is over the link, the name in that row has the link's background, only behind its text. Rows have ids like `tg-check--json` and `tg-check-arg-scope`, where `arg` keeps an argument apart from a sub-command's heading. The usage of a parent command also lists its sub-commands, whose links lead to their sections. The style sheet wraps usage lines like the terminal does, between options and with later lines below the first argument, so phones need no sideways scrolling.
 
+## Dark scrollbars
+
+In dark mode every scrollbar, such as the one of the docs sidebar, has a muted purple thumb and a transparent track, so the page shows behind it.
+
+- motivated_by:: [[website-build#One frame for every page]] {weight: secondary}
+
+Both dark blocks of `site/public/assets/style.css` set `scrollbar-color`, with the thumb color of the [[explorer#Explorer#Room for scrollbars|explorer]], and `color-scheme: dark`. Without the latter browsers draw light scrollbars and form controls on the dark page. Light mode keeps the scrollbars of the browser.
+
 ## Code blocks are highlighted in the build
 
 Shiki, which Astro ships with, colors the code blocks while the site is built, so readers load no script for it.

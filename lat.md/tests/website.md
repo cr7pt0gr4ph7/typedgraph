@@ -145,6 +145,10 @@ On `docs/edges.html` the edge type, a negative edge, a link, a property name, a 
 
 On `agents.html` and `index.html` the commands after `$`, a query that spans lines and the links in the output have their colors, while the rest of the output has none. Every block in another language than plain text is colored.
 
+## Scrollbars in dark mode
+
+Both dark variants, by system setting and by the page's switch, set `color-scheme: dark` and a scrollbar with a transparent track. Light mode sets neither.
+
 ## File name on top
 
 The blocks of `docs/edges.html` have their file names above the code, and the shell commands of `docs/sidecar.html` have none.
