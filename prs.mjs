@@ -50,7 +50,6 @@ const STATES = { OPEN: 'green', MERGED: 'magenta', CLOSED: 'red' }; // as on Git
 const say = (format, line) => console.log(paint(format, line));
 /** What was done to the pull request at `url`, and which entry it belongs to. */
 const done = (verb, url, entry) => console.log(`${paint(DONE, `${verb} ${url}`)} ${paint(MINOR, `(${entry.name}: ${entry.title})`)}`);
-const succeed = (line) => console.log(`${paint(DONE, '✔')} ${line}`);
 const complain = (line) => console.error(paint(ERROR, line, process.stderr));
 
 function exec(cmd, args, input, { cwd = ROOT, ok = [0] } = {}) {
@@ -181,8 +180,7 @@ function summarize({ created = 0, updated = 0, failed = 0 }) {
   let text = created && updated ? `Created ${created} and updated ${count(updated)}` : created ? `Created ${count(created)}` : updated ? `Updated ${count(updated)}` : '';
   if (failed) text = text ? `${text}, ${failed} failed` : `${count(failed)} failed`;
   console.log();
-  if (failed) console.log(`${paint(ERROR, '✘')} ${text}.`);
-  else succeed(`${text}.`);
+  console.log(`${text}.`);
 }
 
 // ---- create --all ----------------------------------------------------------------
@@ -281,8 +279,8 @@ function updateAll(write, before) {
   if (write && (total.created || total.updated || total.failed)) return summarize(total);
   if (!changed && !failed) {
     separate();
-    if (!open) say(MINOR, '– No open pull requests.');
-    else succeed(open === 1 ? '1 open pull request is up to date.' : `All ${open} open pull requests are up to date.`);
+    if (!open) say(MINOR, 'No open pull requests.');
+    else console.log(open === 1 ? '1 open pull request is up to date.' : `All ${open} open pull requests are up to date.`);
   }
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }
