@@ -2,6 +2,7 @@
 title: "site(docs): link commands to their help on the command pages"
 head: claude/clever-feynman-6duc0m
 base: main
+pr: 117
 ---
 On [Commands](https://typedgraph.org/docs/cli.html) and its sub-pages, every mention of a `tg` command now links to the help for it, so you can go from one command to another without the sidebar or the search.
 
