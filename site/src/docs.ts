@@ -1,12 +1,12 @@
 // The documentation's pages in reading order, grouped as the sidebar and the overview show them.
-// @tg: implements:: [[openspec:website#Documentation split into pages]] {reviewed: "fp:d385ac5de7a7"}
+// @tg: implements:: [[openspec:website#Documentation split into pages]] {reviewed: "fp:7c574ba2c6f0"}
 import { getCollection, render } from 'astro:content';
 import formerAnchors from './former-docs-anchors.json';
 
 /** A sub-page, such as `cli/check`, follows the page it belongs to, and can have sub-pages too. */
 const GROUPS: { title: string; pages: string[]; links?: { href: string; title: string }[] }[] = [
   { title: 'Start', pages: ['install'] },
-  { title: 'Modelling', pages: ['edges', 'schemas', 'asciidoc'] },
+  { title: 'Modelling', pages: ['edges', 'schemas', 'asciidoc', 'mdx'] },
   { title: 'Querying', pages: ['queries', 'graph-view'], links: [{ href: 'query-cheatsheet.html', title: 'Query cheat sheet' }] },
   { title: 'Sidecar', pages: ['sidecar'] },
   { title: 'CLI (tg)', pages: ['cli', 'cli/search', 'cli/check', 'cli/query', 'cli/ontology', 'cli/trace', 'cli/edit', 'cli/agents', 'cli/setup', 'cli/help', 'cli/topics', 'cli/topics/configuration', 'cli/topics/finding-codes', 'cli/topics/theming', 'ci', 'changes', 'roles', 'writes', 'code', 'agents', 'export'] },
