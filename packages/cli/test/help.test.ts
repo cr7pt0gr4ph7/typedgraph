@@ -8,6 +8,7 @@ import { parts, plain, st } from '../src/cli/styling.mjs';
 import { EXIT_ERROR, EXIT_OK, GLOBAL_FLAGS } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, setMockTheme, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 const HELP: FlagInfo = { kind: 'bool', description: 'show help' };
 
@@ -1140,13 +1141,9 @@ describe('colored help', () => {
     const restore = setMockTheme({ ...PALETTE, cliHeading: 'header', header: ['overlined'] });
     try {
       for (const args of [['--help'], ['check', '--help'], ['help', 'ontology']]) {
-        const tg = async (...extra: string[]) => {
-          let out = '';
-          const code = await run([...args, ...extra], { cwd: process.cwd(), out: (t) => (out += t), err: (t) => (out += t), env: { FORCE_COLOR: '1' }, interactive: false });
-          return { code, out };
-        };
-        const colored = await tg();
-        const plainHelp = await tg('--no-color');
+        const tgColored = (extra: string[]) => tg({ cwd: process.cwd(), args: [...args, ...extra], merged: 'stdout+stderr' }, { env: { FORCE_COLOR: '1' } });
+        const colored = await tgColored([]);
+        const plainHelp = await tgColored(['--no-color']);
         expect(colored.code).toBe(0);
         expect(plainHelp.out).not.toMatch(/\x1b\[/);
         expect(stripVTControlCharacters(colored.out)).toBe(plainHelp.out);

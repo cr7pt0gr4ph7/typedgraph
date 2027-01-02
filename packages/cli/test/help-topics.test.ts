@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { helpTopics, run, type Io } from '../src/cli.mjs';
+import { helpTopics } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, loadThemeFile, STYLE_KEYS, THEME_NAMES } from '../src/colors.mjs';
 import { help } from '../src/commands/help.mjs';
 import { commandPaths } from '../src/commands/help-topics/commands.mjs';
@@ -14,21 +14,16 @@ import { DRIFT_CODES } from '../src/drift.mjs';
 import { REVIEW_CODES } from '../src/review.mjs';
 import { command, commands } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 /** Runs `tg help <words>` in an empty folder; returns the exit code, stdout and stderr. */
-async function tgHelp(...words: string[]): Promise<{ code: number; out: string; err: string }> {
-  const outs: string[] = [];
-  const errs: string[] = [];
-  const io: Io = { cwd: mkdtempSync(join(tmpdir(), 'tg-topics-')), out: (t) => void outs.push(t), err: (t) => void errs.push(t), env: {}, interactive: false };
-  const code = await run(['help', ...words], io);
-  return { code, out: outs.join(''), err: errs.join('') };
-}
+const tgHelp = (words: string[]) => tg({ cwd: mkdtempSync(join(tmpdir(), 'tg-topics-')), args: ['help', ...words] });
 
 describe('tg help topics', () => {
   // @lat: [[tests/cli-core#Help topics#Topics topic]]
   // @tg: verifies:: [[openspec:tg-cli#Help topics#Topics topic]] {level: unit}
   it('lists every help topic with its summary, sorted, and the line about tg help <topic>', async () => {
-    const { code, out } = await tgHelp('topics');
+    const { code, out } = await tgHelp(['topics']);
     expect(code).toBe(0);
     const names = helpTopics().map((t) => t.name);
     expect(names).toContain('topics');
@@ -55,7 +50,7 @@ describe('tg help commands', () => {
   // @lat: [[tests/cli-core#Help topics#Commands topic]]
   // @tg: verifies:: [[openspec:tg-cli#Help topics#Commands topic]] {level: unit}
   it('lists every command and sub-command once by path, sorted, without aliases or topics', async () => {
-    const { code, out } = await tgHelp('commands');
+    const { code, out } = await tgHelp(['commands']);
     expect(code).toBe(0);
     const listed = out.split('Commands:\n')[1]!.split('\n\n')[0]!.split('\n').filter((l) => /^ {3}\S/.test(l)).map((l) => l.trim().split(/ {2,}/)[0]);
     expect(listed).toEqual([...listed].sort());
@@ -90,7 +85,7 @@ describe('tg help aliases', () => {
     check.globalAliases = ['ontocheck'];
     try {
       for (const name of ['aliases', 'alias']) {
-        const { code, out } = await tgHelp(name);
+        const { code, out } = await tgHelp([name]);
         expect(code).toBe(0);
         expect(out).toMatch(/Command aliases:\n(?: {3}.*\n)* {3}ontology chk +tg ontology check\n/);
         expect(out).toMatch(/Command aliases:\n(?: {3}.*\n)* {3}ontocheck +tg ontology check\n/);
@@ -102,7 +97,7 @@ describe('tg help aliases', () => {
       delete check.globalAliases;
     }
     // Without command aliases the topic says so.
-    if (!commandAliasRows().length) expect((await tgHelp('aliases')).out).toContain('No command declares aliases.');
+    if (!commandAliasRows().length) expect((await tgHelp(['aliases'])).out).toContain('No command declares aliases.');
   });
 });
 
@@ -111,7 +106,7 @@ describe('tg help diagnostics', () => {
   // @tg: verifies:: [[openspec:tg-cli#Help topics#Diagnostics topic]] {level: unit}
   it('lists every code of each reporting command with what it means, by either name', async () => {
     for (const name of ['diagnostics', 'diagnostic']) {
-      const { code, out } = await tgHelp(name);
+      const { code, out } = await tgHelp([name]);
       expect(code).toBe(0);
       for (const [section, code] of [['tg check', 'link'], ['tg ontology check', 'unknown-edge'], ['tg validate', 'missing-edge'], ['tg drift', 'stale-intent']] as const) {
         expect(out).toMatch(new RegExp(`\\n${section}[^\\n]*:\\n(?: {3}.*\\n)* {3}${code} +\\S`));
@@ -132,7 +127,7 @@ describe('tg help config-file', () => {
   // @tg: verifies:: [[openspec:tg-cli#Help topics#Config file topic]] {level: unit}
   it('describes .tg/config.json and each of its keys, by any of its names', async () => {
     for (const name of ['config-file', '.tg/config.json', 'config.json']) {
-      const { code, out } = await tgHelp(name);
+      const { code, out } = await tgHelp([name]);
       expect(code).toBe(0);
       expect(out).toContain('.tg/config.json');
       const keys = out.split('Keys:\n')[1]!.split('\n\n')[0]!.split('\n').filter((l) => /^ {3}\S/.test(l)).map((l) => l.trim().split(/\s+/)[0]);
@@ -150,7 +145,7 @@ describe('tg help embeddings', () => {
   // @tg: verifies:: [[openspec:tg-cli#Help topics#Embeddings topic]] {level: unit}
   it('names each environment variable of the embeddings, by either name', async () => {
     for (const name of ['embeddings', 'environment']) {
-      const { code, out } = await tgHelp(name);
+      const { code, out } = await tgHelp([name]);
       expect(code).toBe(0);
       expect(out).toMatch(/^Topic: embeddings\n/);
       for (const v of ['TG_EMBED_PROVIDER', 'TG_EMBED_KEY', 'TG_EMBED_URL', 'TG_EMBED_MODEL', 'TG_SEARCH_MIN_SIMILARITY']) expect(out).toMatch(new RegExp(`\\n {3}${v}[ \\n]`));
@@ -164,7 +159,7 @@ describe('tg help themes', () => {
   // @tg: verifies:: [[openspec:tg-cli#Help topics#Themes topic]] {level: unit}
   it('lists every theme and every style key once, with an example that loads, by either name', async () => {
     for (const name of ['themes', 'theme']) {
-      const { code, out } = await tgHelp(name);
+      const { code, out } = await tgHelp([name]);
       expect(code).toBe(0);
       const [listed, example] = out.split('Example:\n');
       const labels = listed!.split('\n').flatMap((l) => /^ {3}(\S+) {2,}\S/.exec(l)?.[1] ?? []);

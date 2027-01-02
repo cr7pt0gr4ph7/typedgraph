@@ -5,9 +5,9 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runAction } from '../../../action/check/action.mjs';
 import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchName, MARKER, planComment, pullRequestOf, upsertComment, verdict } from '../../../action/check/lib.mjs';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
+import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -85,12 +85,7 @@ function shallowCheckout(extra: Record<string, string> = {}): { origin: string; 
 }
 
 /** tg run in-process, as the action runs it through npx. */
-async function tgInProcess(cwd: string, args: string[]) {
-  let out = '';
-  let err = '';
-  const code = await run(['--dir', cwd, ...args], { cwd, out: (t) => (out += t), err: (t) => (err += t), env: { TG_NO_UPDATE_CHECK: '1' }, interactive: false });
-  return { code, out, err };
-}
+const tgInProcess = (cwd: string, args: string[]) => tg({ cwd, args: ['--dir', cwd, ...args] }, { env: { TG_NO_UPDATE_CHECK: '1' } });
 
 /** A fake GitHub REST API: canned comments and reviews, and a record of every call. */
 function fakeApi(state: { comments?: { id: number; body: string; user: { login: string; type: string } }[]; reviews?: { state: string; user: { login: string } }[]; commentStatus?: number }) {

@@ -5,10 +5,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { markerOf } from '@typedgraph/core';
-import { run, type Io } from '../src/cli.mjs';
+import { type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createRoleMcpServer } from '../src/commands/mcp-server.mjs';
 import { servedRole, type RoleScope } from '../src/role-scope.mjs';
+import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 const dirs: string[] = [];
@@ -130,13 +131,6 @@ function project(reviewer: object = role(), files: Record<string, string> = {}):
 
 const ioFor = (root: string, extra: Partial<Io> = {}): Io => ({ cwd: root, out: () => undefined, err: () => undefined, env: {}, interactive: false, ...extra });
 
-async function tg(root: string, args: string[], extra: Partial<Io> = {}): Promise<{ code: number; out: string; err: string }> {
-  let out = '';
-  let err = '';
-  const code = await run(args, ioFor(root, { ...extra, out: (t) => (out += t), err: (t) => (err += t) }));
-  return { code, out, err };
-}
-
 interface Result { text: string; isError: boolean; structured?: Record<string, unknown> }
 
 async function connect(root: string, scope: RoleScope = servedRole(root, 'reviewer'), extra: Partial<Io> = {}) {
@@ -157,12 +151,12 @@ describe('commands behind a role', () => {
     const root = project();
     const scope = servedRole(root, 'reviewer');
     for (const args of [['check'], ['ontology', 'check'], ['trace'], ['role', 'show', 'reviewer']]) {
-      const r = await tg(root, args, { role: scope });
+      const r = await tg({ cwd: root, args }, { role: scope });
       expect([r.code, r.out], args.join(' ')).toEqual([2, '']);
       expect(r.err).toContain('cannot run behind the role "reviewer"');
     }
-    expect((await tg(root, ['check'])).err).not.toContain('role');
-    expect((await tg(root, ['cypher', '--sessions', 'MATCH (n) RETURN n'], { role: scope })).code).toBe(2);
+    expect((await tg({ cwd: root, args: ['check'] })).err).not.toContain('role');
+    expect((await tg({ cwd: root, args: ['cypher', '--sessions', 'MATCH (n) RETURN n'] }, { role: scope })).code).toBe(2);
   });
 
   // @lat: [[tests/tg-roles#Role results#Hidden section by id]]
@@ -187,7 +181,7 @@ describe('commands behind a role', () => {
     const shown = { marker: { hidden: true, id: markerOf('reviewer', HIDDEN), type: 'Decision' }, title: { hidden: true, id: markerOf('reviewer', HIDDEN), type: 'Decision', title: 'Zebratitle tokens' }, silent: null };
     for (const [outside, end] of Object.entries(shown)) {
       const root = project(role({ outside }), { 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']!}\nSee [[decisions#Zebragone]].\n` });
-      const section = async (id: string) => JSON.parse((await tg(root, ['section', '--json', id], { role: servedRole(root, 'reviewer') })).out);
+      const section = async (id: string) => JSON.parse((await tg({ cwd: root, args: ['section', '--json', id] }, { role: servedRole(root, 'reviewer') })).out);
       const limit = await section(LIMIT);
       const ends = end ? [end] : [];
       expect(limit.outgoingLinks, outside).toEqual([...ends, { id: 'openspec:auth#Login', file: 'openspec/specs/auth/spec.md', line: 5 }]);
@@ -205,7 +199,7 @@ describe('commands behind a role', () => {
         'book/plan.mdx': '---\ntype: Idea\n---\n# Zebraplan\n\nexport const Budget = "zebratext";\n',
         'lat.md/more.md': '---\ntype: Constraint\n---\n# More\n\nRules.\n\n## Money\n\nSee [[book/plan.mdx#Budget]].\n',
       });
-      const r = await tg(root, ['section', '--json', 'more#Money'], { role: servedRole(root, 'reviewer') });
+      const r = await tg({ cwd: root, args: ['section', '--json', 'more#Money'] }, { role: servedRole(root, 'reviewer') });
       expect(JSON.parse(r.out).outgoingLinks, outside).toEqual(outside === 'silent' ? [] : [{ hidden: true, id: markerOf('reviewer', 'book/plan.mdx'), type: 'Idea' }]);
     }
   });
@@ -320,7 +314,7 @@ describe('commands behind a role', () => {
       expect(r.text.replaceAll(target, '')).not.toMatch(/zebra/i);
       for (const name of ['tg_section', 'tg_refs']) expect((await call(name, { query: target })).text.replaceAll(target, ''), name).not.toMatch(/zebra/i);
     }
-    const content = (await tg(root, ['role', 'show', 'reviewer', '--content'])).out;
+    const content = (await tg({ cwd: root, args: ['role', 'show', 'reviewer', '--content'] })).out;
     expect(content).toContain('More walrus.');
     expect(content).not.toMatch(/zebra/i);
   });
@@ -433,7 +427,7 @@ describe('commands behind a role', () => {
     }) as unknown as typeof globalThis.fetch;
     const env = { TG_EMBED_PROVIDER: 'ollama' };
     const root = project();
-    expect((await tg(root, ['reindex'], { env, fetch })).out).toMatch(/Indexed \d+ sections/);
+    expect((await tg({ cwd: root, args: ['reindex'] }, { env, fetch })).out).toMatch(/Indexed \d+ sections/);
     const all = embedded;
     expect(all).toBeGreaterThan(5);
     const { call } = await connect(root, undefined, { env, fetch });
@@ -442,7 +436,7 @@ describe('commands behind a role', () => {
     expect(r.text).toContain('hybrid match');
     expect(r.text).not.toMatch(/zebra/i);
     expect(embedded).toBe(1);
-    expect((await tg(root, ['reindex'], { env, fetch })).out).toContain(`0 embedded, ${all} reused`);
+    expect((await tg({ cwd: root, args: ['reindex'] }, { env, fetch })).out).toContain(`0 embedded, ${all} reused`);
   });
 });
 
@@ -562,9 +556,9 @@ describe('role server', () => {
   // @tg: verifies:: [[openspec:tg-agent-integration#Role server start#Unknown role]] {level: integration}
   it('refuses an unknown or broken role, and one that would also write', async () => {
     const root = project();
-    expect(await tg(root, ['mcp', '--role', 'nobody'])).toEqual({ code: 2, out: '', err: 'no role "nobody". Declared roles: reviewer, quiet\n' });
-    expect((await tg(root, ['mcp', '--role', 'reviewer', '--proposed-by', '[[team#Bot]]'])).err).toContain('cannot be used with --proposed-by');
-    const broken = await tg(project(role({ select: ['MATCH (n) RETURN n.title'] })), ['mcp', '--role', 'reviewer']);
+    expect(await tg({ cwd: root, args: ['mcp', '--role', 'nobody'] })).toEqual({ code: 2, out: '', err: 'no role "nobody". Declared roles: reviewer, quiet\n' });
+    expect((await tg({ cwd: root, args: ['mcp', '--role', 'reviewer', '--proposed-by', '[[team#Bot]]'] })).err).toContain('cannot be used with --proposed-by');
+    const broken = await tg({ cwd: project(role({ select: ['MATCH (n) RETURN n.title'] })), args: ['mcp', '--role', 'reviewer'] });
     expect(broken.code).toBe(2);
     expect(broken.err).toContain('must return nodes or paths');
   });
@@ -572,7 +566,7 @@ describe('role server', () => {
   // @lat: [[tests/tg-roles#Role server#Role that only hides]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Role server start#Role that only hides]] {level: integration}
   it('refuses a role without a select', async () => {
-    const r = await tg(project(), ['mcp', '--role', 'quiet']);
+    const r = await tg({ cwd: project(), args: ['mcp', '--role', 'quiet'] });
     expect([r.code, r.out]).toEqual([2, '']);
     expect(r.err).toContain('role "quiet" has no "select"');
   });
@@ -638,7 +632,7 @@ describe('leaks', () => {
     const outputs: { from: string; asked: string; text: string }[] = [];
     const add = (from: string, asked: string, text: string) => outputs.push({ from, asked, text });
     const cli = async (asked: string, ...args: string[]) => {
-      const r = await tg(root, args, { role: scope });
+      const r = await tg({ cwd: root, args }, { role: scope });
       add(args.slice(0, 2).join(' '), asked, r.out + r.err);
     };
     for (const w of words) {
@@ -689,7 +683,7 @@ describe('the ontology behind a role', () => {
   const types = TYPES.replace('  Decision:\n', '  Record: {}\n  Decision:\n    is: Record\n');
   const DUMP = ['MATCH (n) RETURN n', 'MATCH (a)-[r]->(b) RETURN a, r, b', 'MATCH (n) RETURN properties(n)'];
   const joined = async (root: string, scope: RoleScope | undefined, query: string) => {
-    const r = await tg(root, ['cypher', '--ontology', '--json', query], scope ? { role: scope } : {});
+    const r = await tg({ cwd: root, args: ['cypher', '--ontology', '--json', query] }, scope ? { role: scope } : {});
     expect([r.code, r.err], query).toEqual([0, '']);
     return { text: r.out, rows: (JSON.parse(r.out) as { rows: unknown[][] }).rows };
   };
@@ -729,7 +723,7 @@ describe('the ontology behind a role', () => {
     const DECISION = "MATCH (t:`tgs:SchemaType` {name: 'Decision'}) RETURN t.description";
 
     const only = async (query: string) => {
-      const r = await tg(root, ['ontology', 'cypher', '--json', query], { role: scope });
+      const r = await tg({ cwd: root, args: ['ontology', 'cypher', '--json', query] }, { role: scope });
       expect([r.code, r.err], query).toEqual([0, '']);
       // The role server runs the same query.
       expect(rows((await call('tg_cypher', { query, ontology: 'only' })).text), query).toEqual(rows(r.out));
@@ -743,7 +737,7 @@ describe('the ontology behind a role', () => {
     expect((await only(names('SchemaEdgeType'))).map((r) => r[0])).toEqual(listed.edgeTypes.map((t) => t.type).sort());
     expect(await only('MATCH (s:Section) RETURN count(s)')).toEqual([[0]]);
     // Without the role the description does name the hidden section, so its absence means something.
-    expect((await tg(root, ['ontology', 'cypher', '--json', DECISION])).out).toMatch(/zebra/i);
+    expect((await tg({ cwd: root, args: ['ontology', 'cypher', '--json', DECISION] })).out).toMatch(/zebra/i);
     for (const query of DUMP) expect(JSON.stringify(await only(query)), query).not.toMatch(/zebra|quagga/i);
 
     // `join` is `tg cypher --ontology`, and without the argument there are no schema nodes.
