@@ -2,6 +2,7 @@
 title: fix(cli): report a broken config in every scope of tg check
 head: claude/fix-check-config
 base: main
+pr: 100
 ---
 A broken `.tg/config.json` was only reported by `tg check` and `tg check md`. `tg check code-refs`, `index` and `sections` passed, although they had read the project with the default settings instead.
 
