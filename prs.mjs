@@ -281,7 +281,7 @@ function updateAll(write, before) {
   if (write && (total.created || total.updated || total.failed)) return summarize(total);
   if (!changed && !failed) {
     separate();
-    if (!open) say(MINOR, 'No open pull requests.');
+    if (!open) say(MINOR, '– No open pull requests.');
     else succeed(open === 1 ? '1 open pull request is up to date.' : `All ${open} open pull requests are up to date.`);
   }
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');

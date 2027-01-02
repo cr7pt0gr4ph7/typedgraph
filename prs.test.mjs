@@ -169,7 +169,7 @@ test('update --all updates the open pull requests that differ, and goes on after
   assert.match(r.out, /Updated \S+\/2 \(2: feat: b "quoted"\)\n/);
   assert.match(q.upstream()[1].body, /^Text of b\./);
   for (const i of [0, 2, 3]) assert.deepEqual(q.upstream()[i], before[i]);
-  assert.match(setup({ 1: entry('a') }).run('update', '--all').out, /^No open pull requests\.\n$/);
+  assert.match(setup({ 1: entry('a') }).run('update', '--all').out, /^– No open pull requests\.\n$/);
   assert.match(q.run('update', '2', '--all').out, /^Usage/);
 });
 
