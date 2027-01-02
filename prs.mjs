@@ -14,6 +14,7 @@ const USAGE = `Usage: node prs.mjs <command>
   check                    check the entries, without network
   status                   show where each entry stands upstream
   create <name> [--write]  open the pull request
+  create --all [--write]   open the pull requests of all entries that are not submitted
   update <name> [--write]  set title and description of the open pull request
   prune [--write]          remove the entries of merged pull requests
 
@@ -123,6 +124,47 @@ function publish(message) {
   exec('git', ['push', '--quiet', 'origin', `HEAD:${branch}`]);
 }
 
+// ---- create --all ----------------------------------------------------------------
+
+/** Entries with the ones they are based on first. */
+function inOrder(all) {
+  const done = new Set();
+  const visit = (e, path = []) => {
+    if (path.includes(e)) fail(`prs/${e.name}.md is based on itself`);
+    const on = all.find((o) => o.head === e.based_on);
+    if (on) visit(on, [...path, e]);
+    done.add(e);
+  };
+  all.forEach((e) => visit(e));
+  return [...done];
+}
+
+function createAll(write) {
+  if (write) prepare();
+  const missing = [];
+  for (const e of inOrder(entries())) {
+    const p = find(e);
+    if (!p) missing.push(e);
+    else if (p.state === 'CLOSED') console.log(`Skipped ${e.name}, closed without merging: ${p.url}`);
+  }
+  if (!missing.length) return console.log('No entries to submit.');
+  for (const e of missing) {
+    if (!write) {
+      console.log(`${tip(e.head) ? 'Would open' : 'Cannot open'} ${e.name}: ${e.title}${tip(e.head) ? '' : `  (${e.head} is not in ${fork})`}${e.based_on ? `  (based on ${e.based_on})` : ''}`);
+      continue;
+    }
+    // One that fails does not keep the others from being opened; those based on it fail by themselves.
+    try {
+      commands.create(e, true);
+    } catch (error) {
+      if (!(error instanceof Failure)) throw error;
+      console.error(`Not opened: ${error.message}`);
+      process.exitCode = 1;
+    }
+  }
+  if (!write) console.log('\nRead a description with "create <name>". Run again with --write to open them.');
+}
+
 // ---- commands -----------------------------------------------------------------------
 
 const commands = {
@@ -150,6 +192,7 @@ const commands = {
   },
 
   create(entry, write) {
+    if (!entry) return createAll(write);
     if (write) { prepare(); entry = parse(entry.name); }
     const old = find(entry);
     if (old) fail(`${entry.name} is ${old.state.toLowerCase()} already: ${old.url}`);
@@ -198,8 +241,9 @@ const commands = {
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
-const [command, name, ...rest] = args.filter((a) => a !== '--write');
-const named = ['create', 'update'].includes(command);
+const all = args[0] === 'create' && args.includes('--all');
+const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all'));
+const named = ['create', 'update'].includes(command) && !all;
 try {
   if (!Object.hasOwn(commands, command ?? '') || rest.length || named !== Boolean(name) || name?.startsWith('-')) fail(USAGE);
   const entry = named ? entries().find((e) => e.name === name) ?? fail(`no entry prs/${name}.md`) : undefined;

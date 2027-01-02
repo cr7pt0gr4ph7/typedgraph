@@ -130,6 +130,22 @@ test('update replaces the description only with --write', () => {
   assert.match(q.run('update', 'one').out, /up to date/);
 });
 
+test('create --all opens what is missing, bases first, and goes on after a failure', () => {
+  const files = { 1: entry('b', 'based_on: a\n'), 2: entry('a'), 3: entry('nowhere'), 4: entry('c'), 5: entry('d') };
+  const q = setup(files, [{ number: 1, state: 'OPEN', headRefName: 'c' }, { number: 2, state: 'CLOSED', headRefName: 'd' }], ['a', 'b', 'c', 'd']);
+  const dry = q.run('create', '--all');
+  assert.match(dry.out, /Would open 2[\s\S]*Would open 1[\s\S]*Cannot open 3/);
+  assert.match(dry.out, /Skipped 5/);
+  assert.equal(q.upstream().length, 2);
+  const r = q.run('create', '--all', '--write');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Not opened: nowhere is not in/);
+  assert.deepEqual(q.upstream().slice(2).map((p) => p.headRefName), ['a', 'b']);
+  assert.match(q.upstream()[3].body, /^_Based on #102\._\n---\n\nText of b/);
+  q.run('create', '--all', '--write');
+  assert.equal(q.upstream().length, 4);
+});
+
 test('check reports broken entries', () => {
   for (const [text, message] of [
     ['no settings', /no settings/], [entry('a', 'bse: main\n'), /unknown setting/], ['---\ntitle: x\n---\nText\n', /head is missing/],
