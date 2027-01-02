@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg as runTg, type TgContext } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 const CONFIG = '.tg/config.json';
 const AGENT = (name: string) => `.claude/agents/tg-${name}.md`;

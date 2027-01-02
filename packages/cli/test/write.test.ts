@@ -8,7 +8,8 @@ import '../src/commands/index.mjs';
 import { teamAgent, withMcp } from '../src/commands/init.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { writeSchema, type WriteResult } from '../src/write.mjs';
-import { folder, tg, write } from './support/tg.js';
+import { folder, write } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');

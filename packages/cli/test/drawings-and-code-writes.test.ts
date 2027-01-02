@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { parseEdges } from '@typedgraph/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');

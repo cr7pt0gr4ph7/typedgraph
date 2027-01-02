@@ -8,7 +8,8 @@ import { type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createRoleMcpServer } from '../src/commands/mcp-server.mjs';
 import { servedRole, type RoleScope } from '../src/role-scope.mjs';
-import { folder, tg, write } from './support/tg.js';
+import { folder, write } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 const dirs: string[] = [];

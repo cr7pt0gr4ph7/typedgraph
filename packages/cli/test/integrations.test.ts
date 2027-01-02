@@ -5,7 +5,8 @@ import '../src/commands/index.mjs';
 import { OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } from '../src/commands/gen.mjs';
 import { asksForLatCheck, forIntegrations } from '../src/integrations.mjs';
 import { renderConditions } from '../src/template-conditions.mjs';
-import { folder, tg as runTg, type TgContext } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 const OPENSPEC_SKILL = '---\nname: openspec-apply-change\n---\n\nImplement the tasks.\n';
 const OPENSPEC_CONFIG = 'schema: spec-driven\n';

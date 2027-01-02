@@ -6,7 +6,8 @@ import { Graph, schemasFromGraph, splitFrontmatter, validateSchemas, type NoteIn
 import '../src/commands/index.mjs';
 import { moveToCore } from '../src/core-ontology.mjs';
 import { SPEC_IDS, specOntology } from '../src/specs.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const TEMPLATES = join(__dirname, '../templates/ontology');
 const GALLERY = join(__dirname, '../../../ontologies');

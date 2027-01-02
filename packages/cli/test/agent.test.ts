@@ -9,7 +9,8 @@ import { expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 function project(): string {
   return folder({

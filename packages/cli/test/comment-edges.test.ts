@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { withoutTgComments } from '@typedgraph/core';
 import { afterEach, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const BASE: Record<string, string> = {
   'lat.md/lat.md': '# Project\n\nDocs.\n\n- [[decisions]] — decisions\n',

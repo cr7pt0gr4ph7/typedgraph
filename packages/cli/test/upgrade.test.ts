@@ -5,7 +5,8 @@ import { isScalar, parseDocument, visit } from 'yaml';
 import '../src/commands/index.mjs';
 import { enrichOntology } from '../src/commands/upgrade.mjs';
 import { isNewer } from '../src/update.mjs';
-import { folder, tg as runTg, type TgContext } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 /** The bundled ontology as an older tg wrote it: TGS 0.1, with no descriptions, elements or sections. */
 function olderOntology(): string {

@@ -10,7 +10,8 @@ import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
-import { folder, tg, write } from './support/tg.js';
+import { folder, write } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';

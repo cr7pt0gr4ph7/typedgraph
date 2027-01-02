@@ -3,7 +3,8 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { expandBraces } from '../src/globs.mjs';
 import { Project } from '../src/project.mjs';
-import { folder, tg, write } from './support/tg.js';
+import { folder, write } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 function project(config: object, files: Record<string, string>): string {
   return folder({ 'lat.md/lat.md': '# Project\n\nDocs.\n', '.tg/config.json': JSON.stringify(config), ...files });

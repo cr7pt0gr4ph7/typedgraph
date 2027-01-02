@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 interface Json {
   ok: boolean;

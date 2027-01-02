@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg as runTg, type TgContext } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 

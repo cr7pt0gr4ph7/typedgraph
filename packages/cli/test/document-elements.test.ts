@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 // Split so the repository's own scan does not read the fixtures as annotations.
 const TG = '@' + 'tg:';

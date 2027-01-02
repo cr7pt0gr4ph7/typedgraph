@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { apply, parseResult, refreshPatch } from '../src/dashboard.mjs';
 import { newDrawing, readDrawing } from '../src/drawing.mjs';
 import '../src/commands/index.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const dirs: string[] = [];
 afterEach(() => {

@@ -6,7 +6,8 @@ import { run } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const SGR = /\x1b\[[0-9;]*m/;
 

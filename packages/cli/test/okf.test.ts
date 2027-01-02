@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 // @tg: verifies:: [[tests/okf-compat#Check#Check command exit codes]] {since: "2026-10-06", level: unit}
 // @lat: [[tests/okf-compat#Check#Check command exit codes]]

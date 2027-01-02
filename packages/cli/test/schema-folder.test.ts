@@ -5,7 +5,8 @@ import '../src/commands/index.mjs';
 import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from '../src/config.mjs';
 import { forSchema } from '../src/commands/init.mjs';
 import { forTemplates } from '../src/commands/gen.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 

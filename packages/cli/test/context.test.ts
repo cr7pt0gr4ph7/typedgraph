@@ -15,7 +15,8 @@ import { Project } from '../src/project.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
-import { folder, tg, write } from './support/tg.js';
+import { folder, write } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 

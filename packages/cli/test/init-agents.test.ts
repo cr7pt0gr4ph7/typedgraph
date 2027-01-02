@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { withOpenspecRules } from '../src/commands/openspec-config.mjs';
-import { folder, tg as runTg, type TgContext } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 interface Script {
   /** Ids to leave ticked, per checklist title; absent keeps the defaults. */

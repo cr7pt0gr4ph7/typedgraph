@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { commands, run, type Command, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
-import { folder } from './support/tg.js';
+import { folder } from './support/folder.js';
 
 function project(): string {
   const dir = folder();

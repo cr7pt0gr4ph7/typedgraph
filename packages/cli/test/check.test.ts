@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
 import { useTestTheme } from './support/test-theme.js';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 // Standard input is file descriptor 0; here it is always empty.
 vi.mock('node:fs', async (original) => {

@@ -5,7 +5,8 @@ import { createFormatter } from '../src/colors.mjs';
 import { unifiedDiff } from '../src/diff.mjs';
 import '../src/commands/index.mjs';
 import { TEST_STYLE_OPTIONS, useTestTheme } from './support/test-theme.js';
-import { folder, tg } from './support/tg.js';
+import { folder } from './support/folder.js';
+import { tg } from './support/tg.js';
 
 // The fixed test palette, also the default theme of the commands run here, so a change to a shipped theme does not
 // break these tests. It leaves context lines (diffUnchanged) plain.

@@ -10,7 +10,7 @@ import { globalRegistry } from '../src/cli/registry.mjs';
 import { help } from '../src/commands/help.mjs';
 import { allowClosedPipe } from '../src/closed-pipe.mjs';
 import '../src/commands/index.mjs';
-import { folder } from './support/tg.js';
+import { folder } from './support/folder.js';
 
 function project(): string {
   const dir = folder();
