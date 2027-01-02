@@ -170,7 +170,7 @@ export const importCmd = command({
   summary: st`Adopt an existing ${st.loc('lat.md/')} folder into the current vault or project, by copy or mount`,
   args: [{ name: 'path', kind: 'string', required: true, placeholder: 'path-to-lat.md-or-project', complete: 'dir', description: st`a ${st.loc('lat.md/')} or ${st.loc('tg.md/')} folder, or a project that has one` }],
   flags: {
-    mount: { kind: 'bool', description: 'symlink the folder instead of copying it; edits here then change the source' },
+    mount: { kind: 'bool', description: 'symlink the folder instead of copying it; edits here then change the source. The link holds an absolute path, so do not commit it: it leads nowhere on another machine' },
     into: { kind: 'string', placeholder: 'dir', complete: 'dir', description: st`destination folder, from the project root, or from the current directory when there is no project (default: ${st.default('lat.md')})` },
   },
   noProject: true,
