@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { isSessionTarget, isSpecTarget, lookupSymbol, type Annotation, type FindMatch, type LatIndex, type Section } from '@typedgraph/core';
+import { isSessionTarget, isSpecTarget, lookupSymbol, type Annotation, type FindMatch, type GraphView, type LatIndex, type Section } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag } from '../cli.mjs';
 import { usageText } from '../cli/help.mjs';
-import { resolveAnnotationTarget } from '../intent.mjs';
+import { intentGraph, resolveAnnotationTarget } from '../intent.mjs';
 import { describeSpec, elementById, findSpecs, pickElement, pickSection, seesElement, specById, specEntries, unknownSpec, type SpecEntry } from '../lookup.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { hiddenLines, type HiddenMatch, type HiddenNode, type RoleLens } from '../roles.mjs';
@@ -393,17 +393,42 @@ export const refs = command({
   },
 });
 
+/** Whether the graph of the annotated code has the file or symbol of a link to code. */
+function isAnnotated(graph: GraphView, project: Project, file: string, symbol: string | null): boolean {
+  // An MDX page that is a note is one node, so a link to a part of it ends there.
+  const key = symbol && !project.noteFiles().includes(file) ? `${file}#${symbol}` : file;
+  return graph.node(key)?.labels.some((l) => l === 'CodeFile' || l === 'CodeSymbol') ?? false;
+}
+
+/** A link to code as `tg check` reads it: where it leads, or why it is broken; null for a link to anything else. */
+function pickCode({ project, lens }: Reader, target: string): { file: string; symbol: string | null; location: string; summary: string } | { broken: string } | { hidden: string[] } | null {
+  const r = project.index().resolve(target);
+  if (r.kind !== 'code') return null;
+  // An MDX page that is a note hidden from the role; a silent role says what it says of a missing file.
+  if (lens && !lens.seesFile(r.file)) return lens.hidden(r.file) ? { hidden: [r.file] } : { broken: `file "${r.file}" not found` };
+  const broken = project.checkSourceLink(r.file, r.symbol);
+  if (broken) return { broken };
+  const snip = snippetOf(project, r.file, r.symbol);
+  return { file: r.file, symbol: r.symbol, location: snip?.range ?? r.file, summary: redacted(lens, snip?.lines ?? [], r.file)[0]?.trim() ?? '' };
+}
+
 // @tg: implements:: [[openspec:tg-check#Refs and expand]] {reviewed: "fp:24ea087a0cc9"}
+// @tg: implements:: [[openspec:tg-check#Expand links to code]]
 export const expand = command({
   name: 'expand',
   summary: st`Expand ${st.link('[[refs]]')} in text to section locations`,
-  description: st`Prints the text with each ${st.link('[[ref]]')} replaced by its full id, then the file, lines and first line of each target. A ref is a section id, short id or name, or a spec id such as ${st.link('openspec:auth#Login')}; links to source code and to element ids are not resolved. A name takes the best match, also an approximate one. Text without refs is printed unchanged, also empty text from ${st.flag('--stdin')}.`,
+  description: st`Prints the text with each ${st.link('[[ref]]')} replaced by its full id, then the file, lines and first line of each target. A ref is a section id, short id or name, or a spec id such as ${st.link('openspec:auth#Login')}; links to element ids are not resolved, and links to source code only with ${st.flag('--code')}. A name takes the best match, also an approximate one. Text without refs is printed unchanged, also empty text from ${st.flag('--stdin')}.`,
   seeAlso: [{ type: 'command', target: ['locate'] }, { type: 'command', target: ['section'] }],
   group: 'Search and read',
   args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.link('[[refs]]')} to expand (words are joined); put ${st.flag('--')} before text that starts with a dash` }],
   flags: {
     json: jsonFlag('minify'),
     stdin: { kind: 'bool', description: 'read the text from standard input instead of the arguments' },
+    code: {
+      kind: 'choice',
+      choices: ['off', 'annotated', 'all'],
+      description: st`links to code, such as ${st.link('[[src/auth.ts#login]]')}, to resolve to the file, lines and declaration: none, those to files and symbols with an ${st.code('@lat')} or ${st.code('@tg')} comment and to the code such comments point at, or all (default: ${st.default('off')}, whatever ${st.value('TG_CODE')} says)`,
+    },
   },
   supportsRole: true,
   exitCodes: {
@@ -424,11 +449,29 @@ export const expand = command({
     const found: { raw: string; id: string; location: string; summary: string }[] = [];
     const hidden: { raw: string; ids: string[] }[] = [];
     const failed: { raw: string; why: string }[] = [];
+    const mode = flags.get('code') ?? 'off';
+    // The graph that `tg cypher --code annotated` queries, built for the first link that needs it.
+    let graph: GraphView | null = null;
     const replaced = text.replace(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, (whole, raw: string) => {
       const target = raw.trim();
-      const pick = isSpecTarget(target) ? pickSpec(reader, target) : pickSection(project, lens, target);
+      const code = mode === 'off' ? null : pickCode(reader, target);
+      if (code && 'broken' in code) {
+        failed.push({ raw, why: `[[${raw}]] does not lead to code: ${code.broken}.\nAsk the user to correct the reference.` });
+        return whole;
+      }
+      if (code && 'location' in code) {
+        if (mode === 'annotated' && !isAnnotated((graph ??= lens ? lens.limited() : intentGraph(project)), project, code.file, code.symbol)) {
+          failed.push({ raw, why: `[[${raw}]] is a link to code without an annotation; give --code all to resolve it.` });
+          return whole;
+        }
+        found.push({ raw, id: target, location: code.location, summary: code.summary });
+        return `[[${target}]]`;
+      }
+      const pick = code ?? (isSpecTarget(target) ? pickSpec(reader, target) : pickSection(project, lens, target));
       if ('none' in pick || 'unknown' in pick) {
-        failed.push({ raw, why: 'unknown' in pick ? pick.unknown : `No section found for [[${raw}]] (no exact or fuzzy matches).` });
+        const link = mode === 'off' ? pickCode(reader, target) : null;
+        if (link && 'location' in link) failed.push({ raw, why: `[[${raw}]] is a link to code; give --code all to resolve it.` });
+        else failed.push({ raw, why: `${'unknown' in pick ? pick.unknown : `No section found for [[${raw}]] (no exact or fuzzy matches).`}\nAsk the user to correct the reference.` });
         return whole;
       }
       if ('hidden' in pick) {
@@ -455,7 +498,7 @@ export const expand = command({
       return failed.length ? EXIT_FINDINGS : EXIT_OK;
     }
     if (failed.length) {
-      ctx.out(`${failed[0]!.why}\nAsk the user to correct the reference.\n`);
+      ctx.out(`${failed[0]!.why}\n`);
       return EXIT_FINDINGS;
     }
     if (!found.length && !hidden.length) {

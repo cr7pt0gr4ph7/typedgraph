@@ -33,7 +33,7 @@ The system SHALL find sections by id or fuzzy name with `tg locate` and print a 
 - **THEN** `outgoingLinks` gives the id, file and first line of `notes#Other` and marks `notes#Gone` as missing, `incomingLinks` gives the id and file of the linking section with line 9, and `outgoing` and `referencedBy` hold the lines of the text output
 
 ### Requirement: Refs and expand
-The system SHALL list the sections and code locations referencing a section with `tg refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg expand [--stdin] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. Both SHALL accept the id of a requirement or scenario, looked up in the specs only. When any ref cannot be located, `tg expand` SHALL name it, ask the user to correct it and exit 1. Without text and without `--stdin` it SHALL be a usage error.
+The system SHALL list the sections and code locations referencing a section with `tg refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg expand [--stdin] [--code off|annotated|all] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. Both SHALL accept the id of a requirement or scenario, looked up in the specs only. When any ref cannot be located, `tg expand` SHALL name it, ask the user to correct it and exit 1. Without text and without `--stdin` it SHALL be a usage error.
 
 #### Scenario: Code reference listed
 - **WHEN** a source file has `// @lat: [[tests#Login]]`
@@ -62,6 +62,29 @@ The system SHALL list the sections and code locations referencing a section with
 #### Scenario: Unknown spec ref
 - **WHEN** `tg expand "[[openspec:auth#Token refrsh]]"` runs
 - **THEN** it exits 1 with the nearest requirement as a suggestion
+
+### Requirement: Expand links to code
+With `--code all`, `tg expand` SHALL also resolve links to code, which `tg check` accepts, before it looks for a section: it SHALL keep the link as written and give its file, the lines of the declaration and the declaration's first line, or only the file when the link names no symbol or the language is not read for symbols. A link to code that `tg check` reports as broken SHALL be named with the reason, and the exit code SHALL be 1. With `--code annotated` it SHALL do so only for files and symbols that are in the graph in the code mode `annotated`; any other valid link to code SHALL stay unresolved with exit 1, and the message SHALL name `--code all`. With `--code off`, which SHALL be the default whatever `TG_CODE` says, every link to code SHALL stay unresolved with exit 1, and the message SHALL name `--code all` when the link is valid. Behind a role, a link to an MDX page that is a note the role hides SHALL be given as a hidden node, and a silent role SHALL treat it as a missing file.
+
+#### Scenario: Link to a declaration
+- **WHEN** `tg expand --code all "see [[src/auth.ts#login]]"` runs and `login` is declared in lines 3 to 5
+- **THEN** the `<lat-context>` block gives `src/auth.ts:3-5` and the first line of the declaration, and the exit code is 0
+
+#### Scenario: Broken link to code
+- **WHEN** `tg expand --code all "[[src/auth.ts#gone]]"` runs and the file has no such symbol
+- **THEN** it says that the symbol is not in the file, asks the user to correct the reference and exits 1
+
+#### Scenario: Code not asked for
+- **WHEN** `tg expand "see [[src/auth.ts#login]]"` runs
+- **THEN** it says that the link leads to code, names `--code all` and exits 1
+
+#### Scenario: Annotated code only
+- **WHEN** `tg expand --code annotated` gets links to a function with an `@tg:` comment and to one without, in the same file
+- **THEN** it resolves the first, says that the second leads to code without an annotation, names `--code all` and exits 1
+
+#### Scenario: Link to a hidden MDX page
+- **WHEN** `tg expand --code all "[[book/plan.mdx#Budget]]"` runs for a role that hides the note `book/plan.mdx`
+- **THEN** it gives the marker of the note and nothing of its content, and a silent role gets the message for a missing file
 
 ### Requirement: Check
 The system SHALL report every broken wiki link, broken code reference (including `openspec:` annotation targets and unknown entries in `openspec:` frontmatter), leading-paragraph violation and uncovered `require-code-mention` section, and SHALL exit 1 when any exist. A broken `.tg/config.json` SHALL be a finding whatever the scope. Missing OpenSpec traceability SHALL NOT be a finding.
