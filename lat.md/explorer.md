@@ -187,6 +187,14 @@ Only what a pane shows itself may move it: the middle pane follows the page's id
 
 The source that is shown stays until the next one is there, as an empty pane would lose its position. `SourceView.svelte` then sets the position again, because the browser's scroll anchoring would follow a line that both sources have by chance. The price is that the marked line of the new source can be out of view.
 
+## Source links open beside the page
+
+A link to source in the text of a requirement, capability or section opens in the right pane, as its cards do, because the reader wants the code next to the words that mention it.
+
+- motivated_by:: [[explorer#One set of answers]] {weight: secondary, note: "rendered text is the same wherever it is shown, so the browser adapts its links"}
+
+The server writes every such link as the address of the file's own page, since rendered text does not know where it is shown. `packages/explorer/src/web/Html.svelte` turns it into the current address with `src`, so copying it or opening it in a new tab gives the same two panes. Hits of the search still open the file's own page, as they leave what was shown.
+
 ## Colors by highlight.js
 
 Source is colored on the server by highlight.js, bundled with only the languages needed. Markdown files get a small separate highlighter, because their links have to work.

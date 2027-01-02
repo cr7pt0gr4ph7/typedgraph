@@ -649,6 +649,45 @@ describe.skipIf(!browser)('the pages in a browser', () => {
     await page.getByRole('heading', { level: 1, name }).waitFor();
   });
 
+  // @tg: verifies:: [[openspec:explorer#Source links in text#Link in a section's text]]
+  // @lat: [[tests/tg-explorer#Pages#Source link in a section]]
+  it('shows the source a section links to beside it', async () => {
+    const page = await openPage(`${base}/docs?id=lat.md/auth%23Auth%23Sessions`);
+    const side = page.getByRole('complementary');
+    await page.getByRole('main').locator('.text a', { hasText: 'verifyToken' }).click();
+    await side.getByRole('region', { name: 'Source of src/auth.ts' }).waitFor();
+    await heading(page, 'Sessions');
+    expect(new URL(page.url()).pathname).toBe('/docs');
+    const again = await openPage(page.url());
+    await heading(again, 'Sessions');
+    await again.getByRole('region', { name: 'Source of src/auth.ts' }).waitFor();
+    await page.goBack();
+    await side.getByRole('heading', { name: 'Requirements it explains' }).waitFor();
+  });
+
+  // @tg: verifies:: [[openspec:explorer#Source links in text#Link in a requirement's text]]
+  // @lat: [[tests/tg-explorer#Pages#Source link in a requirement]]
+  it('shows the source a requirement links to beside it, in both views', async () => {
+    const spec = PROJECT['openspec/specs/auth/spec.md']!.replace('SHALL end the session.', 'SHALL end the session, see [[src/auth.ts#logOut]].');
+    const url = await site(makeProject({ 'openspec/specs/auth/spec.md': spec }));
+    for (const view of ['', '&view=markdown']) {
+      const page = await openPage(url + LOG_OUT + view);
+      await page.getByRole('main').locator('.text a', { hasText: 'logOut' }).click();
+      await page.getByRole('complementary').getByRole('region', { name: 'Source of src/auth.ts' }).waitFor();
+      await heading(page, 'Log out');
+      expect(await page.getByRole('region', { name: /as Markdown$/ }).count()).toBe(view ? 1 : 0);
+    }
+  });
+
+  // @tg: verifies:: [[openspec:explorer#Source links in text#Link on a file's own page]]
+  // @lat: [[tests/tg-explorer#Pages#Source link in a standalone file]]
+  it('opens the page of a file linked from a file on its own page', async () => {
+    const page = await openPage(`${await site(makeProject({ 'src/two.ts': '// See [[src/auth.ts#logOut]].\nexport const two = 2;\n' }))}/source?at=src/two.ts`);
+    await page.getByRole('main').locator('.line a').click();
+    await page.getByRole('main').getByRole('region', { name: 'Source of src/auth.ts' }).waitFor();
+    expect(page.url()).toContain('/source?at=src/auth.ts:');
+  });
+
   // @tg: verifies:: [[openspec:explorer#Pending requirements#Version in the same view]]
   // @lat: [[tests/tg-explorer#Pages#Version in the same view]]
   it('keeps the view between the current and the pending version', async () => {
@@ -1437,6 +1476,8 @@ describe.skipIf(!browser)('the pages in a browser', () => {
       await page.getByRole('group', { name: 'Help 3 found' }).waitFor();
       await page.keyboard.press('Escape');
       // A link in rendered text, a word and a card.
+      const textLink = await (await openPage(`${top}/docs/?id=lat.md/auth%23Auth%23Sessions`)).getByRole('main').locator('.text a', { hasText: 'verifyToken' }).getAttribute('href');
+      expect(textLink).toMatch(/^\/repo\/docs\/\?id=lat\.md\/auth%23Auth%23Sessions&src=src\/auth\.ts:\d+$/);
       const main = page.getByRole('main');
       expect(await main.getByRole('link', { name: 'Sessions', exact: true }).first().getAttribute('href')).toBe('/repo/docs/?id=lat.md/auth%23Auth%23Sessions');
       await main.locator('a.word').first().hover();

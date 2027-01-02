@@ -4,6 +4,10 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+### Changed
+
+- **Links to source in the explorer.** In `npx @typedgraph/explorer`, a link to code in the text of a requirement, capability or design doc now opens the code in the right pane, beside the page, instead of leaving for the file's own page.
+
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.

@@ -232,6 +232,21 @@ Choosing a code, test or docs link on a requirement's page SHALL show the source
 - **WHEN** the reader chooses "Show whole file" beside the path of a source shown in part
 - **THEN** all lines of the file are shown, and the same button shows only the part again
 
+### Requirement: Source links in text
+On the page of a requirement, capability or section, a link to source in the text, in the Markdown view or in the source in the right pane SHALL open the source in the right pane and leave the page as it is. The address of such a link SHALL name both. On a page that shows a file on its own, such a link SHALL open the page of the linked file.
+
+#### Scenario: Link in a section's text
+- **WHEN** the reader chooses a link to a function in the text of a section
+- **THEN** the section stays and the function's source is shown in the right pane
+
+#### Scenario: Link in a requirement's text
+- **WHEN** the reader chooses a link to a function in the text of a requirement, rendered or as Markdown
+- **THEN** the requirement stays in the same view and the function's source is shown in the right pane
+
+#### Scenario: Link on a file's own page
+- **WHEN** the reader chooses a link to another file in a comment of a file that is shown on its own
+- **THEN** the page of the other file is shown
+
 ### Requirement: Shown declaration
 Where a whole file is shown for a function, class or other declaration, the lines of the declaration SHALL have a subtle yellow background. The marks of linked lines SHALL take precedence over it.
 

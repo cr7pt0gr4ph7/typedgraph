@@ -91,3 +91,7 @@ Each requirement's code carries `@tg: implements:: [[openspec:explorer#<Requirem
 ## 15. Independent scrolling
 
 - [x] 15.1 Each pane keeps its scroll position when another one changes; browser tests for Independent scrolling
+
+## 16. Source links in text
+
+- [x] 16.1 A link to source in the text of a page opens in the right pane; browser tests for Source links in text

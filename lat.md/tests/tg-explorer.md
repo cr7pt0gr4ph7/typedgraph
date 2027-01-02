@@ -411,6 +411,18 @@ In a whole file the lines of the shown function have a color of their own, and a
 
 A link in an annotation beside a requirement shows what it leads to and opens it.
 
+### Source link in a section
+
+A link to a function in a section's text shows the function in the right pane; the section stays, going back closes the source, and the copied address opens both.
+
+### Source link in a requirement
+
+The same holds for a requirement, whose Markdown view stays chosen.
+
+### Source link in a standalone file
+
+In a file opened alone, a link in a comment leaves for the linked file.
+
 ### Version in the same view
 
 The links between the current and the pending version keep Markdown or Rendered, whichever is chosen.
