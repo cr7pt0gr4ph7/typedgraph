@@ -12,6 +12,10 @@ Test specifications for properties written in `@tg:` comments. See [[section-pro
 
 The paragraph on the line after a property comment is the summary, and its links are checked.
 
+## Summary behind a role
+
+A role that hides an element of the section reads the same summary, without the property comment above it.
+
 ## Several lines and comments
 
 Comments below one heading add up, may span lines, and the last value wins.

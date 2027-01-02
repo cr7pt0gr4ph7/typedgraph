@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isCodeOnly, isSessionTarget, isSpecTarget, limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf,
-  noteMarkdown, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
+  noteMarkdown, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine, withoutTgComments,
 } from '@typedgraph/core';
 import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
@@ -326,7 +326,7 @@ export class RoleLens {
       const at = this.project.index().section(id)?.firstParagraphLines;
       return at ? this.leadAt(s, at, paragraph) : this.redact(paragraph, s.file);
     }
-    const body = this.redact(lines.slice(1).map((l) => l.text.trim()).join('\n'), s.file).split('\n');
+    const body = withoutTgComments(noteMarkdown(s.file, this.redact(lines.slice(1).map((l) => l.text.trim()).join('\n'), s.file))).split('\n');
     const from = body.findIndex((l) => l !== '');
     const to = body.findIndex((l, i) => i > from && l === '');
     return from === -1 ? '' : body.slice(from, to === -1 ? undefined : to).join('\n');
