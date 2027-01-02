@@ -450,7 +450,7 @@ A section or requirement the diff removes is listed as removed when code still p
 
 `removedIntents` in `packages/cli/src/impact.mts` lays the base text over a second `Project`; one that nothing points at is left out, so a moved file stays quiet once its links follow. A spec file deleted whole is not found, because spec files are listed from disk. `tg review` keeps removed sections out of its touched list; its doc edges show the edges they wrote.
 
-- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.48"}
+- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.49"}
 
 ### Staged means the index
 
@@ -458,7 +458,7 @@ A section or requirement the diff removes is listed as removed when code still p
 
 `stagedProject` in `packages/cli/src/impact.mts` lays the index text over a second `Project` and builds its own graph. A code file staged and then deleted from the working tree is not listed by the walk, so its annotations are still missed.
 
-- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.48", note: "a pre-commit hook must judge the commit, not the working tree"}
+- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.49", note: "a pre-commit hook must judge the commit, not the working tree"}
 
 ### Annotations carry the edges
 
@@ -472,7 +472,7 @@ A unit's outgoing edges are read from its `@tg:` annotations, not from code node
 
 Annotations carry project-relative paths, and comparing them with the typed text answered "no typed intent" for bound code. A plain path means the project root's before the current folder's, as it always did; `./` and `../` mean the current folder's first, as in a shell. A section id wins over a path that exists only below the current folder.
 
-- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.48", note: "an unbound answer must never come from spelling"}
+- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.49", note: "an unbound answer must never come from spelling"}
 
 ### One git helper
 
@@ -1023,7 +1023,7 @@ Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty grap
 
 `globMatcher` in `packages/cli/src/globs.mts` expands the braces and hands the rest to [[packages/core/src/code/ignore.ts#compileIgnore]], so a pattern means what it means in a `.gitignore`. A folder in `notes` stands for its `.md` and `.adoc` files. An `.mdx` file needs an entry that ends in `.mdx`, so a config written before MDX was read keeps its files, while a `!` entry of any form takes MDX out too. The object form adds what to leave out ([[cli#Excluded files]]); [[packages/core/src/config.ts#fileSelection]] gives readers one shape for both. Specs are in [[tests/config-files]].
 
-- motivated_by:: [[architecture#Shared project config]] {since: "0.48"}
+- motivated_by:: [[architecture#Shared project config]] {since: "0.49"}
 
 ## Code files
 
@@ -1031,8 +1031,8 @@ Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty grap
 
 A project whose docs show annotations as examples lists its source folders, so `tg check` does not take the examples for links. `Project.isCodePath` in `packages/cli/src/project.mts` judges a path alone, so `tg impact` can ask it about a deleted file, and `Project.sourceFiles` leaves out nested projects, whose links belong to their own docs. `lat check` does not know the setting and scans every file, so the two can differ when a listed test spec is mentioned only outside `code`. The VS Code extension reads neither list and indexes the workspace itself.
 
-- motivated_by:: [[cli#Annotations]] {since: "0.48"}
-- motivated_by:: [[cli#Compatibility contract]] {since: "0.48", note: "the default scans what lat check scans"}
+- motivated_by:: [[cli#Annotations]] {since: "0.49"}
+- motivated_by:: [[cli#Compatibility contract]] {since: "0.49", note: "the default scans what lat check scans"}
 
 ## Excluded files
 
@@ -1040,8 +1040,8 @@ A project whose docs show annotations as examples lists its source folders, so `
 
 By default both leave out dot files and folders at any depth, because `lat check` reads none, and `code` also `lat.md/`, `tg.md/`, Markdown and AsciiDoc, whose annotations are mostly examples. `Exclusion` in `packages/cli/src/exclude.mts` judges each step down a path, so the walk and `tg impact`, which asks about deleted files, agree. Unlike in git, a `!` entry can bring back part of an ignored folder. `.git`, `node_modules` and the root's `.tg`, whose transcripts can look like annotations, stay out unless an entry is exactly `!` and that name. Each setting has its own list, because a file to leave out of the code is often one to read as a note. Specs are in [[tests/exclude]].
 
-- motivated_by:: [[cli#File lists in the config]] {since: "0.48"}
-- motivated_by:: [[cli#Compatibility contract]] {since: "0.48", note: "the default scans what lat check scans"}
+- motivated_by:: [[cli#File lists in the config]] {since: "0.49"}
+- motivated_by:: [[cli#Compatibility contract]] {since: "0.49", note: "the default scans what lat check scans"}
 
 ## Vault integration
 
