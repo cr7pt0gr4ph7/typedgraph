@@ -136,7 +136,7 @@ test('a pull request of another fork with the same branch name is ignored', () =
 test('based_on adds the header while the other pull request is open', () => {
   const files = { one: entry('a'), two: entry('b', 'based_on: a\n') };
   assert.match(setup(files).run('create', 'two').out, /create that one first/);
-  assert.match(setup(files, [{ number: 7, state: 'OPEN', headRefName: 'a' }]).run('create', 'two').out, /\n_Based on #7\._\n---\n\nText of b/);
+  assert.match(setup(files, [{ number: 7, state: 'OPEN', headRefName: 'a' }]).run('create', 'two').out, /\n_Based on #7\._\n\n---\n\nText of b/);
   assert.doesNotMatch(setup(files, [{ number: 7, state: 'MERGED', headRefName: 'a' }]).run('create', 'two').out, /Based on/);
   assert.match(setup(files, [{ number: 7, state: 'CLOSED', headRefName: 'a' }]).run('status').out, /two: not submitted {2}\(.*closed without merging/);
 });
@@ -200,7 +200,7 @@ test('create --all opens what is missing, bases first, and goes on after a failu
   assert.equal(r.code, 1);
   assert.match(r.out, /Not opened: nowhere is not in/);
   assert.deepEqual(q.upstream().slice(2).map((p) => p.headRefName), ['a', 'b']);
-  assert.match(q.upstream()[3].body, /^_Based on #102\._\n---\n\nText of b/);
+  assert.match(q.upstream()[3].body, /^_Based on #102\._\n\n---\n\nText of b/);
   q.run('create', '--all', '--write');
   assert.equal(q.upstream().length, 4);
 });
@@ -233,7 +233,7 @@ test('sync --all creates what is missing, then updates what differs', () => {
   assert.equal(r.code, 1);
   assert.match(r.out, /Opened \S+\/102 \(2: .*\)\n[\s\S]*Updated \S+\/1 \(1: .*\)\nUpdated \S+\/2 \(3: .*\)\n/);
   assert.match(r.out, /Not opened: nowhere is not in/);
-  assert.match(q.upstream()[0].body, /^_Based on #102\._\n---\n\nText of a/);
+  assert.match(q.upstream()[0].body, /^_Based on #102\._\n\n---\n\nText of a/);
   assert.equal(q.upstream().length, 3);
   const q2 = setup({ 1: entry('a') }, []);
   q2.run('sync', '--all', '--write');
