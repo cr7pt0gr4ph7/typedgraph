@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { minSimilarity } from '../src/embed.mjs';
-import { folder, read } from './support/folder.js';
+import { edit, folder, read } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
 
 function project(): string {
@@ -317,8 +317,7 @@ it('embeds only the chunks an edit changed', async () => {
   const paragraphs = filler(20);
   const dir = sectionsProject({ Climate: paragraphs.join('\n\n') });
   await tg({ cwd: dir, args: ['reindex'] }, { env: OLLAMA, fetch: fakeFetch().impl });
-  const file = join(dir, 'lat.md', 'long.md');
-  writeFileSync(file, readFileSync(file, 'utf8').replace('Paragraph 10 weather', 'Paragraph 10 climate'));
+  edit(dir, 'lat.md/long.md', 'Paragraph 10 weather', 'Paragraph 10 climate');
   const f = fakeFetch();
   await tg({ cwd: dir, args: ['search', 'login'] }, { env: OLLAMA, fetch: f.impl });
   const embedded = f.calls.flatMap((c) => c.inputs).filter((t) => t !== 'login');

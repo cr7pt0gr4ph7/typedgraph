@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { LAT, TG } from './support/annotations.js';
-import { folder, read } from './support/folder.js';
+import { edit, folder, read } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
 import { tg, tgJson } from './support/tg.js';
 
@@ -256,7 +256,7 @@ it('matches cue words as words and keeps link targets whole', async () => {
   });
   const p = await plan(dir, '--no-since');
   expect(p.unresolved.find((u) => u.target === 'decisions#Long sessions')?.reason).toBe('ambiguous');
-  writeFileSync(join(dir, 'lat.md/decisions.md'), read(dir, 'lat.md/decisions.md').replace('A reasonable approach, see [[decisions#Long sessions]].', 'We host near [[constraints#St. Louis hosting]] because of latency.'));
+  edit(dir, 'lat.md/decisions.md', 'A reasonable approach, see [[decisions#Long sessions]].', 'We host near [[constraints#St. Louis hosting]] because of latency.');
   git(dir, 'commit', '-qam', 'edit');
   const q = await plan(dir, '--no-since');
   expect(q.edges.map((e) => [e.type, e.target])).toContainEqual(['motivated_by', 'constraints#St. Louis hosting']);

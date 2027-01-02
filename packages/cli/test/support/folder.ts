@@ -26,6 +26,13 @@ export function read(dir: string, ...path: string[]): string {
   return readFileSync(join(dir, ...path), 'utf8');
 }
 
+/** Replace the first `from` in a file of `dir` with `to`. Throws when the file does not have it, so an edit cannot silently do nothing. */
+export function edit(dir: string, path: string, from: string, to: string): void {
+  const text = read(dir, path);
+  if (!text.includes(from)) throw new Error(`${path} has no ${from}`);
+  writeFileSync(join(dir, path), text.replace(from, () => to));
+}
+
 /** Make a new temporary folder with these files, given as path to content, and return its path. It is removed after the tests of the file. */
 export function folder(files: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-test-'));

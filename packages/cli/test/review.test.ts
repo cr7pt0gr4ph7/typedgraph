@@ -1,11 +1,10 @@
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { handleOf, reviewSchema, type Review } from '../src/review.mjs';
 import { REVIEW_MARKER } from '../src/review-format.mjs';
 import { TG } from './support/annotations.js';
-import { folder, read, write } from './support/folder.js';
+import { edit, folder, read, write } from './support/folder.js';
 import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
@@ -14,12 +13,6 @@ async function review(cwd: string, ...args: string[]): Promise<{ code: number; r
   const x = await tg({ cwd, args: ['review', '--since', 'main', '--json', '--as-of', '2026-12-08', ...args] });
   expect(x.err).toBe('');
   return { code: x.code, r: reviewSchema.parse(JSON.parse(x.out)) };
-}
-
-function edit(dir: string, path: string, from: string, to: string): void {
-  const text = read(dir, path);
-  if (!text.includes(from)) throw new Error(`${path} has no ${from}`);
-  writeFileSync(join(dir, path), text.replace(from, to));
 }
 
 const DECISIONS = `---

@@ -12,7 +12,7 @@ import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cac
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
 import { TG } from './support/annotations.js';
-import { folder, read, removeAfterTests, write } from './support/folder.js';
+import { edit, folder, read, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg, tgJson } from './support/tg.js';
@@ -330,13 +330,13 @@ describe('tg context', () => {
 
   describe('Edit hook', () => {
     const hookCtx = (root: string, input: unknown): Ctx => ({ cwd: root, stdin: () => JSON.stringify(input) }) as unknown as Ctx;
-    const edit = (root: string, file: string, session = 's1', tool = 'Edit') => ({ session_id: session, tool_name: tool, tool_input: { file_path: join(root, file) } });
+    const editCall = (root: string, file: string, session = 's1', tool = 'Edit') => ({ session_id: session, tool_name: tool, tool_input: { file_path: join(root, file) } });
 
     // @tg: verifies:: [[openspec:tg-context#Edit hook#First edit of a bound file]]
     // @lat: [[tests/tg-context#Edit hook]]
     it('returns the file context on the first edit', async () => {
       const dir = await project();
-      const out = JSON.parse(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
+      const out = JSON.parse(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts')), dir)) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
       expect(out.hookSpecificOutput.hookEventName).toBe('PreToolUse');
       expect(out.hookSpecificOutput.additionalContext).toContain('lat.md/constraints#Constraints#Session limit');
     });
@@ -344,18 +344,18 @@ describe('tg context', () => {
     // @tg: verifies:: [[openspec:tg-context#Edit hook#Second edit of the same file]]
     it('returns nothing on the second edit of the session until the docs change', async () => {
       const dir = await project();
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).not.toBe('');
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).toBe('');
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts', 's2')), dir)).not.toBe('');
-      writeFileSync(join(dir, 'lat.md/constraints.md'), read(dir, 'lat.md/constraints.md').replace('at most one hour', 'at most two hours'));
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).toContain('two hours');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts')), dir)).not.toBe('');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts')), dir)).toBe('');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts', 's2')), dir)).not.toBe('');
+      edit(dir, 'lat.md/constraints.md', 'at most one hour', 'at most two hours');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts')), dir)).toContain('two hours');
     });
 
     // @tg: verifies:: [[openspec:tg-context#Edit hook#Unbound file]]
     it('returns nothing for a file nothing binds and for other tools', async () => {
       const dir = await project();
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/util/strings.ts')), dir)).toBe('');
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts', 's1', 'Read')), dir)).toBe('');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/util/strings.ts')), dir)).toBe('');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts', 's1', 'Read')), dir)).toBe('');
       const r = await run(['hook', 'claude', 'PreToolUse'], { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false, stdin: () => 'not json' });
       expect(r).toBe(0);
     });
@@ -363,7 +363,7 @@ describe('tg context', () => {
     // @tg: verifies:: [[openspec:tg-context#Edit hook#Never decides permission]]
     it('never returns a permission decision', async () => {
       const dir = await project();
-      const out = preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts', 's1', 'Write')), dir);
+      const out = preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts', 's1', 'Write')), dir);
       expect(out).not.toContain('permissionDecision');
       expect(Object.keys((JSON.parse(out) as { hookSpecificOutput: object }).hookSpecificOutput).sort()).toEqual(['additionalContext', 'hookEventName']);
     });
@@ -380,7 +380,7 @@ describe('tg context', () => {
     it('keeps its cache out of git', async () => {
       const dir = await project();
       git(dir, 'init', '-q');
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).not.toBe('');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts')), dir)).not.toBe('');
       expect(existsSync(join(dir, '.tg/cache/hook-context.json'))).toBe(true);
       expect(untracked(dir)).not.toContain('.tg/cache');
     });
@@ -395,9 +395,9 @@ describe('tg context', () => {
       const files: Record<string, string> = {};
       for (let i = 0; i < 300; i++) files[`src/gen/m${i}.ts`] = `// ${TG} implements:: [[openspec:auth#Logout]]\nexport function f${i}(): number {\n  return ${i};\n}\n`;
       const dir = await project({ extra: files });
-      preToolUse(hookCtx(dir, edit(dir, 'src/auth/plain.ts', 'warm')), dir);
+      preToolUse(hookCtx(dir, editCall(dir, 'src/auth/plain.ts', 'warm')), dir);
       const t = performance.now();
-      expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).not.toBe('');
+      expect(preToolUse(hookCtx(dir, editCall(dir, 'src/auth/token.ts')), dir)).not.toBe('');
       expect(performance.now() - t).toBeLessThan(500);
     });
   });
