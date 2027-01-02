@@ -1,29 +1,22 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } from '../src/commands/gen.mjs';
 import { asksForLatCheck, forIntegrations } from '../src/integrations.mjs';
 import { renderConditions } from '../src/template-conditions.mjs';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { folder, tg as runTg, type TgContext } from './support/tg.js';
 
 const OPENSPEC_SKILL = '---\nname: openspec-apply-change\n---\n\nImplement the tasks.\n';
 const OPENSPEC_CONFIG = 'schema: spec-driven\n';
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-integrations-'));
-  const files: Record<string, string> = {
+  return folder({
     'lat.md/lat.md': '# Lat\n\nIndex.\n',
     '.claude/skills/openspec-apply-change/SKILL.md': OPENSPEC_SKILL,
     'openspec/config.yaml': OPENSPEC_CONFIG,
     'openspec/specs/.gitkeep': '',
-  };
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
+  });
 }
 
 /** Run tg; with `toggle`, as a person at a terminal who flips those checklist items. */

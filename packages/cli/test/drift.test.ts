@@ -10,7 +10,7 @@ import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -70,9 +70,8 @@ export function refresh(): number {
 `;
 
 function project(extra: Record<string, string> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-drift-'));
+  const dir = folder({ 'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n', 'lat.md/decisions.md': DECISIONS, 'src/token.ts': TOKEN_TS, ...extra });
   dirs.push(dir);
-  write(dir, { 'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n', 'lat.md/decisions.md': DECISIONS, 'src/token.ts': TOKEN_TS, ...extra });
   return dir;
 }
 

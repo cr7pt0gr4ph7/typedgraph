@@ -1,18 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 /** A folder `work/` to run in, next to the folders of `files`. */
 function beside(files: Record<string, string>): { top: string; work: string } {
-  const top = mkdtempSync(join(tmpdir(), 'tg-dir-'));
-  mkdirSync(join(top, 'work'));
-  for (const [p, t] of Object.entries(files)) {
-    mkdirSync(join(top, p, '..'), { recursive: true });
-    writeFileSync(join(top, p), t);
-  }
+  const top = folder(files);
+  mkdirSync(join(top, 'work'), { recursive: true });
   return { top, work: join(top, 'work') };
 }
 

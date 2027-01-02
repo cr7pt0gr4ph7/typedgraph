@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
 import { useTestTheme } from './support/test-theme.js';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // Standard input is file descriptor 0; here it is always empty.
 vi.mock('node:fs', async (original) => {
@@ -53,16 +53,11 @@ it('section --json holds the text of the section, as it does for a requirement',
 // @lat: [[tests/tg-check#Locate and section#Outgoing references]]
 // @tg: verifies:: [[openspec:tg-check#Locate and section#Outgoing references]] {level: integration}
 it('section lists links to requirements, elements and missing targets among its references', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-outgoing-'));
-  const files = {
+  const dir = folder({
     'lat.md/notes.md': '# Notes\n\nNotes.\n\n## Cache\n\nSee [[openspec:auth#Login]], [[openspec:auth#Login#Good]], [[notes#^redis]], [[notes#Gone]], [[src/a.ts#gone]], [[src/a.ts#f]], [[src/a.ts#f]] and [[openspec:auth#Login]].\n\n## Other\n\n<option id="redis">Redis.</option>\n',
     'openspec/specs/auth/spec.md': '# auth\n\n## Requirements\n\n### Requirement: Login\nIt SHALL log in.\n\n#### Scenario: Good\n- **WHEN** good\n- **THEN** in\n',
     'src/a.ts': 'export function f() {}\n',
-  };
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), text);
-  }
+  });
   const r = JSON.parse((await tg({ cwd: dir, args: ['section', 'notes#Cache', '--json'] })).out) as { outgoing: string[] };
   expect(r.outgoing).toEqual([
     '* [[openspec:auth#Login]] — It SHALL log in.',
@@ -79,16 +74,11 @@ it('section lists links to requirements, elements and missing targets among its 
 // @lat: [[tests/tg-check#Locate and section#Links in the JSON]]
 // @tg: verifies:: [[openspec:tg-check#Locate and section#Links in the JSON]] {level: integration}
 it('section --json lists links as objects with id, file and line', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-links-'));
-  const files = {
+  const dir = folder({
     'lat.md/notes.md': '# Notes\n\nNotes.\n\n## Cache\n\nSee [[openspec:auth#Login]], [[notes#^redis]], [[notes#Other]], [[notes#Gone]], [[src/a.ts#f]] and [[src/a.ts]].\n\n## Other\n\nBack to\n[[notes#Cache]], see [[notes#Cache]] and [[openspec:auth#Login]].\n\n<option id="redis">Redis.</option>\n\n## Secret\n\nAlso [[notes#Cache]].\n',
     'openspec/specs/auth/spec.md': '# auth\n\n## Requirements\n\n### Requirement: Login\nIt SHALL log in.\n\n#### Scenario: Good\n- **WHEN** good\n- **THEN** in\n',
     'src/a.ts': '// A.\nexport function f() {}\n',
-  };
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), text);
-  }
+  });
   const links = async (...args: string[]) => {
     const { outgoingLinks, incomingLinks, outgoing, referencedBy } = JSON.parse((await tg({ cwd: dir, args: ['section', '--json', ...args] })).out);
     return { outgoingLinks, incomingLinks, outgoing, referencedBy };
@@ -125,11 +115,7 @@ it('locate does not claim to have searched inside names and points to tg search'
 // @lat: [[tests/tg-check#Check#Broken config in every scope]]
 // @tg: verifies:: [[openspec:tg-check#Check#Broken config in every scope]] {level: integration}
 it('reports a broken .tg/config.json once in every scope', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-check-config-'));
-  for (const [path, text] of Object.entries({ 'lat.md/lat.md': '# Index\n\nEverything.\n\n- [[notes]]\n', 'lat.md/notes.md': '# Notes\n\nNotes.\n', '.tg/config.json': '{"schemaFolder": 3}' })) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), text);
-  }
+  const dir = folder({ 'lat.md/lat.md': '# Index\n\nEverything.\n\n- [[notes]]\n', 'lat.md/notes.md': '# Notes\n\nNotes.\n', '.tg/config.json': '{"schemaFolder": 3}' });
   for (const scope of [[], ['md'], ['code-refs'], ['index'], ['sections']]) {
     const r = await tg({ cwd: dir, args: ['check', ...scope, '--json'] });
     expect(r.code, scope.join()).toBe(1);
@@ -378,12 +364,8 @@ describe('tg edges', () => {
   const dirs: string[] = [];
   afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
   const project = (files: Record<string, string>): string => {
-    const root = mkdtempSync(join(tmpdir(), 'tg-edges-'));
+    const root = folder(files);
     dirs.push(root);
-    for (const [path, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), text);
-    }
     return root;
   };
   const NOTES = '# My Notes\n\nNotes.\n\n## Retry\n\nAgain.\n\n<option id="redis">\n\nRedis.\n\n</option>\n';
@@ -438,12 +420,8 @@ It SHALL also rotate them.
   const dirs: string[] = [];
   afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
   const project = (): string => {
-    const root = mkdtempSync(join(tmpdir(), 'tg-spec-ids-'));
+    const root = folder(FILES);
     dirs.push(root);
-    for (const [path, text] of Object.entries(FILES)) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      writeFileSync(join(root, path), text);
-    }
     return root;
   };
 

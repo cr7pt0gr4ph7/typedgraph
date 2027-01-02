@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseEdges } from '@typedgraph/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
@@ -65,9 +64,7 @@ N4IgLgngDgpiBcIYA8DGBDANgSwCYCd0B3EAGhADcZ8BnbAewDsEAmcm
 `;
 
 function project(extra: Record<string, string> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-draw-'));
-  dirs.push(dir);
-  const files: Record<string, string> = {
+  const dir = folder({
     'Types/code-types.md': bundled('code-types.md'),
     'Types/core-types.md': bundled('core-types.md'),
     'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]] — decisions\n- [[reqs]] — requirements\n',
@@ -76,11 +73,8 @@ function project(extra: Record<string, string> = {}): string {
     'src/server.ts': SERVER,
     'src/app.py': PY,
     ...extra,
-  };
-  for (const [p, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, p)), { recursive: true });
-    writeFileSync(join(dir, p), text);
-  }
+  });
+  dirs.push(dir);
   return dir;
 }
 

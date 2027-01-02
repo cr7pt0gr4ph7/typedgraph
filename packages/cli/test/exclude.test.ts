@@ -1,11 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { Project } from '../src/project.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const annotation = `// ${'@' + 'tg:'} implements:: [[lat]]\nexport function f() {}\n`;
 const NOTE = '# T\n\nText.\n';
@@ -38,12 +37,7 @@ const FILES: Record<string, string> = {
 };
 
 function project(config: object, files = FILES): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-exclude-'));
-  for (const [rel, text] of Object.entries({ 'lat.md/lat.md': '# Project\n\nDocs.\n', '.tg/config.json': JSON.stringify(config), ...files })) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
+  return folder({ 'lat.md/lat.md': '# Project\n\nDocs.\n', '.tg/config.json': JSON.stringify(config), ...files });
 }
 const code = (config: unknown) => {
   const p = new Project(project({ code: config }));

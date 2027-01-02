@@ -4,20 +4,16 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 function vault(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-vault-'));
-  const put = (p: string, t: string) => {
-    mkdirSync(join(dir, p, '..'), { recursive: true });
-    writeFileSync(join(dir, p), t);
-  };
-  put('People/Alice.md', '---\ntype: Person\n---\nAlice is a researcher.\n\nknows:: [[Bob]] {since: 2020}\n-distrusts:: [[Eve]]\n\nShe also reads [[Missing Note]].\n\nSince {{edge: Alice -knows-> Bob . since}}.\n');
-  put('People/Bob.md', '# Bob\n\nBob is an engineer.\n');
-  put('People/Eve.md', 'Eve is an outsider.\n');
-  put('Overview.md', '# Overview\n\nSee [[Alice]] and [[People/Bob]].\n');
-  put('.obsidian/app.json', '{}');
-  return dir;
+  return folder({
+    'People/Alice.md': '---\ntype: Person\n---\nAlice is a researcher.\n\nknows:: [[Bob]] {since: 2020}\n-distrusts:: [[Eve]]\n\nShe also reads [[Missing Note]].\n\nSince {{edge: Alice -knows-> Bob . since}}.\n',
+    'People/Bob.md': '# Bob\n\nBob is an engineer.\n',
+    'People/Eve.md': 'Eve is an outsider.\n',
+    'Overview.md': '# Overview\n\nSee [[Alice]] and [[People/Bob]].\n',
+    '.obsidian/app.json': '{}',
+  });
 }
 
 const read = (...p: string[]) => readFileSync(join(...p), 'utf8');

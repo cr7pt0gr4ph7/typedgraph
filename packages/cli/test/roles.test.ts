@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { markerOf } from '@typedgraph/core';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -102,9 +101,8 @@ const SECURITY = { purpose: 'Check limits', select: ['MATCH (c:Constraint) RETUR
 const HIDDEN = 'lat.md/decisions#Decisions#Zebratitle tokens';
 
 function project(roles: unknown, files: Record<string, string> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'tg-roles-'));
+  const root = folder({ ...FILES, '.tg/config.json': JSON.stringify({ roles }), ...files });
   dirs.push(root);
-  write(root, { ...FILES, '.tg/config.json': JSON.stringify({ roles }), ...files });
   return root;
 }
 

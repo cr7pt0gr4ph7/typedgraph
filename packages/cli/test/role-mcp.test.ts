@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -9,7 +8,7 @@ import { type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createRoleMcpServer } from '../src/commands/mcp-server.mjs';
 import { servedRole, type RoleScope } from '../src/role-scope.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 const dirs: string[] = [];
@@ -123,9 +122,8 @@ const SELECT = ['MATCH (c:Constraint) RETURN c', 'MATCH (r:Requirement) RETURN r
 const role = (extra: object = {}) => ({ purpose: 'Review designs', select: SELECT, budget: 4000, ...extra });
 
 function project(reviewer: object = role(), files: Record<string, string> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'tg-role-mcp-'));
+  const root = folder({ ...FILES, '.tg/config.json': JSON.stringify({ sessions: { enabled: true }, roles: { reviewer, quiet: { purpose: 'Hide', exclude: { types: ['Decision'] } } } }), ...files });
   dirs.push(root);
-  write(root, { ...FILES, '.tg/config.json': JSON.stringify({ sessions: { enabled: true }, roles: { reviewer, quiet: { purpose: 'Hide', exclude: { types: ['Decision'] } } } }), ...files });
   return root;
 }
 

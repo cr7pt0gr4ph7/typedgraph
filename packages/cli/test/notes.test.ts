@@ -1,22 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // Built from parts so the repository's own scanner does not read these fixtures as annotations.
 const TG = '@' + 'tg';
 const LAT = '@' + 'lat';
 
 function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-notes-'));
-  const all = { 'lat.md/lat.md': '# Project\n\nDocs for the book.\n', 'Types/code-types.md': '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n', ...files };
-  for (const [rel, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
+  return folder({ 'lat.md/lat.md': '# Project\n\nDocs for the book.\n', 'Types/code-types.md': '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n', ...files });
 }
 
 const CONFIG = JSON.stringify({ notes: ['book/**/*.adoc'] });

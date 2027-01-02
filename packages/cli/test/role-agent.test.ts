@@ -4,15 +4,13 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 function project(files: Record<string, string> = {}, docs = 'lat.md'): string {
-  const root = mkdtempSync(join(tmpdir(), 'tg-guard-'));
-  dirs.push(root);
-  const all: Record<string, string> = {
+  const root = folder({
     [`${docs}/${docs}`]: '# Index\n\nEverything.\n\n- [[decisions]]\n',
     [`${docs}/decisions.md`]: '# Decisions\n\nChoices.\n',
     'src/auth.ts': 'export {};\n',
@@ -28,11 +26,8 @@ function project(files: Record<string, string> = {}, docs = 'lat.md'): string {
       roles: { reviewer: { purpose: 'Review "designs": all of them', select: ['MATCH (n) RETURN n'] }, quiet: { purpose: 'Hide', exclude: { types: ['Decision'] } } },
     }),
     ...files,
-  };
-  for (const [path, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
+  });
+  dirs.push(root);
   return root;
 }
 

@@ -1,22 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { folder, tg as runTg, type TgContext } from './support/tg.js';
 
 const CONFIG = '.tg/config.json';
 const AGENT = (name: string) => `.claude/agents/tg-${name}.md`;
 const ALL = ['reviewer', 'security', 'qa'];
 
-function write(dir: string, files: Record<string, string>): string {
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
-const project = (files: Record<string, string> = {}) => write(mkdtempSync(join(tmpdir(), 'tg-init-roles-')), files);
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 const roles = (dir: string) => (JSON.parse(read(dir, CONFIG)) as { roles?: Record<string, { purpose: string }> }).roles;
 
@@ -38,7 +29,7 @@ async function tg(cwd: string, args: string[], pick?: Record<string, string[]>) 
 // @lat: [[tests/tg-agent#Default roles#New project]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Default roles#New project]] {level: integration}
 it('declares the default roles with an agent each, and the ontology check passes at once', async () => {
-  const dir = project();
+  const dir = folder();
   expect((await tg(dir, ['init', '--agent', 'claude'])).code).toBe(0);
   expect(Object.keys(roles(dir)!)).toEqual(ALL);
   for (const name of ALL) expect(read(dir, AGENT(name))).toContain(`mcp__tg-${name}__*`);
@@ -54,7 +45,7 @@ it('declares the default roles with an agent each, and the ontology check passes
 // @lat: [[tests/tg-agent#Default roles#Roles see typed intent]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Default roles#New project]] {level: integration}
 it('shows each role the intent its job needs', async () => {
-  const dir = project({
+  const dir = folder({
     'lat.md/lat.md': '# Index\n\nAll.\n\n- [[rules]]\n- [[needs]]\n- [[picks]]\n',
     'lat.md/rules.md': '---\ntype: Constraint\n---\n# Rules\n\nRules.\n\n## Limit\n\nOne hour.\n\n- constrains:: [[picks#Tokens]]\n',
     'lat.md/needs.md': '---\ntype: Requirement\n---\n# Needs\n\nNeeds.\n\n## Login\n\nUsers log in.\n',
@@ -81,7 +72,7 @@ it('shows each role the intent its job needs', async () => {
 it('adds nothing unasked to a project with roles, and never changes a declared one', async () => {
   const mine = { purpose: 'Mine', select: ['MATCH (c:Concept) RETURN c'] };
   const text = `${JSON.stringify({ sessions: { enabled: true }, roles: { reviewer: mine } }, null, 2)}\n`;
-  const dir = project({ [CONFIG]: text });
+  const dir = folder({ [CONFIG]: text });
   await tg(dir, ['init', '--agent', 'claude']);
   expect(read(dir, CONFIG)).toBe(text);
   expect(existsSync(join(dir, AGENT('reviewer')))).toBe(false);
@@ -92,7 +83,7 @@ it('adds nothing unasked to a project with roles, and never changes a declared o
   expect((JSON.parse(read(dir, CONFIG)) as { sessions: unknown }).sessions).toEqual({ enabled: true });
   expect(read(dir, AGENT('reviewer'))).toContain('description: Mine');
 
-  const none = project({ [CONFIG]: '{ "roles": {} }\n' });
+  const none = folder({ [CONFIG]: '{ "roles": {} }\n' });
   await tg(none, ['init', '--agent', 'claude']);
   expect(roles(none)).toEqual({});
 });
@@ -101,7 +92,7 @@ it('adds nothing unasked to a project with roles, and never changes a declared o
 // @tg: verifies:: [[openspec:tg-agent-integration#Default roles#Roles checklist]] {level: integration}
 it('offers the default roles as a checklist, ticked only while the project has no roles', async () => {
   const title = 'Roles for agents to add';
-  const dir = project();
+  const dir = folder();
   const first = await tg(dir, ['init', '--agent', 'claude'], { [title]: ['qa'] });
   expect(first.shown[title]).toEqual(ALL.map((id) => ({ id, checked: true })));
   expect(Object.keys(roles(dir)!)).toEqual(['qa']);
@@ -114,18 +105,18 @@ it('offers the default roles as a checklist, ticked only while the project has n
 // @tg: verifies:: [[openspec:tg-agent-integration#Default roles#Left out]] {level: integration}
 it('writes no role with none, --skip roles or no ontology, and rejects an unknown one', async () => {
   for (const args of [['--roles', 'none'], ['--skip', 'roles'], ['--only', 'skills,roles'], ['--dry-run']]) {
-    const dir = project();
+    const dir = folder();
     expect((await tg(dir, ['init', '--agent', 'claude', ...args])).code).toBe(0);
     expect(existsSync(join(dir, CONFIG))).toBe(false);
     expect(existsSync(join(dir, '.claude/agents'))).toBe(false);
   }
-  const asked = await tg(project(), ['init', '--agent', 'claude', '--only', 'roles', '--roles', 'qa']);
+  const asked = await tg(folder(), ['init', '--agent', 'claude', '--only', 'roles', '--roles', 'qa']);
   expect(asked.out).toContain('tg init --only ontology,roles');
   expect(asked.out).not.toContain('already set up');
-  const bad = await tg(project(), ['init', '--roles', 'nobody']);
+  const bad = await tg(folder(), ['init', '--roles', 'nobody']);
   expect(bad.code).toBe(2);
   expect(bad.out).toContain('unknown role "nobody"');
-  const codex = project();
+  const codex = folder();
   await tg(codex, ['init', '--agent', 'codex']);
   expect(Object.keys(roles(codex)!)).toEqual(ALL);
   expect(existsSync(join(codex, '.claude'))).toBe(false);
@@ -134,11 +125,11 @@ it('writes no role with none, --skip roles or no ontology, and rejects an unknow
 // @lat: [[tests/tg-agent#Default roles#Files of the project kept]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Default roles#Files of the project kept]] {level: integration}
 it('keeps an edited agent file and a config it cannot read', async () => {
-  const dir = project({ [AGENT('qa')]: 'mine\n' });
+  const dir = folder({ [AGENT('qa')]: 'mine\n' });
   const r = await tg(dir, ['init', '--agent', 'claude']);
   expect(read(dir, AGENT('qa'))).toBe('mine\n');
   expect(r.out).toContain(`${AGENT('qa')} was not written by tg`);
-  const broken = project({ [CONFIG]: '{ nope' });
+  const broken = folder({ [CONFIG]: '{ nope' });
   const b = await tg(broken, ['init', '--agent', 'claude', '--roles', 'qa']);
   expect(read(broken, CONFIG)).toBe('{ nope');
   expect(existsSync(join(broken, AGENT('qa')))).toBe(false);

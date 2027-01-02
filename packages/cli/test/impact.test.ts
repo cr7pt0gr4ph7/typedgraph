@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -130,9 +130,8 @@ it('refreshes a session', () => {});
 
 /** A git repository on `main` holding the fixture project, committed. */
 function repo(extra: Record<string, string> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-impact-'));
+  const dir = folder({ ...FILES, ...extra });
   dirs.push(dir);
-  write(dir, { ...FILES, ...extra });
   commitAll(dir);
   return dir;
 }

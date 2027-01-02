@@ -1,22 +1,19 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHUNKER_VERSION, DEFAULT_MIN_SIMILARITY, vectorRank, type SearchDoc } from '@typedgraph/core';
 import { expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { minSimilarity } from '../src/embed.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-search-'));
-  mkdirSync(join(dir, 'lat.md'));
-  const put = (p: string, t: string) => writeFileSync(join(dir, 'lat.md', p), t);
-  put('lat.md', '# Lat\n\nIndex.\n\n- [[syntax]] — s\n- [[notes]] — n\n- [[access]] — a\n');
-  put('syntax.md', '# Edge Syntax\n\nHow typed edges are written in notes.\n');
-  put('notes.md', '# Notes\n\nGeneral notes.\n\n## Misc\n\nThis body mentions edge syntax once in passing.\n');
-  put('access.md', '# Access\n\nHow people sign in with credentials.\n');
-  return dir;
+  return folder({
+    'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[syntax]] — s\n- [[notes]] — n\n- [[access]] — a\n',
+    'lat.md/syntax.md': '# Edge Syntax\n\nHow typed edges are written in notes.\n',
+    'lat.md/notes.md': '# Notes\n\nGeneral notes.\n\n## Misc\n\nThis body mentions edge syntax once in passing.\n',
+    'lat.md/access.md': '# Access\n\nHow people sign in with credentials.\n',
+  });
 }
 
 /** A fake embedding service: concepts become dimensions, so "login" is near "sign in". */
@@ -157,15 +154,13 @@ it('embeds everything again when the vector file does not have the length the ca
 
 /** Sections that share words with identifier queries without containing the identifiers. */
 function identProject(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-search-ident-'));
-  mkdirSync(join(dir, 'lat.md'));
-  const put = (p: string, t: string) => writeFileSync(join(dir, 'lat.md', p), t);
-  put('lat.md', '# Lat\n\nIndex.\n\n- [[mirror]] — m\n- [[diff]] — d\n- [[ranking]] — r\n- [[paths]] — p\n');
-  put('mirror.md', '# Mirror\n\nKeeps the store in step with the vault.\n\n## Sync\n\nEach run calls `diffMirror` and applies the result.\n');
-  put('diff.md', '# Diff Mirror\n\nA diff of the mirror, diff by diff, mirror by mirror.\n');
-  put('ranking.md', '# Ranking\n\nThe ranking lives in `packages/core/src/latmd/search.ts`.\n');
-  put('paths.md', '# Packages Core Src Search\n\nPackages, core, src, latmd and search: search the packages in core src for latmd.\n');
-  return dir;
+  return folder({
+    'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[mirror]] — m\n- [[diff]] — d\n- [[ranking]] — r\n- [[paths]] — p\n',
+    'lat.md/mirror.md': '# Mirror\n\nKeeps the store in step with the vault.\n\n## Sync\n\nEach run calls `diffMirror` and applies the result.\n',
+    'lat.md/diff.md': '# Diff Mirror\n\nA diff of the mirror, diff by diff, mirror by mirror.\n',
+    'lat.md/ranking.md': '# Ranking\n\nThe ranking lives in `packages/core/src/latmd/search.ts`.\n',
+    'lat.md/paths.md': '# Packages Core Src Search\n\nPackages, core, src, latmd and search: search the packages in core src for latmd.\n',
+  });
 }
 
 type Hit = { id: string; tier: string; ranks: { lexical?: number; vector?: number }; similarity?: number };
@@ -243,11 +238,10 @@ it('reports tier, per-list ranks and similarity in JSON output', async () => {
 
 /** A project whose one notes file holds the given sections, by title. */
 function sectionsProject(sections: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-search-chunks-'));
-  mkdirSync(join(dir, 'lat.md'));
-  writeFileSync(join(dir, 'lat.md', 'lat.md'), '# Lat\n\nIndex.\n\n- [[long]] — l\n');
-  writeFileSync(join(dir, 'lat.md', 'long.md'), `# Long\n\nLong sections.\n${Object.entries(sections).map(([t, b]) => `\n## ${t}\n\n${b}\n`).join('')}`);
-  return dir;
+  return folder({
+    'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[long]] — l\n',
+    'lat.md/long.md': `# Long\n\nLong sections.\n${Object.entries(sections).map(([t, b]) => `\n## ${t}\n\n${b}\n`).join('')}`,
+  });
 }
 
 /** Paragraphs of about 300 characters, each with its own number. */

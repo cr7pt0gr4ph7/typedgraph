@@ -9,14 +9,13 @@ import { expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-agent-'));
-  mkdirSync(join(dir, 'lat.md'));
-  writeFileSync(join(dir, 'lat.md', 'lat.md'), '# Lat\n\nIndex.\n\n- [[auth]] — auth\n');
-  writeFileSync(join(dir, 'lat.md', 'auth.md'), '# Auth\n\nHow login works.\n\n## Login\n\nCredentials are checked; see [[auth#Tokens]].\n\n## Tokens\n\nTokens expire.\n');
-  return dir;
+  return folder({
+    'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[auth]] — auth\n',
+    'lat.md/auth.md': '# Auth\n\nHow login works.\n\n## Login\n\nCredentials are checked; see [[auth#Tokens]].\n\n## Tokens\n\nTokens expire.\n',
+  });
 }
 
 const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');

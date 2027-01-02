@@ -1,13 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scanAnnotations, SpecIndex } from '@typedgraph/core';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 
@@ -53,13 +51,7 @@ The system SHALL ask for a second factor.
 `;
 
 function project(files: Record<string, string>): string {
-  const root = mkdtempSync(join(tmpdir(), 'tg-trace-'));
-  const all: Record<string, string> = { 'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[auth]] — auth\n', 'lat.md/auth.md': '# Auth\n\nHow login works.\n', 'Types/code-types.md': '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n', ...files };
-  for (const [p, t] of Object.entries(all)) {
-    mkdirSync(dirname(join(root, p)), { recursive: true });
-    writeFileSync(join(root, p), t);
-  }
-  return root;
+  return folder({ 'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[auth]] — auth\n', 'lat.md/auth.md': '# Auth\n\nHow login works.\n', 'Types/code-types.md': '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n', ...files });
 }
 
 const withSpecs = (extra: Record<string, string> = {}) => project({ 'openspec/specs/auth/spec.md': AUTH_SPEC, ...extra });

@@ -9,7 +9,7 @@ import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { handleOf, reviewSchema, type Review } from '../src/review.mjs';
 import { REVIEW_MARKER } from '../src/review-format.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -140,9 +140,7 @@ it('refreshes', () => {});
 
 /** A repository with the project committed on `main`, checked out on a `feature` branch. */
 function repo(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-review-'));
-  dirs.push(dir);
-  write(dir, {
+  const dir = folder({
     'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n- [[people]]\n- [[agents]]\n',
     'lat.md/decisions.md': DECISIONS,
     'lat.md/people.md': PEOPLE,
@@ -152,6 +150,7 @@ function repo(): string {
     'src/token.ts': TOKEN_TS,
     'test/token.test.ts': TOKEN_TEST,
   });
+  dirs.push(dir);
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.email', 'test@example.com');
   git(dir, 'config', 'user.name', 'Test');

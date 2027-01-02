@@ -1,5 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';
@@ -7,7 +6,7 @@ import { Graph, schemasFromGraph, splitFrontmatter, validateSchemas, type NoteIn
 import '../src/commands/index.mjs';
 import { moveToCore } from '../src/core-ontology.mjs';
 import { SPEC_IDS, specOntology } from '../src/specs.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const TEMPLATES = join(__dirname, '../templates/ontology');
 const GALLERY = join(__dirname, '../../../ontologies');
@@ -15,10 +14,7 @@ const GALLERY = join(__dirname, '../../../ontologies');
 const OLD_CODE_TYPES = readFileSync(join(__dirname, 'fixtures/ontology-0.29/code-types.md'), 'utf8');
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-compose-'));
-  mkdirSync(join(dir, 'lat.md'));
-  writeFileSync(join(dir, 'lat.md', 'lat.md'), '# Project\n\nIndex.\n');
-  return dir;
+  return folder({ 'lat.md/lat.md': '# Project\n\nIndex.\n' });
 }
 
 const note = (path: string, text: string): NoteInput => {

@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { servedRole } from '../src/role-scope.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const AT = '@' + 'tg:';
 const TYPES = `---
@@ -41,12 +40,7 @@ const SITE: Record<string, string> = {
 };
 
 function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-mdx-code-'));
-  for (const [rel, text] of Object.entries({ ...SITE, ...files })) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
+  return folder({ ...SITE, ...files });
 }
 
 const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', '--code', 'annotated', query] })).out) as { rows: unknown[][] }).rows;

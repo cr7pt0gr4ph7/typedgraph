@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // Split so tg check on this repository does not read fixtures as annotations.
 const LAT = '@' + 'lat:';
@@ -14,14 +14,9 @@ const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd:
 
 /** A committed lat.md project. */
 function latProject(files: Record<string, string>, commit = true): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-migrate-'));
   // The index lists every top-level file and folder, as tg check requires.
   const entries = new Set(Object.keys(files).filter((p) => p.startsWith('lat.md/')).map((p) => p.slice(7).split('/')[0]!.replace(/\.md$/, '')));
-  const all: Record<string, string> = { 'lat.md/lat.md': `# Lat\n\nIndex.\n\n${[...entries].map((e) => `- [[${e}]] — ${e}`).join('\n')}\n`, ...files };
-  for (const [rel, text] of Object.entries(all)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
+  const dir = folder({ 'lat.md/lat.md': `# Lat\n\nIndex.\n\n${[...entries].map((e) => `- [[${e}]] — ${e}`).join('\n')}\n`, ...files });
   if (commit) {
     git(dir, 'init', '-q');
     git(dir, 'config', 'user.email', 't@example.com');

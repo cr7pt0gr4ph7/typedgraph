@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -15,7 +15,7 @@ import { Project } from '../src/project.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 
@@ -127,9 +127,7 @@ function write(dir: string, files: Record<string, string>): void {
 }
 
 async function project(opts: { team?: boolean; extra?: Record<string, string> } = {}): Promise<string> {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-context-'));
-  dirs.push(dir);
-  write(dir, {
+  const dir = folder({
     'lat.md/decisions.md': DECISIONS,
     'lat.md/constraints.md': CONSTRAINTS,
     'lat.md/team.md': '---\ntype: Member\n---\n# Team\n\nPeople.\n\n## Dana\n\nOwns sign-in.\n',
@@ -141,6 +139,7 @@ async function project(opts: { team?: boolean; extra?: Record<string, string> } 
     'test/token.test.ts': `import { it } from 'vitest';\n\n// ${TG} verifies:: [[openspec:auth#Token expiry#Expired token]]\nit('rejects expired tokens', () => {});\n`,
     ...(opts.extra ?? {}),
   });
+  dirs.push(dir);
   if (opts.team) write(dir, { 'Types/team-types.md': (await tg({ cwd: dir, args: ['gen', 'team-types.md'] })).out });
   return dir;
 }

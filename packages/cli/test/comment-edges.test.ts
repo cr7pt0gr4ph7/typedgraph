@@ -1,10 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { withoutTgComments } from '@typedgraph/core';
 import { afterEach, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const BASE: Record<string, string> = {
   'lat.md/lat.md': '# Project\n\nDocs.\n\n- [[decisions]] — decisions\n',
@@ -19,12 +18,8 @@ afterEach(() => {
 });
 
 function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-comment-edges-'));
+  const dir = folder({ ...BASE, ...files });
   dirs.push(dir);
-  for (const [rel, text] of Object.entries({ ...BASE, ...files })) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
   return dir;
 }
 

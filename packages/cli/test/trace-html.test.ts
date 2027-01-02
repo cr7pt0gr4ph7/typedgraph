@@ -1,10 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TRACE_MARKER } from '../src/trace-html.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // jsdom ships no types, and the CLI is typechecked without the DOM library.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,8 +33,7 @@ The system SHALL end the session.
 `;
 
 function project(files: Record<string, string> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'tg-trace-html-'));
-  const all: Record<string, string> = {
+  return folder({
     'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[auth]] — auth\n',
     'lat.md/auth.md': '---\nopenspec: [auth]\n---\n# Auth\n\nHow login works.\n',
     'openspec/specs/auth/spec.md': AUTH,
@@ -43,12 +41,7 @@ function project(files: Record<string, string> = {}): string {
     'src/auth.ts': `// ${TG} implements:: [[openspec:auth#Login]]\nexport function login() {}\n`,
     'test/auth.test.ts': `// ${TG} verifies:: [[openspec:auth#Login#Valid password]]\nit('logs in', () => {});\n`,
     ...files,
-  };
-  for (const [p, t] of Object.entries(all)) {
-    mkdirSync(dirname(join(root, p)), { recursive: true });
-    writeFileSync(join(root, p), t);
-  }
-  return root;
+  });
 }
 
 const read = (dir: string): Record<string, string> => Object.fromEntries(readdirSync(dir).sort().map((f) => [f, readFileSync(join(dir, f), 'utf8')]));

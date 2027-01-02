@@ -1,11 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { apply, parseResult, refreshPatch } from '../src/dashboard.mjs';
 import { newDrawing, readDrawing } from '../src/drawing.mjs';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -14,11 +13,11 @@ afterEach(() => {
 
 const QUERY = 'MATCH (a)-[r:motivated_by]->(b) RETURN a, r, b';
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-dashboard-'));
+  const dir = folder({
+    'lat.md/lat.md': '# Index\n\nIndex.\n\n- [[dec]] — decisions\n',
+    'lat.md/dec.md': '# Dec\n\nDecisions.\n\n## Short tokens\n\nShort.\n\n- motivated_by:: [[dec#Limit]]\n\n## Limit\n\nLimit.\n',
+  });
   dirs.push(dir);
-  mkdirSync(join(dir, 'lat.md'));
-  writeFileSync(join(dir, 'lat.md/lat.md'), '# Index\n\nIndex.\n\n- [[dec]] — decisions\n');
-  writeFileSync(join(dir, 'lat.md/dec.md'), '# Dec\n\nDecisions.\n\n## Short tokens\n\nShort.\n\n- motivated_by:: [[dec#Limit]]\n\n## Limit\n\nLimit.\n');
   return dir;
 }
 const boxes = (path: string) => readDrawing(readFileSync(path, 'utf8')).scene.elements.filter((e) => !e.isDeleted && e.type === 'rectangle');

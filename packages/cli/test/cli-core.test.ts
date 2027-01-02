@@ -10,9 +10,10 @@ import { globalRegistry } from '../src/cli/registry.mjs';
 import { help } from '../src/commands/help.mjs';
 import { allowClosedPipe } from '../src/closed-pipe.mjs';
 import '../src/commands/index.mjs';
+import { folder } from './support/tg.js';
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-'));
+  const dir = folder();
   mkdirSync(join(dir, 'lat.md'));
   mkdirSync(join(dir, 'src', 'auth'), { recursive: true });
   return dir;

@@ -1,12 +1,12 @@
-import { mkdirSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { commands, run, type Command, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { folder } from './support/tg.js';
 
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-json-'));
+  const dir = folder();
   mkdirSync(join(dir, 'lat.md'));
   return dir;
 }
