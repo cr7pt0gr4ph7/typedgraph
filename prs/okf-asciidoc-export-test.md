@@ -2,6 +2,7 @@
 title: test(cli): cover AsciiDoc notes in the OKF export and check
 head: claude/okf-asciidoc-export-test
 base: main
+pr: 108
 ---
 Adds a command-level test for how `tg export <out> --format okf` treats `.adoc` notes. Nothing changes for users: 0.49.0 already behaves this way.
 
