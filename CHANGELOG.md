@@ -7,6 +7,8 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.
+- **Symbols that links to code did not find.** `[[file#name]]` now finds destructured constants and `const enum` in TypeScript and JavaScript, Python names assigned together (`a, b = …`), Rust `macro_rules!`, C variables and C functions with their body on one line.
+- **Line ranges of symbols.** Code without semicolons, Go `const` and `var`, Python functions with parameters on lines of their own, generic classes such as `Cache<K extends {}>` and C macros over several lines now end where the declaration ends. Before, the range was cut short or reached into the next declaration.
 
 ## 0.49.0 — 2027-01-02
 

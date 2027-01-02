@@ -76,7 +76,6 @@ cases:
       - { name: after, kind: function, lines: 2 }
 
   - name: macro definition
-    gap: macro_rules! has no finder
     source: |
       macro_rules! square {
           ($x:expr) => { $x * $x };

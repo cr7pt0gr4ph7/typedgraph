@@ -67,7 +67,6 @@ cases:
       gone: uncertain
 
   - name: parameters over several lines
-    gap: a closing bracket at the indentation of def ends the function
     source: |
       def connect(
           host,
@@ -77,9 +76,36 @@ cases:
       - { name: connect, kind: function, lines: 1-4 }
 
   - name: several names in one assignment
-    gap: the finder only reads a single name before the equals sign
     source: |
       a, b = 1, 2
     symbols:
       - { name: a, kind: variable, lines: 1 }
       - { name: b, kind: variable, lines: 1 }
+
+  - name: values over several lines
+    source: |
+      NAMES = [
+          "a",
+      ]
+      TEXT = """
+      x = 1
+      """
+      run(
+      debug=True,
+      )
+      first, *others = NAMES
+    symbols:
+      - { name: NAMES, kind: variable, lines: 1-3 }
+      - { name: TEXT, kind: variable, lines: 4-6 }
+      - { name: first, kind: variable, lines: 10 }
+      - { name: others, kind: variable, lines: 10 }
+
+  - name: unclosed bracket
+    source: |
+      x = (
+      def f(): pass
+    symbols:
+      - { name: x, kind: variable, lines: 1-3 }
+    reliable: false
+    lookup:
+      f: uncertain

@@ -172,7 +172,6 @@ cases:
       gone: absent
 
   - name: destructured constants
-    gap: the finder only reads a plain name after const, let and var
     source: |
       export const { a, b } = load();
     symbols:
@@ -180,7 +179,6 @@ cases:
       - { name: b, kind: const, lines: 1 }
 
   - name: const enum
-    gap: read as a constant named "enum"
     source: |
       const enum Color {
         Red,
@@ -189,7 +187,6 @@ cases:
       - { name: Color, kind: enum, lines: 1-3 }
 
   - name: value over several lines without a semicolon
-    gap: a value without braces or a semicolon ends on its first line
     source: |
       const list = [
         1,
@@ -198,7 +195,6 @@ cases:
       - { name: list, kind: const, lines: 1-3 }
 
   - name: no semicolon before the next declaration
-    gap: without a semicolon the range reaches into the next declaration
     source: |
       const first = 1
       function second() {
@@ -206,3 +202,77 @@ cases:
     symbols:
       - { name: first, kind: const, lines: 1 }
       - { name: second, kind: function, lines: 2-3 }
+
+  - name: values that go on after a line break
+    source: |
+      const total = first
+        + second
+      const chain = list
+        .map((x) => x)
+        // and then
+        .filter(Boolean)
+      type Id =
+        | string
+        | number
+      const pick = (x: unknown) =>
+        x as string
+      const re = /x/
+      const text = `
+      ${total}
+      `
+      last()
+    symbols:
+      - { name: total, kind: const, lines: 1-2 }
+      - { name: chain, kind: const, lines: 3-6 }
+      - { name: Id, kind: type, lines: 7-9 }
+      - { name: pick, kind: const, lines: 10-11 }
+      - { name: re, kind: const, lines: 12 }
+      - { name: text, kind: const, lines: 13-15 }
+
+  - name: nested destructuring over several lines
+    source: |
+      const {
+        a,
+        b: { c = [1, 2], ...rest },
+        'd-e': d,
+      } = load();
+      var [first, , third = 3] = list;
+    symbols:
+      - { name: a, kind: const, lines: 1-5 }
+      - { name: c, kind: const, lines: 1-5 }
+      - { name: rest, kind: const, lines: 1-5 }
+      - { name: d, kind: const, lines: 1-5 }
+      - { name: first, kind: variable, lines: 6 }
+      - { name: third, kind: variable, lines: 6 }
+
+  - name: braces before the body
+    source: |
+      class Cache<K extends {}, V = {}>
+        extends Map<K, V>
+      {
+        get(): { value: V } {
+          return this.v;
+        }
+      }
+      function open(): { port: number } {
+        return { port: 1 };
+      }
+    symbols:
+      - { name: Cache, kind: class, lines: 1-7 }
+      - { name: Cache#get, kind: method, lines: 4-6 }
+      - { name: open, kind: function, lines: 8-10 }
+
+  - name: signatures without a body or semicolon
+    source: |
+      declare class Agent {
+        close(): void
+        reset(): void
+      }
+      declare function stop(): void
+      declare function start(): void
+    symbols:
+      - { name: Agent, kind: class, lines: 1-4 }
+      - { name: Agent#close, kind: method, lines: 2 }
+      - { name: Agent#reset, kind: method, lines: 3 }
+      - { name: stop, kind: function, lines: 5 }
+      - { name: start, kind: function, lines: 6 }

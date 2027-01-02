@@ -103,6 +103,48 @@ function declEnd(doc: Doc, line: number): number {
   return line;
 }
 
+/**
+ * Like `declEnd`, for languages where a line break can end a statement: the line of the `;` outside all brackets, or the
+ * last line before a break after which the statement does not go on. `goesOn` gets the last character before the break,
+ * the text of the line up to it, and the next line that is not blank.
+ */
+function statementEnd(doc: Doc, line: number, goesOn: (last: string, before: string, next: string) => boolean): number {
+  const s = doc.masked;
+  let depth = 0;
+  let raw = false;
+  let at = line;
+  /** Offset and line of the last character that is not blank. */
+  let last = doc.offsets[line]!;
+  let lastLine = line;
+  for (let i = last; i < s.length; i++) {
+    const c = s[i]!;
+    if (c === '\n') {
+      at++;
+      if (raw || depth > 0) continue;
+      let next = at;
+      while (next < doc.lines.length && doc.lines[next]!.trim() === '') next++;
+      if (next === doc.lines.length) return lastLine;
+      if (doc.lines[next]!.trim() === ';') return next;
+      if (!goesOn(s[last]!, s.slice(doc.offsets[lastLine]!, last + 1), doc.lines[next]!.trim())) return lastLine;
+      at = next;
+      i = doc.offsets[next]! - 1;
+      continue;
+    }
+    if (c === ' ' || c === '\t' || c === '\r') continue;
+    if (c === '`') raw = !raw;
+    else if (!raw) {
+      if (c === '(' || c === '[' || c === '{') depth++;
+      else if (c === ')' || c === ']' || c === '}') {
+        // The bracket closes what the statement is in, such as a class body.
+        if (--depth < 0) return lastLine;
+      } else if (c === ';' && depth === 0) return at;
+    }
+    last = i;
+    lastLine = at;
+  }
+  return depth > 0 || raw ? doc.lines.length - 1 : lastLine;
+}
+
 function sig(src: string[], line: number): string {
   return (src[line] ?? '').trim().slice(0, 160);
 }
@@ -135,6 +177,67 @@ const TS_ENUM = /^\s*(?:export\s+)?(?:declare\s+)?(?:const\s+)?enum\s+([A-Za-z_$
 const TS_METHOD = /^\s*(?:(?:public|private|protected|static|readonly|override|abstract|async|declare|get|set|accessor)\s+)*\*?\s*([A-Za-z_$#][\w$]*)\s*(?:<[^()]*>)?\s*\(/;
 const TS_PROP_FN = /^\s*(?:(?:public|private|protected|static|readonly|override|declare|accessor)\s+)*([A-Za-z_$#][\w$]*)\s*(?::[^=]*)?=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*(?::[^=]*)?=>|^\s*(?:(?:public|private|protected|static|readonly)\s+)*([A-Za-z_$#][\w$]*)\s*=\s*(?:async\s+)?function\b/;
 
+const TS_PATTERN = /^\s*(?:export\s+)?(const|let|var)\s*(?=[{[])/;
+
+/** An operator or keyword that needs an operand after it. A `/` may close a regex, a `>` a type argument and a `!` a type assertion. */
+const TS_OPEN_END = /(?:=>|[=,.?:&|^%*<~]|(?:^|[^+])\+|(?:^|[^-])-|(?:^|[^\w$.])(?:extends|keyof|typeof|instanceof|in|of|is|as|satisfies|infer|new|await))$/;
+const TS_VALUE_GOES_ON = /^(?:[.?:=&|^%*/<>,([`]|!=|\+(?!\+)|-(?!-)|(?:in|instanceof|as|satisfies|extends)\b(?!\s*[:=(]))/;
+const TS_HEAD_GOES_ON = /^(?:[>,|&=:]|(?:extends|implements)\b)/;
+
+/** The end of a variable, type or property, whose value may go on after a line break. */
+const valueEnd = (doc: Doc, line: number) => statementEnd(doc, line, (_, before, next) => TS_OPEN_END.test(before) || TS_VALUE_GOES_ON.test(next));
+/** The end of a function, method, class or interface, whose body may be missing or start on a line of its own. */
+const bodyEnd = (doc: Doc, line: number) =>
+  statementEnd(doc, line, (last, before, next) => TS_HEAD_GOES_ON.test(next) || (last !== '}' && (next.startsWith('{') || TS_OPEN_END.test(before))));
+
+/** The parts of `s` between the commas outside all brackets. */
+function splitTopLevel(s: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+    else if (c === ',' && depth === 0) {
+      parts.push(s.slice(from, i));
+      from = i + 1;
+    }
+  }
+  parts.push(s.slice(from));
+  return parts;
+}
+
+/** Offset of the first of `chars` outside all brackets, or -1. */
+function indexTopLevel(s: string, chars: string): number {
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    if (depth === 0 && chars.includes(c)) return i;
+    if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+  }
+  return -1;
+}
+
+/** The names a destructuring pattern binds; `pattern` starts at its opening bracket and may go on after the closing one. */
+function patternNames(pattern: string): string[] {
+  let depth = 0;
+  let end = 0;
+  for (; end < pattern.length; end++) {
+    if ('([{'.includes(pattern[end]!)) depth++;
+    else if (')]}'.includes(pattern[end]!) && --depth === 0) break;
+  }
+  return splitTopLevel(pattern.slice(1, end)).flatMap((part) => {
+    const value = indexTopLevel(part, '=');
+    let target = value === -1 ? part : part.slice(0, value);
+    if (pattern[0] === '{') target = target.slice(indexTopLevel(target, ':') + 1);
+    target = target.trim().replace(/^\.\.\.\s*/, '');
+    if (/^[{[]/.test(target)) return patternNames(target);
+    return /^[A-Za-z_$][\w$]*$/.test(target) ? [target] : [];
+  });
+}
+
 function scanScript(text: string, lang: Lang): ScanResult {
   const { doc, maskedOk } = prepare(text, lang);
   const src = text.split('\n');
@@ -146,9 +249,9 @@ function scanScript(text: string, lang: Lang): ScanResult {
     const l = doc.lines[i]!.trimEnd();
     if (!l) continue;
     let m: RegExpExecArray | null;
-    if ((m = TS_FN.exec(l))) push(m[1]!, 'function', null, i);
+    if ((m = TS_FN.exec(l))) push(m[1]!, 'function', null, i, bodyEnd(doc, i));
     else if ((m = TS_CLASS.exec(l))) {
-      const end = declEnd(doc, i);
+      const end = bodyEnd(doc, i);
       push(m[1]!, 'class', null, i, end);
       sawPartial = partial(i, end) || sawPartial;
       for (let j = i + 1; j <= end; j++) {
@@ -156,40 +259,65 @@ function scanScript(text: string, lang: Lang): ScanResult {
         const ml = doc.lines[j]!.trimEnd();
         if (!ml) continue;
         const mm = TS_METHOD.exec(ml);
-        if (mm && !NOT_METHOD.has(mm[1]!)) push(mm[1]!, 'method', m[1]!, j);
+        if (mm && !NOT_METHOD.has(mm[1]!)) push(mm[1]!, 'method', m[1]!, j, bodyEnd(doc, j));
         else {
           const pf = TS_PROP_FN.exec(ml);
-          if (pf) push((pf[1] ?? pf[2])!, 'method', m[1]!, j);
+          if (pf) push((pf[1] ?? pf[2])!, 'method', m[1]!, j, valueEnd(doc, j));
         }
       }
-    } else if ((m = TS_VAR.exec(l))) push(m[2]!, m[1] === 'var' ? 'variable' : 'const', null, i);
-    else if ((m = TS_IFACE.exec(l))) push(m[1]!, 'interface', null, i);
-    else if ((m = TS_ENUM.exec(l))) push(m[1]!, 'enum', null, i);
-    else if ((m = TS_TYPE.exec(l))) push(m[1]!, 'type', null, i);
+    } else if ((m = TS_ENUM.exec(l))) push(m[1]!, 'enum', null, i); // before TS_VAR, for `const enum`
+    else if ((m = TS_VAR.exec(l))) push(m[2]!, m[1] === 'var' ? 'variable' : 'const', null, i, valueEnd(doc, i));
+    else if ((m = TS_PATTERN.exec(l))) {
+      const end = valueEnd(doc, i);
+      const pattern = doc.masked.slice(doc.offsets[i]! + m[0].length, doc.offsets[end]! + doc.lines[end]!.length);
+      for (const name of patternNames(pattern)) push(name, m[1] === 'var' ? 'variable' : 'const', null, i, end);
+    } else if ((m = TS_IFACE.exec(l))) push(m[1]!, 'interface', null, i, bodyEnd(doc, i));
+    else if ((m = TS_TYPE.exec(l))) push(m[1]!, 'type', null, i, valueEnd(doc, i));
   }
   return { symbols, reliable: maskedOk && doc.balanced && !sawPartial };
 }
 
 // ---- Python ---------------------------------------------------------------
 
+/** `a = 1`, `a: int = 1` and `a, *b = c`, the names also in brackets. */
+const PY_ASSIGN = /^(?:[([]\s*)?(\*?[A-Za-z_]\w*(?:\s*,\s*\*?[A-Za-z_]\w*)*)\s*,?\s*[)\]]?\s*(?::[^=]+)?=(?!=)/;
+
 function scanPython(text: string): ScanResult {
   const m = maskCode(text, 'python');
   const lines = m.text.split('\n');
   const src = text.split('\n');
   const symbols: CodeSymbol[] = [];
+  /** Open brackets and triple quotes at the start of each line; inside them a line goes on with the statement whatever its indentation. */
+  const open: number[] = [];
+  let brackets = 0;
+  let quoted = 0;
+  for (const l of lines) {
+    open.push(brackets + quoted);
+    for (const [c] of l.matchAll(/"""|'''|[()[\]{}]/g)) {
+      if (c.length === 3) quoted = 1 - quoted;
+      else if (c === '(' || c === '[' || c === '{') brackets++;
+      else if (brackets > 0) brackets--;
+    }
+  }
   const indentOf = (l: string) => l.length - l.trimStart().length;
   const endOf = (from: number, indent: number): number => {
     let end = from;
     for (let j = from + 1; j < lines.length; j++) {
       if (lines[j]!.trim() === '') continue;
-      if (indentOf(lines[j]!) <= indent) break;
+      if (open[j] === 0 && indentOf(lines[j]!) <= indent) break;
       end = j;
     }
+    return end;
+  };
+  const valueEndOf = (from: number): number => {
+    let end = from;
+    while (end + 1 < lines.length && open[end + 1]! > 0) end++;
     return end;
   };
   const add = (name: string, kind: SymbolKind, parent: string | null, i: number, end: number) =>
     symbols.push({ name, kind, parent, startLine: i + 1, endLine: end + 1, signature: sig(src, i) });
   for (let i = 0; i < lines.length; i++) {
+    if (open[i]! > 0) continue;
     const l = lines[i]!;
     let mm: RegExpExecArray | null;
     if ((mm = /^(?:async\s+)?def\s+([A-Za-z_]\w*)/.exec(l))) add(mm[1]!, 'function', null, i, endOf(i, 0));
@@ -198,18 +326,27 @@ function scanPython(text: string): ScanResult {
       add(mm[1]!, 'class', null, i, end);
       let bodyIndent = -1;
       for (let j = i + 1; j <= end; j++) {
-        if (lines[j]!.trim() === '') continue;
+        if (lines[j]!.trim() === '' || open[j]! > 0) continue;
         if (bodyIndent === -1) bodyIndent = indentOf(lines[j]!);
         if (indentOf(lines[j]!) !== bodyIndent) continue;
         const d = /^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)/.exec(lines[j]!);
         if (d) add(d[1]!, 'method', mm[1]!, j, endOf(j, bodyIndent));
       }
-    } else if ((mm = /^([A-Za-z_]\w*)\s*(?::[^=]+)?=(?!=)/.exec(l))) add(mm[1]!, 'variable', null, i, i);
+    } else if ((mm = PY_ASSIGN.exec(l))) {
+      for (const name of mm[1]!.match(/\w+/g)!) add(name, 'variable', null, i, valueEndOf(i));
+    }
   }
-  return { symbols, reliable: m.ok };
+  return { symbols, reliable: m.ok && brackets === 0 };
 }
 
 // ---- Go -------------------------------------------------------------------
+
+/** The kind of a type from its name and what follows, such as `Stack[T any] struct {`; `[4]struct {` is an array. */
+function goTypeKind(spec: string): SymbolKind {
+  return (/^\w+\s*(?:\[\w+(?:\s*,\s*\w+)*\s+(?:[^[\]]|\[[^\]]*\])+\])?\s*(struct|interface)\b/.exec(spec)?.[1] as 'struct' | 'interface' | undefined) ?? 'type';
+}
+/** Go ends a statement at a line break unless an operator, a comma or a dot comes before it. */
+const goEnd = (doc: Doc, line: number) => statementEnd(doc, line, (_, before) => /(?:[*/%&|^<>=!,.:]|(?:^|[^+])\+|(?:^|[^-])-)$/.test(before));
 
 function scanGo(text: string): ScanResult {
   const { doc, maskedOk } = prepare(text, 'go');
@@ -225,14 +362,19 @@ function scanGo(text: string): ScanResult {
         group = null;
         continue;
       }
-      if ((m = /^\s*([A-Za-z_]\w*)/.exec(l)) && !/^\s*\/\//.test(l)) push(m[1]!, group === 'type' ? 'type' : 'const', null, i, i);
+      const entry = l.trim();
+      if ((m = /^([A-Za-z_]\w*)/.exec(entry))) {
+        const end = goEnd(doc, i);
+        push(m[1]!, group === 'type' ? goTypeKind(entry) : 'const', null, i, end);
+        i = end;
+      }
       continue;
     }
-    if ((m = /^func\s*\(\s*(?:[A-Za-z_]\w*\s+)?\*?\s*([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*\)\s*([A-Za-z_]\w*)/.exec(l))) push(m[2]!, 'method', m[1]!, i);
-    else if ((m = /^func\s+([A-Za-z_]\w*)/.exec(l))) push(m[1]!, 'function', null, i);
-    else if ((m = /^type\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(struct|interface)?/.exec(l))) push(m[1]!, m[2] === 'struct' ? 'struct' : m[2] === 'interface' ? 'interface' : 'type', null, i);
+    if ((m = /^func\s*\(\s*(?:[A-Za-z_]\w*\s+)?\*?\s*([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*\)\s*([A-Za-z_]\w*)/.exec(l))) push(m[2]!, 'method', m[1]!, i, goEnd(doc, i));
+    else if ((m = /^func\s+([A-Za-z_]\w*)/.exec(l))) push(m[1]!, 'function', null, i, goEnd(doc, i));
+    else if ((m = /^type\s+([A-Za-z_]\w*)/.exec(l))) push(m[1]!, goTypeKind(l.replace(/^type\s+/, '')), null, i, goEnd(doc, i));
     else if (/^(const|var|type)\s*\(\s*$/.test(l)) group = /^(\w+)/.exec(l)![1] as 'const' | 'var' | 'type';
-    else if ((m = /^(const|var)\s+([A-Za-z_]\w*)/.exec(l))) push(m[2]!, 'const', null, i);
+    else if ((m = /^(const|var)\s+([A-Za-z_]\w*)/.exec(l))) push(m[2]!, 'const', null, i, goEnd(doc, i));
   }
   return { symbols, reliable: maskedOk && doc.balanced };
 }
@@ -264,7 +406,8 @@ function scanRust(text: string): ScanResult {
         const f = RS_FN.exec(doc.lines[j]!);
         if (f) push(f[1]!, 'method', parent, j);
       }
-    } else if ((m = RS_ITEM.exec(l))) {
+    } else if ((m = /^\s*macro_rules\s*!\s*([A-Za-z_]\w*)/.exec(l))) push(m[1]!, 'macro', null, i);
+    else if ((m = RS_ITEM.exec(l))) {
       const kind = RS_KIND[m[1]!]!;
       const end = declEnd(doc, i);
       push(m[2]!, kind, null, i, end);
@@ -283,7 +426,43 @@ function scanRust(text: string): ScanResult {
 
 // ---- C --------------------------------------------------------------------
 
-const C_NOT_FN = new Set(['if', 'for', 'while', 'switch', 'return', 'sizeof', 'else', 'do', 'defined']);
+/** A type before `(` starts a function pointer, such as `static int (*handler)(void)`. */
+const C_NOT_FN = new Set(['if', 'for', 'while', 'switch', 'return', 'sizeof', 'else', 'do', 'defined', 'void', 'char', 'short', 'int', 'long', 'float', 'double', 'signed', 'unsigned']);
+const C_FN = /^\s*[A-Za-z_][\w\s*]*?[\s*]([A-Za-z_]\w*)\s*\(/;
+/** What is no variable: declarations without a definition, as for prototypes, and the C++ found in headers. */
+const C_NOT_VAR = /\b(?:extern|typedef)\b|^(?:return|goto|using|namespace|class|template|typename|friend)\b|^(?:(?:static|const|volatile)\s+)*(?:struct|union|enum)\s+\w+$/;
+const C_MAX_HEAD = 4000;
+
+/** The names of the variables in the declaration starting on `line`, or none when it is something else. */
+function cVariables(doc: Doc, line: number): string[] {
+  const from = doc.offsets[line]!;
+  const s = doc.masked.slice(from, from + C_MAX_HEAD);
+  const stop = indexTopLevel(s, '=;,{');
+  if (stop === -1 || s[stop] === '{') return [];
+  const clean = (text: string) => text.replace(/__attribute__\s*\(\(.*?\)\)/gs, ' ').replace(/\s+/g, ' ').trim();
+  const head = clean(s.slice(0, stop));
+  if (C_NOT_VAR.test(head)) return [];
+  const first = /^[A-Za-z_][\w *]*[ *]([A-Za-z_]\w*) ?(?:\[[^\]]*\] ?)*$/.exec(head) ?? /^[A-Za-z_][\w *]*\( ?\*[ *]*([A-Za-z_]\w*) ?(?:\[[^\]]*\] ?)*\) ?\(/.exec(head);
+  if (!first || C_NOT_FN.has(first[1]!)) return [];
+  const rest = doc.masked.slice(from + stop);
+  const end = indexTopLevel(rest, ';');
+  const others = splitTopLevel(rest.slice(0, Math.max(end, 0))).slice(1).map((part) => /^[ *]*([A-Za-z_]\w*) ?(?:\[|=|$)/.exec(clean(part))?.[1]);
+  return [first[1]!, ...others.filter((name) => name !== undefined)];
+}
+
+/** The line where the brackets opened on `line` close, so that parameters on lines of their own are not read as declarations. */
+function parensEnd(doc: Doc, line: number): number {
+  let parens = 0;
+  for (let j = line; j < doc.lines.length; j++) {
+    for (const c of doc.lines[j]!) {
+      if (c === '(') parens++;
+      else if (c === ')') parens--;
+      else if (c === ';' || c === '{') return j;
+    }
+    if (parens <= 0) return j;
+  }
+  return line;
+}
 
 function scanC(text: string): ScanResult {
   const { doc, maskedOk } = prepare(text, 'c');
@@ -295,9 +474,13 @@ function scanC(text: string): ScanResult {
     let m: RegExpExecArray | null;
     if (doc.depth[i] === 0) {
       if ((m = /^\s*#\s*define\s+([A-Za-z_]\w*)/.exec(l))) {
-        push(m[1]!, 'macro', null, i, i);
+        let end = i;
+        while (end + 1 < doc.lines.length && /\\\s*$/.test(doc.lines[end]!)) end++;
+        push(m[1]!, 'macro', null, i, end);
+        i = end;
         continue;
       }
+      if (/^\s*(?:#|$)/.test(l)) continue;
       if ((m = /^\s*(?:typedef\s+)?(struct|union|enum)\s+([A-Za-z_]\w*)\s*(?:\{|$)/.exec(l))) {
         const end = declEnd(doc, i);
         const isEnum = m[1] === 'enum';
@@ -322,13 +505,27 @@ function scanC(text: string): ScanResult {
         if (close) push(close[1]!, 'type', null, i, end);
         continue;
       }
-      if ((m = /^\s*(?:(?:static|inline|extern|const|unsigned|signed|struct|enum|union|volatile|register)\s+)*[A-Za-z_][\w\s*]*?[\s*]([A-Za-z_]\w*)\s*\([^;{}]*(?:\)\s*)?\{?\s*$/.exec(l)) && !C_NOT_FN.has(m[1]!)) {
-        const end = declEnd(doc, i);
-        const body = doc.masked.slice(doc.offsets[i], doc.offsets[end]! + (doc.lines[end]?.length ?? 0));
-        if (body.includes('{') && !/^\s*\w[\w\s*]*\(.*\)\s*;\s*$/.test(l)) push(m[1]!, 'function', null, i, end);
+      if (/^\s*typedef\b/.test(l)) {
+        i = parensEnd(doc, i);
+        continue;
       }
-    } else if (doc.depth[i] === 1 && /^\s*\}\s*([A-Za-z_]\w*)\s*;/.test(l)) {
-      // `typedef struct { ... } Name;` closing line is handled when the opener is found.
+      if ((m = C_FN.exec(l)) && !C_NOT_FN.has(m[1]!)) {
+        const end = declEnd(doc, i);
+        const from = doc.offsets[i]!;
+        const body = doc.masked.slice(from, doc.offsets[end]! + doc.lines[end]!.length);
+        const stop = indexTopLevel(body, ';{=');
+        // After a macro call without a semicolon, the brace belongs to a later declaration.
+        if (body[stop] === '{' && /#|\b(?:struct|union|enum|typedef)\b/.test(body.slice(body.lastIndexOf(')', stop), stop))) i = parensEnd(doc, i);
+        else {
+          if (body[stop] === '{') push(m[1]!, 'function', null, i, end);
+          if (stop !== -1) i = end;
+        }
+        continue;
+      }
+      const variables = cVariables(doc, i);
+      const end = variables.length ? statementEnd(doc, i, () => true) : parensEnd(doc, i);
+      for (const name of variables) push(name, 'variable', null, i, end);
+      i = end;
     }
   }
   return { symbols, reliable: maskedOk && doc.balanced && !sawPartial };
