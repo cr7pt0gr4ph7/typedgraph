@@ -61,7 +61,7 @@ describe('HTML report', () => {
   // @tg: verifies:: [[openspec:tg-trace#HTML report#Site written]]
   it('writes an index, the gaps, a page per capability and the JSON, with links to the code', async () => {
     const root = project();
-    const r = await tg(root, ['trace', '--html', 'out', ...REPO, '--title', 'My & trace']);
+    const r = await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO, '--title', 'My & trace'] });
     expect(r).toMatchObject({ code: 0, err: '' });
     const site = read(join(root, 'out'));
     expect(Object.keys(site)).toEqual([TRACE_MARKER, 'capability-auth.html', 'capability-billing.html', 'gaps.html', 'index.html', 'trace.json']);
@@ -82,7 +82,7 @@ describe('HTML report', () => {
         if (anchor) expect(dom(site[page!]!).getElementById(anchor)).not.toBeNull();
       }
     }
-    expect(JSON.parse(site['trace.json']!)).toEqual(JSON.parse((await tg(root, ['trace', '--json'])).out));
+    expect(JSON.parse(site['trace.json']!)).toEqual(JSON.parse((await tg({ cwd: root, args: ['trace', '--json'] })).out));
   });
 
   // @tg: verifies:: [[tests/tg-trace#HTML report#Same bytes]] {level: unit}
@@ -90,11 +90,11 @@ describe('HTML report', () => {
   // @tg: verifies:: [[openspec:tg-trace#HTML report#Same bytes]]
   it('gives the same bytes again, also when the first report lies in the project', async () => {
     const root = project();
-    await tg(root, ['trace', '--html', 'out', ...REPO]);
+    await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO] });
     const first = read(join(root, 'out'));
-    expect((await tg(root, ['trace', '--html', 'out', ...REPO])).code).toBe(0);
+    expect((await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO] })).code).toBe(0);
     expect(read(join(root, 'out'))).toEqual(first);
-    await tg(root, ['trace', '--html', 'other', ...REPO]);
+    await tg({ cwd: root, args: ['trace', '--html', 'other', ...REPO] });
     expect(read(join(root, 'other'))).toEqual(first);
     // The quoted annotation in the spec is not picked up from the report.
     expect((JSON.parse(first['trace.json']!) as { requirement: { name: string }; implementedBy: unknown[] }[]).find((x) => x.requirement.name === 'Logout')!.implementedBy).toEqual([]);
@@ -105,7 +105,7 @@ describe('HTML report', () => {
   // @tg: verifies:: [[openspec:tg-trace#Safe HTML#Script in a requirement]]
   it('shows markup as text, forbids scripts and links only into the repository', async () => {
     const root = project({ 'src/javascript:alert(1).ts': `// ${TG} implements:: [[openspec:auth#Logout]]\nexport function x() {}\n` });
-    await tg(root, ['trace', '--html', 'out', ...REPO, '--title', '</title><script>alert(2)</script>']);
+    await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO, '--title', '</title><script>alert(2)</script>'] });
     for (const [f, text] of Object.entries(read(join(root, 'out'))).filter(([f]) => f.endsWith('.html'))) {
       const d = dom(text);
       expect(d.querySelectorAll('script, link, img, iframe, b, [onclick], [src]'), f).toHaveLength(0);
@@ -116,7 +116,7 @@ describe('HTML report', () => {
     expect(auth.body.textContent).toContain('<script>alert(1)</script> & "quotes"');
     expect(auth.body.textContent).toContain('Expired <b>token</b>');
     // Without a repository, locations are plain text.
-    await tg(root, ['trace', '--html', 'plain']);
+    await tg({ cwd: root, args: ['trace', '--html', 'plain'] });
     expect(dom(read(join(root, 'plain'))['capability-auth.html']!).querySelectorAll('article a')).toHaveLength(0);
   });
 
@@ -133,7 +133,7 @@ describe('HTML report', () => {
     [['--title', 'x'], '--title needs --html'],
   ])('refuses %j and writes nothing', async (args, message) => {
     const root = project();
-    const r = await tg(root, ['trace', ...args]);
+    const r = await tg({ cwd: root, args: ['trace', ...args] });
     expect(r.code).toBe(2);
     expect(r.err).toContain(message);
     expect(existsSync(join(root, 'out'))).toBe(false);
@@ -145,22 +145,22 @@ describe('HTML report', () => {
   it('refuses a folder it did not write, and in its own replaces only its files', async () => {
     const root = project();
     const before = readdirSync(root).sort();
-    const r = await tg(root, ['trace', '--html', '.']);
+    const r = await tg({ cwd: root, args: ['trace', '--html', '.'] });
     expect(r.code).toBe(2);
     expect(r.err).toContain('is not empty and was not written by tg trace');
     expect(readdirSync(root).sort()).toEqual(before);
     writeFileSync(join(root, 'file'), 'x');
-    expect((await tg(root, ['trace', '--html', 'file'])).code).toBe(2);
+    expect((await tg({ cwd: root, args: ['trace', '--html', 'file'] })).code).toBe(2);
 
     const out = join(root, 'out');
-    await tg(root, ['trace', '--html', 'out']);
+    await tg({ cwd: root, args: ['trace', '--html', 'out'] });
     writeFileSync(join(out, 'notes.txt'), 'mine');
     // Narrowed to one capability, the other page is stale and goes; a file of someone else stays.
-    expect((await tg(root, ['trace', 'auth', '--html', 'out'])).code).toBe(0);
+    expect((await tg({ cwd: root, args: ['trace', 'auth', '--html', 'out'] })).code).toBe(0);
     expect(readdirSync(out).sort()).toEqual([TRACE_MARKER, 'capability-auth.html', 'gaps.html', 'index.html', 'notes.txt', 'trace.json']);
     // A name the report needs that someone else took is not overwritten, also through a link.
     symlinkSync(join(root, 'src/auth.ts'), join(out, 'capability-billing.html'));
-    const taken = await tg(root, ['trace', '--html', 'out']);
+    const taken = await tg({ cwd: root, args: ['trace', '--html', 'out'] });
     expect(taken.code).toBe(2);
     expect(taken.err).toContain('capability-billing.html');
     expect(readFileSync(join(root, 'src/auth.ts'), 'utf8')).toContain('login');
@@ -168,7 +168,7 @@ describe('HTML report', () => {
     const evil = join(root, 'evil');
     mkdirSync(evil);
     writeFileSync(join(evil, TRACE_MARKER), JSON.stringify({ files: ['../file', '/etc/hosts'] }));
-    expect((await tg(root, ['trace', '--html', 'evil'])).code).toBe(0);
+    expect((await tg({ cwd: root, args: ['trace', '--html', 'evil'] })).code).toBe(0);
     expect(existsSync(join(root, 'file'))).toBe(true);
   });
 });

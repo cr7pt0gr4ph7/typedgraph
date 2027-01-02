@@ -28,7 +28,7 @@ const read = (...p: string[]) => readFileSync(join(...p), 'utf8');
 it('flattens typed edges to plain links and drops property blocks', async () => {
   const v = vault();
   const out = mkdtempSync(join(tmpdir(), 'tg-out-'));
-  const r = await tg(v, ['export', out]);
+  const r = await tg({ cwd: v, args: ['export', out] });
   expect(r.code).toBe(0);
   const alice = read(out, 'lat.md/People/Alice.md');
   expect(alice).toContain('knows: [[Bob]]');
@@ -46,12 +46,12 @@ it('flattens typed edges to plain links and drops property blocks', async () => 
 it('writes a project that tg check and lat check both accept', async () => {
   const v = vault();
   const out = mkdtempSync(join(tmpdir(), 'tg-out-'));
-  const r = await tg(v, ['export', out]);
+  const r = await tg({ cwd: v, args: ['export', out] });
   expect(r.out).toContain('Verified: tg check passes on the output.');
   expect(existsSync(join(out, 'lat.md/lat.md'))).toBe(true);
   expect(existsSync(join(out, 'lat.md/People/People.md'))).toBe(true);
   expect(existsSync(join(out, 'lat.md/.obsidian'))).toBe(false);
-  expect((await tg(out, ['check'])).code).toBe(0);
+  expect((await tg({ cwd: out, args: ['check'] })).code).toBe(0);
   expect(latCheck(out).out).toContain('All checks passed');
 });
 
@@ -59,7 +59,7 @@ it('writes a project that tg check and lat check both accept', async () => {
 // @lat: [[tests/tg-vault#Loss report#Report shown]]
 // @tg: verifies:: [[openspec:lat-vault-integration#Loss report#Report shown]]
 it('reports each dropped construct by kind', async () => {
-  const r = await tg(vault(), ['export', mkdtempSync(join(tmpdir(), 'tg-out-')), '--json']);
+  const r = await tg({ cwd: vault(), args: ['export', mkdtempSync(join(tmpdir(), 'tg-out-')), '--json'] });
   const json = JSON.parse(r.out) as { report: { kind: string; count: number }[] };
   const count = (k: string) => json.report.find((e) => e.kind === k)?.count ?? 0;
   expect(count('typed-edge')).toBe(2);
@@ -69,7 +69,7 @@ it('reports each dropped construct by kind', async () => {
   expect(count('unresolved-link')).toBe(1);
   expect(count('added-heading')).toBe(2);
   expect(count('generated-index')).toBe(2);
-  const text = (await tg(vault(), ['export', mkdtempSync(join(tmpdir(), 'tg-out-'))])).out;
+  const text = (await tg({ cwd: vault(), args: ['export', mkdtempSync(join(tmpdir(), 'tg-out-'))] })).out;
   expect(text).toContain('round trip is not guaranteed');
 });
 
@@ -80,12 +80,12 @@ it('refuses to overwrite a non-empty target unless forced', async () => {
   const v = vault();
   const out = mkdtempSync(join(tmpdir(), 'tg-out-'));
   writeFileSync(join(out, 'keep.txt'), 'mine');
-  const r = await tg(v, ['export', out]);
+  const r = await tg({ cwd: v, args: ['export', out] });
   expect(r.code).toBe(2);
   expect(readdirSync(out)).toEqual(['keep.txt']);
-  expect((await tg(v, ['export', out, '--force'])).code).toBe(0);
+  expect((await tg({ cwd: v, args: ['export', out, '--force'] })).code).toBe(0);
   expect(read(out, 'keep.txt')).toBe('mine');
-  expect((await tg(v, ['export', join(v, 'sub')])).code).toBe(2);
+  expect((await tg({ cwd: v, args: ['export', join(v, 'sub')] })).code).toBe(2);
 });
 
 // @tg: verifies:: [[tests/tg-vault#Safe export target#Target is a file]] {level: unit}
@@ -96,7 +96,7 @@ it('refuses a file as the target of an export or import', async () => {
   const file = join(out, 'notes.txt');
   writeFileSync(file, 'mine');
   mkdirSync(join(out, 'src/lat.md'), { recursive: true });
-  for (const r of [await tg(vault(), ['export', file]), await tg(vault(), ['export', file, '--force', '--format', 'okf']), await tg(out, ['import', 'src', '--into', 'notes.txt'])]) {
+  for (const r of [await tg({ cwd: vault(), args: ['export', file] }), await tg({ cwd: vault(), args: ['export', file, '--force', '--format', 'okf'] }), await tg({ cwd: out, args: ['import', 'src', '--into', 'notes.txt'] })]) {
     expect(r.code).toBe(2);
     expect(r.err).toContain(`${file} is a file, not a folder`);
   }
@@ -114,15 +114,15 @@ it('copies an existing lat.md folder into a vault and leaves the source unchange
   const snapshot = (d: string): string[] => readdirSync(d, { withFileTypes: true, recursive: true }).map((e) => `${e.parentPath}/${e.name}:${e.isDirectory() ? 0 : statSync(join(e.parentPath, e.name)).mtimeMs}`).sort();
   const before = snapshot(src);
   const dest = mkdtempSync(join(tmpdir(), 'tg-dest-'));
-  const r = await tg(dest, ['import', join(src, 'lat.md')]);
+  const r = await tg({ cwd: dest, args: ['import', join(src, 'lat.md')] });
   expect(r.code).toBe(0);
   expect(read(dest, 'lat.md/a.md')).toBe('# A\n\nText.\n');
   expect(snapshot(src)).toEqual(before);
-  expect((await tg(dest, ['import', join(src, 'lat.md')])).code).toBe(2);
+  expect((await tg({ cwd: dest, args: ['import', join(src, 'lat.md')] })).code).toBe(2);
   const mounted = mkdtempSync(join(tmpdir(), 'tg-mount-'));
-  expect((await tg(mounted, ['import', src, '--mount'])).code).toBe(0);
+  expect((await tg({ cwd: mounted, args: ['import', src, '--mount'] })).code).toBe(0);
   expect(read(mounted, 'lat.md/a.md')).toContain('# A');
-  expect((await tg(mounted, ['check'])).code).toBe(0);
+  expect((await tg({ cwd: mounted, args: ['check'] })).code).toBe(0);
 });
 
 // @tg: verifies:: [[tests/tg-vault#Import#Not a docs folder]] {level: unit}
@@ -134,12 +134,12 @@ it('refuses to import a folder that is not a docs folder and holds none', async 
   for (const f of ['app/README.md', 'app/.env', 'clone/lat.md/README.md', 'docs/tg.md/a.md']) writeFileSync(join(src, f), '# A\n');
   const dest = mkdtempSync(join(tmpdir(), 'tg-dest-'));
   for (const path of ['app', 'app/README.md', 'clone', 'clone/lat.md', 'missing']) {
-    const r = await tg(dest, ['import', join(src, path)]);
+    const r = await tg({ cwd: dest, args: ['import', join(src, path)] });
     expect([r.code, r.out]).toEqual([2, '']);
     expect(r.err).toContain(`${join(src, path)} is not a docs folder and holds none`);
   }
   expect(readdirSync(dest)).toEqual([]);
-  expect((await tg(dest, ['import', join(src, 'docs/tg.md')])).code).toBe(0);
+  expect((await tg({ cwd: dest, args: ['import', join(src, 'docs/tg.md')] })).code).toBe(0);
   expect(read(dest, 'lat.md/a.md')).toBe('# A\n');
 });
 
@@ -151,9 +151,9 @@ it('imports into the docs folder the project uses, never into a lat.md beside tg
   const dest = mkdtempSync(join(tmpdir(), 'tg-dest-'));
   for (const d of [join(src, 'lat.md'), join(dest, 'tg.md')]) mkdirSync(d);
   writeFileSync(join(src, 'lat.md/a.md'), '# A\n');
-  expect((await tg(dest, ['import', src])).code).toBe(0);
+  expect((await tg({ cwd: dest, args: ['import', src] })).code).toBe(0);
   expect(read(dest, 'tg.md/a.md')).toBe('# A\n');
-  const again = await tg(dest, ['import', src]);
+  const again = await tg({ cwd: dest, args: ['import', src] });
   expect(again.code).toBe(2);
   expect(again.err).toContain(`refusing to import into ${join(dest, 'tg.md')}`);
   expect(readdirSync(dest)).toEqual(['tg.md']);
@@ -168,12 +168,12 @@ it('suggests tg check only for an import into the folder it reads', async () => 
   mkdirSync(join(src, 'lat.md'));
   writeFileSync(join(src, 'lat.md/a.md'), '# A\n');
   const check = 'Run tg check to validate it here.';
-  const notes = await tg(dest, ['import', src, '--into', 'notes']);
+  const notes = await tg({ cwd: dest, args: ['import', src, '--into', 'notes'] });
   expect(notes.code).toBe(0);
   expect(notes.out).toContain('tg check reads it only when a notes entry in .tg/config.json names it');
   expect(notes.out).not.toContain(check);
-  expect((await tg(dest, ['import', src])).out).toContain(check);
-  expect((await tg(dest, ['import', src, '--into', 'lat.md/shared'])).out).toContain(check);
+  expect((await tg({ cwd: dest, args: ['import', src] })).out).toContain(check);
+  expect((await tg({ cwd: dest, args: ['import', src, '--into', 'lat.md/shared'] })).out).toContain(check);
 });
 
 // @tg: verifies:: [[tests/tg-vault#Import#Mount onto an empty folder]] {level: unit}
@@ -185,10 +185,10 @@ it('mounts onto an empty folder but not onto one with files', async () => {
   for (const d of [src, dest]) mkdirSync(join(d, 'lat.md'));
   writeFileSync(join(src, 'lat.md/a.md'), '# A\n');
   writeFileSync(join(dest, 'lat.md/mine.md'), '# Mine\n');
-  expect((await tg(dest, ['import', src, '--mount'])).code).toBe(2);
+  expect((await tg({ cwd: dest, args: ['import', src, '--mount'] })).code).toBe(2);
   expect(readdirSync(join(dest, 'lat.md'))).toEqual(['mine.md']);
   rmSync(join(dest, 'lat.md/mine.md'));
-  const r = await tg(dest, ['import', src, '--mount']);
+  const r = await tg({ cwd: dest, args: ['import', src, '--mount'] });
   expect([r.code, r.err]).toEqual([0, '']);
   expect(lstatSync(join(dest, 'lat.md')).isSymbolicLink()).toBe(true);
   expect(read(dest, 'lat.md/a.md')).toBe('# A\n');
@@ -205,7 +205,7 @@ it('reports the AsciiDoc notes that an export leaves out', async () => {
   writeFileSync(join(src, 'book/ch03.adoc'), '= Chapter 3\n\nText.\n');
   for (const [format, file] of [['lat', 'lat.md/a.md'], ['okf', 'a.md']] as const) {
     const out = mkdtempSync(join(tmpdir(), 'tg-out-'));
-    const r = await tg(src, ['export', out, '--format', format]);
+    const r = await tg({ cwd: src, args: ['export', out, '--format', format] });
     expect([r.code, r.err]).toEqual([0, '']);
     expect(r.out).toContain('Exported 1 notes');
     expect(r.out).toMatch(/1 {2}AsciiDoc notes left out.*\(e\.g\. book\/ch03\.adoc\)/);
@@ -213,5 +213,5 @@ it('reports the AsciiDoc notes that an export leaves out', async () => {
     expect(r.out).not.toContain('attachment');
   }
   rmSync(join(src, 'a.md'));
-  expect((await tg(src, ['export', join(src, '../none')])).err).toContain('no markdown notes found');
+  expect((await tg({ cwd: src, args: ['export', join(src, '../none')] })).err).toContain('no markdown notes found');
 });

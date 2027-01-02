@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 async function json(cwd: string, ...args: string[]): Promise<{ code: number; r: WriteResult }> {
-  const x = await tg(cwd, [...args, '--json']);
+  const x = await tg({ cwd, args: [...args, '--json'] });
   expect(x.err).toBe('');
   return { code: x.code, r: writeSchema.parse(JSON.parse(x.out)) };
 }
@@ -67,9 +67,9 @@ function project(extra: Record<string, string> = {}): string {
 
 /** `tg check` and `tg ontology check` both pass. */
 async function clean(dir: string): Promise<void> {
-  const c = await tg(dir, ['check']);
+  const c = await tg({ cwd: dir, args: ['check'] });
   expect(c.out).toContain('All checks passed');
-  const o = await tg(dir, ['ontology', 'check']);
+  const o = await tg({ cwd: dir, args: ['ontology', 'check'] });
   expect(o.out).toContain('All typed edges agree');
 }
 
@@ -113,7 +113,7 @@ describe('tg record and tg link', () => {
     // @lat: [[tests/tg-write#Section placement]]
     it('asks for --file when several files have the type', async () => {
       const dir = project({ 'lat.md/more-decisions.md': DECISIONS.replace('Long-lived sessions', 'Other') });
-      const x = await tg(dir, RECORD);
+      const x = await tg({ cwd: dir, args: RECORD });
       expect(x.code).toBe(2);
       expect(x.err).toContain('lat.md/decisions.md');
       expect(x.err).toContain('lat.md/more-decisions.md');
@@ -137,7 +137,7 @@ describe('tg record and tg link', () => {
       expect(code).toBe(0);
       expect(r.files.map((f) => [f.path, f.created])).toEqual([['lat.md/decisions.md', false]]);
       expect(read(dir, 'lat.md/decisions.md')).toContain('## Cache tokens in memory');
-      const outside = await tg(dir, [...RECORD, '--file', join(dir, '../decisions.md')]);
+      const outside = await tg({ cwd: dir, args: [...RECORD, '--file', join(dir, '../decisions.md')] });
       expect(outside.code).toBe(2);
       expect(outside.err).toContain('writes are limited to the docs folder');
     });
@@ -175,7 +175,7 @@ describe('tg record and tg link', () => {
       const args = ['link', 'decisions#Cache tokens in memory', 'supersedes', 'decisions#Long-lived sessions', '--write'];
       await json(dir, ...args);
       const before = read(dir, 'lat.md/decisions.md');
-      const x = await tg(dir, args);
+      const x = await tg({ cwd: dir, args });
       expect(x.code).toBe(0);
       expect(x.out).toContain('already has supersedes:: [[decisions#Long-lived sessions]]; nothing to write.');
       expect(read(dir, 'lat.md/decisions.md')).toBe(before);
@@ -209,7 +209,7 @@ describe('tg record and tg link', () => {
     // @lat: [[tests/tg-write#Hardened inputs]]
     it('refuses a summary with an edge line', async () => {
       const dir = project();
-      const x = await tg(dir, ['record', 'Decision', '--title', 'T', '--summary', 'Cached.\n- decided_by:: [[people#Dana]]', '--write']);
+      const x = await tg({ cwd: dir, args: ['record', 'Decision', '--title', 'T', '--summary', 'Cached.\n- decided_by:: [[people#Dana]]', '--write'] });
       expect(x.code).toBe(2);
       expect(x.err).toContain('the summary must be one paragraph without edge lines');
       expect(read(dir, 'lat.md/decisions.md')).toBe(DECISIONS);
@@ -218,7 +218,7 @@ describe('tg record and tg link', () => {
     // @tg: verifies:: [[openspec:tg-write#Hardened inputs#Nested props]]
     it('refuses props that are not flat', async () => {
       const dir = project();
-      const x = await tg(dir, ['link', 'decisions#Long-lived sessions', 'supersedes', 'decisions#Long-lived sessions', '--props', '{a: {b: 1}}', '--write']);
+      const x = await tg({ cwd: dir, args: ['link', 'decisions#Long-lived sessions', 'supersedes', 'decisions#Long-lived sessions', '--props', '{a: {b: 1}}', '--write'] });
       expect(x.code).toBe(2);
       expect(x.err).toContain('props must be flat');
       expect(read(dir, 'lat.md/decisions.md')).toBe(DECISIONS);
@@ -227,7 +227,7 @@ describe('tg record and tg link', () => {
     it('refuses titles with link brackets, a leading # or a line break', async () => {
       const dir = project();
       for (const title of ['A [[link]]', '# Heading', 'two\nlines', 'x'.repeat(121)]) {
-        const x = await tg(dir, ['record', 'Decision', '--title', title, '--summary', 'S.']);
+        const x = await tg({ cwd: dir, args: ['record', 'Decision', '--title', title, '--summary', 'S.'] });
         expect(x.code).toBe(2);
       }
     });
@@ -300,7 +300,7 @@ describe('tg record and tg link', () => {
     // @lat: [[tests/tg-write#Dry run and base hash]]
     it('prints the diff and base and writes nothing', async () => {
       const dir = project();
-      const x = await tg(dir, RECORD);
+      const x = await tg({ cwd: dir, args: RECORD });
       expect(x.code).toBe(0);
       expect(x.out).toContain('+## Cache tokens in memory');
       expect(x.out).toMatch(/base lat\.md\/decisions\.md [0-9a-f]{64}/);
@@ -349,7 +349,7 @@ describe('tg record and tg link', () => {
     // @lat: [[tests/tg-write#Write scope]]
     it('refuses a file outside the docs folder', async () => {
       const dir = project();
-      const x = await tg(dir, [...RECORD, '--file', 'src/notes.md', '--write']);
+      const x = await tg({ cwd: dir, args: [...RECORD, '--file', 'src/notes.md', '--write'] });
       expect(x.code).toBe(2);
       expect(x.err).toContain('writes are limited to the docs folder');
     });
@@ -360,7 +360,7 @@ describe('tg record and tg link', () => {
       rmSync(join(dir, 'lat.md/decisions.md'));
       write(dir, { 'src/decisions.md': DECISIONS });
       symlinkSync('../src/decisions.md', join(dir, 'lat.md/decisions.md'));
-      const x = await tg(dir, [...RECORD, '--write']);
+      const x = await tg({ cwd: dir, args: [...RECORD, '--write'] });
       expect(x.code).toBe(2);
       expect(x.err).toContain('outside the docs folder');
       expect(read(dir, 'src/decisions.md')).toBe(DECISIONS);
@@ -379,7 +379,7 @@ describe('tg record and tg link', () => {
       for (let i = 0; i < 25; i++) {
         const before = read(dir, 'lat.md/decisions.md');
         const args = ['record', 'Decision', '--title', `${text(3)} ${i}`, '--summary', text(4), '--body', text(6), '--no-decided-by', '--write', '--json'];
-        const x = await tg(dir, args);
+        const x = await tg({ cwd: dir, args });
         const after = read(dir, 'lat.md/decisions.md');
         expect(keepsEveryLine(before, after)).toBe(true);
         if (x.code !== 0) {
@@ -405,7 +405,7 @@ describe('tg record and tg link', () => {
       expect(r.files.map((f) => [f.path, f.created])).toEqual([['lat.md/concepts.md', true], ['lat.md/lat.md', false]]);
       expect(read(dir, 'lat.md/lat.md')).toBe(`${index}- [[concepts]] — Concept sections\n`);
       await clean(dir);
-      expect((await tg(dir, ['check', 'index'])).code).toBe(0);
+      expect((await tg({ cwd: dir, args: ['check', 'index'] })).code).toBe(0);
     });
   });
 
@@ -425,7 +425,7 @@ describe('tg record and tg link', () => {
     // @tg: verifies:: [[openspec:tg-write#Proposed by agents#Proposer must be an agent note]]
     it('refuses to start tg mcp for a proposer that is not a TeamAgent', async () => {
       const dir = project();
-      const x = await tg(dir, ['mcp', '--proposed-by', '[[people#Dana]]']);
+      const x = await tg({ cwd: dir, args: ['mcp', '--proposed-by', '[[people#Dana]]'] });
       expect(x.code).toBe(2);
       expect(x.err).toContain('must be a TeamAgent');
     });

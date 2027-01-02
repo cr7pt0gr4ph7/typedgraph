@@ -28,7 +28,7 @@ function project(files: Record<string, string>): string {
   return dir;
 }
 
-const rows = async (dir: string, query: string) => (JSON.parse((await tg(dir, ['cypher', '--json', query])).out) as { rows: unknown[][] }).rows;
+const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 const decisions = (body: string) => ({ 'lat.md/decisions.md': `---\ntype: Decision\n---\n# Decisions\n\nIndex.\n\n${body}` });
 
 // Built here so the scanner does not read the samples below as annotations of this file.
@@ -56,7 +56,7 @@ it('starts a hidden edge at the element, section or note around it', async () =>
 // @tg: verifies:: [[openspec:edge-parsing#Edges in tg comments#Hidden link to nothing]] {level: integration}
 // @lat: [[tests/edge-parsing#Hidden link to nothing]]
 it('reports a hidden edge to a missing section', async () => {
-  const r = await tg(project(decisions(`## A\n\nText.\n\n<!-- ${TG} motivated_by:: [[decisions#Gone]] -->\n`)), ['check']);
+  const r = await tg({ cwd: project(decisions(`## A\n\nText.\n\n<!-- ${TG} motivated_by:: [[decisions#Gone]] -->\n`)), args: ['check'] });
   expect(r.code).toBe(1);
   expect(r.out + r.err).toMatch(/lat\.md\/decisions\.md:12.*decisions#Gone/);
 });
