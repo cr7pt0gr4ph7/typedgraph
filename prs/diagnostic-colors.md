@@ -2,6 +2,7 @@
 title: feat(cli): one finding shape and consistent colors for findings and diffs
 head: claude/diagnostic-colors
 base: main
+pr: 112
 ---
 Every command that reports findings now prints and serializes them the same way, and colored output names more of what it shows, so themes can style each part on its own.
 
