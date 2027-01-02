@@ -1029,7 +1029,7 @@ Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty grap
 
 [[packages/core/src/notes.ts#noteFile]] is the one place that knows which extensions are notes, so another spelling of a format is one more line in its table.
 
-A line says how the file is read, which usual spelling a link may stand for, whether annotations are scanned in it, and whether it needs an entry of its own in `notes`. Every host reads both spellings of Markdown and AsciiDoc ([[cli#Note extensions#Every host reads both spellings]]). `cliOnly` keeps an extension to the CLI, as for `.rst` ([[rst]]): core functions that Obsidian, VS Code and the sidecar call too take a `NoteScope`, `shared` by default, and only the CLI passes `cli`. Specs are in [[tests/note-extensions]].
+A line says how the file is read, which usual spelling a link may stand for, whether annotations are scanned in it, and whether it needs an entry of its own in `notes`. Every host reads both spellings of Markdown and AsciiDoc ([[cli#Note extensions#Every host reads both spellings]]). `cliOnly` keeps an extension out of Obsidian and the sidecar, as for `.rst` ([[rst]]): core functions that every host calls take a `NoteScope`, `shared` by default, and only the CLI and VS Code ([[rst#Pages in VS Code]]) pass `cli`. Specs are in [[tests/note-extensions]].
 
 - motivated_by:: [[cli#Markdown notes]] {since: "0.50"}
 

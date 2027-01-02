@@ -1,12 +1,12 @@
 ---
 type: Scenario
-openspec: [tg-cli]
+openspec: [tg-cli, vscode-extension, node-vault-loader]
 lat:
   require-code-mention: true
 ---
 # reStructuredText Notes Tests
 
-Test specifications for `.rst` files the CLI reads through the `notes` setting. See [[rst]].
+Test specifications for `.rst` files as notes, in the CLI through the `notes` setting and in VS Code. See [[rst]].
 
 ## Titles
 
@@ -91,3 +91,23 @@ A role that hides a note does not show its name or title in the section, search 
 ## Hidden links in a leading paragraph
 
 `:doc:` and `:ref:` links to a hidden note show no title in the leading paragraph that search, locate and expand give, with `marker` and `silent`, also across a line break; visible links stay as written.
+
+## Loader lists pages on request
+
+The node loader lists `.rst` files only when asked, reads their field list as properties, and takes a title between `---` lines for no YAML block.
+
+## VS Code indexes pages
+
+The index has `.rst` notes with properties, role links, hidden edges and backlinks from notes and code, and none of them with the setting off.
+
+## VS Code follows labels and pages
+
+A link of a page is looked up again when its label moves to another page, its target is deleted or created, or a `conf.py` comes or goes.
+
+## VS Code writes no page
+
+The inverse-edge sync skips an `.rst` note at either end, and a link it writes keeps `.md` when an `.rst` note has the same name.
+
+## VS Code refuses an rst template
+
+A type whose template is an `.rst` file gives an error that names the file, and no note is planned.

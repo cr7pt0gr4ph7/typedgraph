@@ -38,5 +38,5 @@ export function inverseSettings(get: ConfigGet, config: InverseEdgesConfig = {})
 export function needsReindex(affects: (section: string) => boolean): boolean {
   if (!affects('typegraph')) return false;
   if (!affects('typegraph.inverseEdges')) return true;
-  return affects('typegraph.inverseEdges.placement') || ['roots', 'ignore', 'asciidoc', 'schemaFolder', 'fullGraphLimit'].some((k) => affects(`typegraph.${k}`));
+  return affects('typegraph.inverseEdges.placement') || ['roots', 'ignore', 'asciidoc', 'rst', 'schemaFolder', 'fullGraphLimit'].some((k) => affects(`typegraph.${k}`));
 }

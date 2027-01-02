@@ -4,9 +4,9 @@ openspec: [tg-cli]
 ---
 # reStructuredText Notes
 
-`.rst` files matched by a `notes` entry that ends in `.rst` are read like Markdown notes. These are the choices behind that reader.
+The CLI and the VS Code extension read `.rst` files like Markdown notes, the CLI only those that a `notes` entry ending in `.rst` matches. These are the choices behind that reader.
 
-The CLI is the only host: the Obsidian plugin, VS Code and the sidecar do not index `.rst`, and the docs folder stays Markdown-only because `lat check` rejects other files there. See [[cli#Markdown notes]] and the specs in [[tests/rst-notes]].
+The Obsidian plugin and the sidecar do not index `.rst`, and the docs folder stays Markdown-only because `lat check` rejects other files there. See [[cli#Markdown notes]] and the specs in [[tests/rst-notes]].
 
 ## Converted before reading
 
@@ -55,6 +55,14 @@ So a page that passes `tg check` cleanly is one Sphinx can build, as with [[mdx#
 [[packages/core/src/code/annotations.ts#scanAnnotations]] reads the same comment in every `.rst` file, note or not, except in literal blocks. `.. @lat:` is not read, because `lat check` does not read it either. Roles in such a comment are not resolved; it takes wiki links.
 
 - motivated_by:: [[edge-syntax#Edges in comments]] {since: "0.50"}
+
+## Pages in VS Code
+
+The VS Code extension indexes every `.rst` file under its roots, as it does AsciiDoc; `typegraph.rst` turns that off. It does not read `notes`, so a workspace needs no config.
+
+[[packages/vscode/src/workspace-index.ts#WorkspaceIndex]] asks the node loader for `.rst`, which the sidecar does not. The links of a page depend on other files, so the index looks those of all pages up again after a note, a label or a `conf.py` came or went. It waits until something asks for the graph, so a checkout costs one pass: about a second for 1,500 pages of 300 lines. The inverse-edge commands write no `.rst` note and no Markdown end for an edge written in one, as for AsciiDoc. A type's template cannot be an `.rst` file, because tg writes no such notes.
+
+- motivated_by:: [[asciidoc#Hosts route by extension]] {since: "0.50"}
 
 ## Left out of exports
 

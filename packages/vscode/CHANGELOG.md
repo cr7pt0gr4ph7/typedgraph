@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **reStructuredText notes.** `.rst` files, such as the pages of a Sphinx project, are in the graph and the Backlinks view like Markdown notes. Properties are fields before the title (`:type: Decision`), `:doc:`, `:ref:` and `toctree` entries are links, and `.. @tg:` comments hold edges the page does not show. Turn `typegraph.rst` off to leave the files out. Inverse edges are not written into them.
+
 ## 0.24.0
 
 - **Code selection in `.tg/config.json`.** The new `code` setting, and the object form of `code` and `notes` with `include`, `exclude` and `useGitignore`, get completion, descriptions and checks as you type. `tg` 0.49.0 reads them.

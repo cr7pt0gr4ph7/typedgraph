@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { primaryType, concreteTypes, findLuhmannParent, planNewNote, schemasFromGraph, splitFrontmatter, templatePath, type LuhmannParent, type NewNotePlan, type TypeSchema } from '@typedgraph/core';
+import { primaryType, concreteTypes, findLuhmannParent, noteFormat, planNewNote, schemasFromGraph, splitFrontmatter, templatePath, type LuhmannParent, type NewNotePlan, type TypeSchema } from '@typedgraph/core';
 import type { WorkspaceIndex } from './workspace-index';
 
 /** Characters that cannot be part of a note title (they break file names and links). */
@@ -49,6 +49,7 @@ export async function planWorkspaceNote(index: WorkspaceIndex, workspace: string
   if (!opts.title.trim() || BAD_TITLE.test(opts.title)) throw new Error(`"${opts.title}" cannot be used as a note title`);
   const templateNote = schema.templateNote ?? schema.path;
   const linked = schema.template ? templatePath(schema.template, templateNote, (link, from) => index.graph.resolveLink(link, from)) : null;
+  if (linked && noteFormat(linked) === 'rst') throw new Error(`The template ${linked} is an .rst file; use a Markdown or AsciiDoc template`);
   const linkedBody = await bodyAt(workspace, linked);
   const schemaBody = (await bodyAt(workspace, templateNote)) ?? '';
   const plan = planNewNote({ schema, title: opts.title.trim(), linkedBody, templatePath: linked, schemaBody, graph: index.graph, parent: opts.parent, luhmann: opts.luhmann, now: opts.now });

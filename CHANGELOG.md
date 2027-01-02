@@ -6,7 +6,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ### Added
 
-- **reStructuredText notes.** `.rst` files are read like `.md` notes: sections, links and typed edges, with properties in the field list before the title (`:type: Decision`). Name them in `notes` with an entry that ends in `.rst`, such as `docs/**/*.{md,rst}`.
+- **reStructuredText notes.** `.rst` files are read like `.md` notes: sections, links and typed edges, with properties in the field list before the title (`:type: Decision`). Name them in `notes` with an entry that ends in `.rst`, such as `docs/**/*.{md,rst}`. The VS Code extension reads them too.
 - **Sphinx links.** In `.rst` notes, `:doc:`, `:ref:` and `toctree` entries are links, and `:doc:` and `:ref:` can be the target of an edge line: ``- motivated_by:: :ref:`session-limit` {since: "2.3"}``.
 - **Edges in `.rst` comments.** `.. @tg: rel:: [[X]]` in an `.rst` file is an edge that the page does not show.
 - **Names that end in `_` in `.rst` notes.** `tg check` warns about `[[name_]]`, which breaks a Sphinx build, and suggests `[[name\_]]`.

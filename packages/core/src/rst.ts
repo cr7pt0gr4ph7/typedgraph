@@ -339,6 +339,9 @@ function readRst(text: string, path = '', refs?: RstRefs): RstNote {
 /** What a `:ref:` on an edge line that finds no label becomes: a link to this and the label. */
 export const REF_LINK = ':ref:';
 
+/** The labels an `.rst` note defines, which `:ref:` in any note can name. */
+export const rstLabels = (text: string): string[] => readRst(text).labels;
+
 /** The field list before the title, after comments and labels, with the lines it takes. */
 function readFields(lines: readonly string[], bodyEnd: (i: number, col: number) => number): { fields: RstNote['fields']; from: number; to: number } {
   let i = 0;

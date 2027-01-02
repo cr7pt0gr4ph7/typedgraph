@@ -76,3 +76,11 @@ it('plans an .asciidoc note when the type template is an .asciidoc file', async 
   expect(plan.path).toBe('book/Reification.asciidoc');
   expect(plan.content).toBe('////\ntype: Chapter\n////\n= Reification\n');
 });
+
+// @lat: [[tests/rst-notes#VS Code refuses an rst template]]
+it('refuses an .rst file as the template of a type', async () => {
+  const dir = workspace({ 'Types/Page.md': '---\ntgs: "0.2"\nschemas:\n  Page:\n    template: "Templates/Page.rst"\n---\nPages.\n', 'Templates/Page.rst': '{{title}}\n=====\n' });
+  const idx = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [] });
+  await idx.load();
+  await expect(planWorkspaceNote(idx, dir, { schemaFolder: 'Types/', type: 'Page', title: 'Setup', folder: '' })).rejects.toThrow('Templates/Page.rst is an .rst file');
+});

@@ -111,10 +111,10 @@ export function planInverseSync(graph: Graph, set: SchemaSet, text: (path: strin
   }
 
   const titles = new Map<string, number>();
-  for (const n of graph.nodes()) if (!n.stub) titles.set(titleOf(n.id).toLowerCase(), (titles.get(titleOf(n.id).toLowerCase()) ?? 0) + 1);
+  for (const n of graph.nodes()) if (!n.stub) titles.set(titleOf(n.id, 'cli').toLowerCase(), (titles.get(titleOf(n.id, 'cli').toLowerCase()) ?? 0) + 1);
   const stems = new Map<string, number>();
-  for (const n of graph.nodes()) if (!n.stub) stems.set(noteStem(n.id, 'shared').toLowerCase(), (stems.get(noteStem(n.id, 'shared').toLowerCase()) ?? 0) + 1);
-  // Two spellings of one path (`a.md`, `a.markdown`) make a link without the extension ambiguous, so it is kept there.
+  for (const n of graph.nodes()) if (!n.stub) stems.set(noteStem(n.id).toLowerCase(), (stems.get(noteStem(n.id).toLowerCase()) ?? 0) + 1);
+  // Two spellings of one path (`a.md`, `a.markdown`, or `a.rst` in VS Code) make a link without the extension ambiguous, so it is kept there.
   const linkTo = (path: string) => (titles.get(titleOf(path).toLowerCase()) === 1 ? titleOf(path) : stems.get(noteStem(path, 'shared').toLowerCase()) === 1 ? noteStem(path, 'shared') : path);
 
   for (const w of graph.edges()) {

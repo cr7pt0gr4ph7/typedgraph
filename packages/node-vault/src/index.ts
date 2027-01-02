@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { noteFile, noteFormat, parseAsciidoc, splitFrontmatter, type NoteFormat, type NoteInput } from '@typedgraph/core';
+import { noteFile, noteFormat, parseAsciidoc, rstProperties, splitFrontmatter, type NoteFormat, type NoteInput } from '@typedgraph/core';
 import { parse as parseYaml } from 'yaml';
 
 /** The YAML parser node hosts hand to the graph for AsciiDoc property blocks. */
@@ -22,6 +22,8 @@ export interface ListOptions {
 export interface ListNotesOptions extends ListOptions {
   /** Also list AsciiDoc notes (`.adoc`, `.asciidoc`); on by default. */
   asciidoc?: boolean;
+  /** Also list reStructuredText notes (`.rst`); off by default. */
+  rst?: boolean;
 }
 
 export interface ListFilesOptions extends ListOptions {
@@ -54,13 +56,13 @@ export async function listFiles(dir: string, options: ListFilesOptions): Promise
 }
 
 /**
- * List note files (`.md`, `.markdown` and, unless `asciidoc` is false, `.adoc` and `.asciidoc`), skipping dot folders such as `.obsidian`
- * and `.trash` and any `ignore`d folder name.
+ * List note files (`.md`, `.markdown`, unless `asciidoc` is false `.adoc` and `.asciidoc`, and with `rst` `.rst`), skipping
+ * dot folders such as `.obsidian` and `.trash` and any `ignore`d folder name.
  */
 // @tg: implements:: [[openspec:node-vault-loader#List markdown files]]
 export function listNotes(vaultDir: string, options: ListNotesOptions = {}): Promise<FileInfo[]> {
-  const { asciidoc = true, ...rest } = options;
-  return listFiles(vaultDir, { ...rest, accept: (name) => isNoteName(name, asciidoc) });
+  const { asciidoc = true, rst = false, ...rest } = options;
+  return listFiles(vaultDir, { ...rest, accept: (name) => isNoteName(name, asciidoc, rst) });
 }
 
 /** List markdown files only. */
@@ -70,18 +72,18 @@ export function listMarkdown(vaultDir: string, options: ListOptions = {}): Promi
   return listNotes(vaultDir, { ...options, asciidoc: false });
 }
 
-function isNoteName(name: string, asciidoc: boolean): boolean {
-  const format = noteFile(name, 'shared')?.format;
-  return format === 'md' || (asciidoc && format === 'adoc');
+function isNoteName(name: string, asciidoc: boolean, rst: boolean): boolean {
+  const format = noteFile(name)?.format;
+  return format === 'md' || (asciidoc && format === 'adoc') || (rst && format === 'rst');
 }
 
 export function toVaultPath(vaultDir: string, full: string): string {
   return relative(vaultDir, full).split(sep).join('/');
 }
 
-/** True for a note path outside dot folders and ignored folders; AsciiDoc counts unless `asciidoc` is false. */
-export function isNotePath(path: string, ignore: readonly string[] = [], asciidoc = true): boolean {
-  return isNoteName(path, asciidoc) && !path.split('/').some((seg) => seg.startsWith('.') || ignore.includes(seg));
+/** True for a note path outside dot folders and ignored folders; AsciiDoc counts unless `asciidoc` is false, reStructuredText only with `rst`. */
+export function isNotePath(path: string, ignore: readonly string[] = [], asciidoc = true, rst = false): boolean {
+  return isNoteName(path, asciidoc, rst) && !path.split('/').some((seg) => seg.startsWith('.') || ignore.includes(seg));
 }
 
 export interface ReadNote {
@@ -92,7 +94,8 @@ export interface ReadNote {
 
 /**
  * Parse a note's text like Obsidian does. A Markdown note's frontmatter is its YAML block; an AsciiDoc
- * note's is the merged properties of its leading comment block and `:tg-*:` attributes. `frontmatterError`
+ * note's is the merged properties of its leading comment block and `:tg-*:` attributes, and a
+ * reStructuredText note's is the field list before its title, which has no error. `frontmatterError`
  * is a one-line message when that YAML is invalid or not a mapping, else null: for Markdown,
  * `frontmatter is not valid YAML: <reason>` or `frontmatter is not a YAML mapping`.
  */
@@ -102,6 +105,8 @@ export function parseNote(path: string, text: string, format: NoteFormat): NoteI
     const r = parseAsciidoc(text, path, { parseYaml });
     return { path, text, frontmatter: r.meta, frontmatterError: r.metaError };
   }
+  // A leading `---` is part of a title or a transition here, not a YAML block.
+  if (format === 'rst') return { path, text, frontmatter: rstProperties(text, parseYaml), frontmatterError: null };
   const { yaml } = splitFrontmatter(text);
   let frontmatter: Record<string, unknown> | null = null;
   let frontmatterError: string | null = null;

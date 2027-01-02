@@ -118,3 +118,17 @@ it('lists and reads .markdown and .asciidoc notes, the second unless AsciiDoc is
   expect((await readNote(dir, 'a.markdown')).note.frontmatter).toEqual({ type: 'Guide' });
   expect((await readNote(dir, 'b.asciidoc')).note.frontmatter).toEqual({ type: 'Limit' });
 });
+
+// @tg: verifies:: [[openspec:node-vault-loader#List markdown files#reStructuredText on request]] {level: unit}
+// @lat: [[tests/rst-notes#Loader lists pages on request]]
+it('lists and reads .rst notes only when asked', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tg-rst-'));
+  writeFileSync(join(dir, 'a.md'), '');
+  writeFileSync(join(dir, 'b.rst'), ':type: Guide\n\nB\n=\n');
+  writeFileSync(join(dir, 'c.rst'), '---\nC\n---\n\nText.\n');
+  expect((await listNotes(dir)).map((f) => f.path)).toEqual(['a.md']);
+  expect((await listNotes(dir, { rst: true })).map((f) => f.path)).toEqual(['a.md', 'b.rst', 'c.rst']);
+  expect([isNotePath('b.rst'), isNotePath('b.rst', [], true, true), isNotePath('.x/b.rst', [], true, true)]).toEqual([false, true, false]);
+  expect((await readNote(dir, 'b.rst')).note).toMatchObject({ frontmatter: { type: 'Guide' }, frontmatterError: null });
+  expect((await readNote(dir, 'c.rst')).note).toMatchObject({ frontmatter: null, frontmatterError: null });
+});

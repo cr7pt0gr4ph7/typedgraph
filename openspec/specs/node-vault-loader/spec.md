@@ -6,7 +6,7 @@ Provides one shared, host-independent way to list and read markdown files from a
 ## Requirements
 
 ### Requirement: List markdown files
-The loader SHALL list note files (`.md` and `.markdown`, and `.adoc` and `.asciidoc` unless the caller turns AsciiDoc off) under a directory with `/`-separated relative paths, sorted, skipping any dot-prefixed folder and any folder named in a caller-supplied ignore list.
+The loader SHALL list note files (`.md` and `.markdown`, `.adoc` and `.asciidoc` unless the caller turns AsciiDoc off, and `.rst` when the caller asks for it) under a directory with `/`-separated relative paths, sorted, skipping any dot-prefixed folder and any folder named in a caller-supplied ignore list.
 
 #### Scenario: Dot folders skipped
 - **WHEN** a directory contains `.obsidian/x.md`, `.trash/y.md` and `a.md`
@@ -24,8 +24,12 @@ The loader SHALL list note files (`.md` and `.markdown`, and `.adoc` and `.ascii
 - **WHEN** a directory contains `a.markdown` and `b.asciidoc`
 - **THEN** both are listed, and only `a.markdown` when AsciiDoc is turned off
 
+#### Scenario: reStructuredText on request
+- **WHEN** a directory contains `a.md` and `b.rst`
+- **THEN** only `a.md` is listed, and both when the caller asks for `.rst`
+
 ### Requirement: Read a note read-only
-The loader SHALL read a note without modifying it and return its text, parsed YAML frontmatter, a content hash and any frontmatter error message. For an `.adoc` note the frontmatter SHALL be the merged properties of its leading comment block and `:tg-*:` attributes.
+The loader SHALL read a note without modifying it and return its text, parsed YAML frontmatter, a content hash and any frontmatter error message. For an `.adoc` note the frontmatter SHALL be the merged properties of its leading comment block and `:tg-*:` attributes, and for an `.rst` note the field list before its title.
 
 #### Scenario: Valid frontmatter
 - **WHEN** a note starts with a YAML block `type: Person`

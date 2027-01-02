@@ -1,7 +1,7 @@
 /** How a note file is read. */
 export type NoteFormat = 'md' | 'adoc' | 'mdx' | 'rst';
 
-/** Which note files a caller knows: `shared` for the ones every host reads, `cli` for those the CLI reads as well. */
+/** Which note files a caller knows: `shared` for the ones every host reads, `cli` for every one, as the CLI and the VS Code extension read them. */
 export type NoteScope = 'shared' | 'cli';
 
 interface NoteFile {
@@ -10,7 +10,7 @@ interface NoteFile {
   format: NoteFormat;
   /** The family's usual spelling: a link that ends in it finds this file too when no file of that exact name exists. */
   usual: '.md' | '.adoc';
-  /** Read by the CLI alone; elsewhere a file of this name is no note. */
+  /** Known in the `cli` scope alone; to Obsidian and the sidecar a file of this name is no note. */
   cliOnly?: true;
   /** Also scanned for code annotations by default, as `lat check` scans it. */
   scanned: boolean;

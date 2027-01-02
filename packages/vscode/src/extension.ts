@@ -17,7 +17,7 @@ import { workspaceConfig, workspaceFrontmatterEdges } from './project-config';
 import { needsSetup, runSetup } from './setup';
 import { WorkspaceIndex } from './workspace-index';
 
-const SOURCE_GLOB = '**/*.{md,markdown,adoc,asciidoc,ts,tsx,js,jsx,py,rs,go,c,h,mts,cts,mjs,cjs}';
+const SOURCE_GLOB = '**/*.{md,markdown,rst,adoc,asciidoc,ts,tsx,js,jsx,py,rs,go,c,h,mts,cts,mjs,cjs}';
 
 type Node = { kind: 'group'; group: BacklinkGroup } | { kind: 'item'; item: BacklinkItem; folder: string } | { kind: 'message'; text: string } | { kind: 'setup' };
 
@@ -54,7 +54,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const c = vscode.workspace.getConfiguration('typegraph');
     // Links the inverse-edge sync writes into frontmatter must count as edges, or the next run writes them again.
     const frontmatterEdges = workspaceFrontmatterEdges(projectConfig(), overrideOf(c.inspect<boolean>('frontmatterEdges')), inverse().inversePlacement);
-    return { roots: c.get<string[]>('roots', ['.']), ignore: c.get<string[]>('ignore', ['node_modules']), asciidoc: c.get<boolean>('asciidoc', true), frontmatterEdges };
+    return { roots: c.get<string[]>('roots', ['.']), ignore: c.get<string[]>('ignore', ['node_modules']), asciidoc: c.get<boolean>('asciidoc', true), rst: c.get<boolean>('rst', true), frontmatterEdges };
   };
   /** Whether the loaded index reads frontmatter links as edges; a config edit that changes it rebuilds the index. */
   let indexedFrontmatterEdges: boolean | null = null;

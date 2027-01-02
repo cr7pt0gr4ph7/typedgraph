@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { schemasFromGraph } from '@typedgraph/core';
+import { schemasFromGraph, syncInverseEdges } from '@typedgraph/core';
 import { backlinksFor, panelRows } from '../src/backlinks';
 import { GraphSession } from '../src/graph-session';
+import { inverseSettings } from '../src/inverse-edges';
 import { WorkspaceIndex } from '../src/workspace-index';
 
 // Built from parts so the repository's own scanner does not read these fixtures as annotations.
@@ -244,6 +245,83 @@ it('indexes .markdown and .asciidoc notes with live updates, the second unless A
   const off = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [], asciidoc: false });
   await off.load();
   expect([off.isNote('a.markdown'), off.isNote('b.asciidoc')]).toEqual([true, false]);
+});
+
+const ids = (idx: WorkspaceIndex, path: string) => idx.graph.outEdges(path).map((e) => [e.type, e.target]);
+
+// @tg: verifies:: [[openspec:vscode-extension#reStructuredText notes#Page in the graph]] {level: unit}
+// @tg: verifies:: [[openspec:vscode-extension#reStructuredText notes#Setting off]] {level: unit}
+// @lat: [[tests/rst-notes#VS Code indexes pages]]
+it('indexes .rst notes with properties, links and backlinks, unless turned off', async () => {
+  const dir = workspace({
+    'docs/cache.rst': ':type: Decision\n:status: accepted\n\nCache\n=====\n\n- motivated_by:: :ref:`limit` {since: "2.3"}\n\n.. ' + TG + ': refines:: [[guide]]\n',
+    'docs/ops/limits.rst': '------\nLimits\n------\n\n.. _limit:\n\nSessions\n========\n',
+    'docs/guide.md': 'explains:: [[cache]]\n',
+    'src/a.ts': '// ' + TG + ': implements:: [[cache]]\nexport const a = 1;\n',
+  });
+  const idx = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [] });
+  await idx.load();
+  expect(idx.graph.node('docs/cache.rst')).toMatchObject({ labels: ['Decision'], props: { status: 'accepted', title: 'cache' } });
+  expect(ids(idx, 'docs/cache.rst')).toEqual([['motivated_by', 'docs/ops/limits.rst'], ['refines', 'docs/guide.md']]);
+  expect(backlinksFor(idx, 'docs/ops/limits.rst').groups).toEqual([{ title: 'motivated_by', items: [expect.objectContaining({ path: 'docs/cache.rst', label: 'cache', line: 7, props: { since: '2.3' } })] }]);
+  expect(backlinksFor(idx, 'docs/cache.rst').groups.map((g) => g.title)).toEqual(['explains', 'referenced from code']);
+  expect(idx.graph.diagnostics()).toEqual([]);
+
+  const off = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [], rst: false });
+  await off.load();
+  await off.update('docs/cache.rst');
+  expect([off.isNote('docs/cache.rst'), off.graph.node('docs/cache.rst')]).toEqual([false, undefined]);
+});
+
+// @tg: verifies:: [[openspec:vscode-extension#reStructuredText notes#Label moves to another page]] {level: unit}
+// @lat: [[tests/rst-notes#VS Code follows labels and pages]]
+it('looks the links of .rst notes up again when a label, a page or a conf.py comes or goes', async () => {
+  const dir = workspace({ 'docs/a.rst': '- uses:: :ref:`x`\n- cites:: :doc:`/b`\n', 'docs/b.rst': '.. _x:\n\nB\n=\n', 'docs/c.rst': 'C\n=\n', 'b.rst': 'Root\n====\n' });
+  const idx = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [] });
+  await idx.load();
+  const uses = () => ids(idx, 'docs/a.rst').find(([type]) => type === 'uses')?.[1];
+  const cites = () => idx.graph.outEdges('docs/a.rst').filter((e) => e.type === 'cites' && idx.isNote(e.target)).map((e) => e.target);
+  const write = async (path: string, text: string | null) => {
+    if (text === null) rmSync(join(dir, path));
+    else writeFileSync(join(dir, path), text);
+    await idx.update(path);
+  };
+  expect([uses(), cites()]).toEqual(['docs/b.rst', ['b.rst']]);
+  await write('docs/conf.py', '');
+  expect(cites()).toEqual(['docs/b.rst']);
+  await write('docs/b.rst', 'B\n=\n');
+  await write('docs/c.rst', '.. _x:\n\nC\n=\n');
+  expect(uses()).toBe('docs/c.rst');
+  await write('docs/b.rst', null);
+  expect(cites()).toEqual([]);
+  await write('docs/b.md', '# B\n');
+  expect(cites()).toEqual(['docs/b.md']);
+  await write('docs/conf.py', null);
+  expect(cites()).toEqual(['b.rst']);
+});
+
+// @tg: verifies:: [[openspec:vscode-extension#reStructuredText notes#Inverse edges]] {level: unit}
+// @lat: [[tests/rst-notes#VS Code writes no page]]
+it('writes no inverse edge into an .rst note, and keeps the extension in a link an .rst note makes ambiguous', async () => {
+  const dir = workspace({
+    'Types/Edges.md': '---\nedgeTypes:\n  worksAt: {inverseEdge: hasEmployee}\n---\n',
+    'n/Ada.md': 'worksAt:: [[Acme]]\n',
+    'n/Ada.rst': 'Ada\n===\n\n- worksAt:: [[Acme]]\n',
+    'n/Acme.md': '',
+    'n/Bob.md': 'worksAt:: [[Site]]\n',
+    'n/Site.rst': 'Site\n====\n',
+  });
+  const idx = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [] });
+  await idx.load();
+  const files = {
+    read: async (p: string) => readFileSync(join(dir, p), 'utf8'),
+    mtime: () => null,
+    process: async (p: string, fn: (t: string) => string) => writeFileSync(join(dir, p), fn(readFileSync(join(dir, p), 'utf8'))),
+  };
+  const r = await syncInverseEdges(idx.graph, schemasFromGraph(idx.graph, 'Types/'), files, inverseSettings((_, fallback) => fallback));
+  expect(r.written).toEqual(['n/Acme.md']);
+  expect(readFileSync(join(dir, 'n/Acme.md'), 'utf8')).toContain('hasEmployee:: [[n/Ada.md]]');
+  expect(r.actions.filter((a) => a.kind === 'skip').map((a) => a.path)).toEqual(['n/Site.rst']);
 });
 
 // @tg: verifies:: [[tests/inverse-edges#Backlinks named from the note's side]] {level: unit}
