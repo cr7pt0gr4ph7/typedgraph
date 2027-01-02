@@ -2,6 +2,7 @@
 title: fix(cli): show each of several sections with the same titles behind a role
 head: claude/fix-same-title-role-leak
 base: main
+pr: 115
 ---
 When a file has several sections with the same titles, a role now sees each of them with its own text. Before, the text of the first one was used for all.
 
