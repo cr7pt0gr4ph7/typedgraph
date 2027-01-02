@@ -221,19 +221,19 @@ test('sync --all creates what is missing, then updates what differs', () => {
   assert.equal(q.upstream().length, 3);
   const q2 = setup({ 1: entry('a') }, []);
   q2.run('sync', '--all', '--write');
-  assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\n✔ 1 open pull request is up to date\n$/);
+  assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\n✔ 1 open pull request is up to date\.\n$/);
 });
 
 test('--all ends with a summary of what was done', () => {
   const open = (number, headRefName) => ({ number, state: 'OPEN', headRefName, body: 'Old text.' });
   const end = (q, ...args) => /(?:^|\n)(\n[✔✘] .*)\n/.exec(q.run(...args).out)?.[1];
   const files = { 1: entry('a'), 2: entry('b') };
-  assert.equal(end(setup(files, []), 'create', '--all', '--write'), '\n✔ Created 2 pull requests');
-  assert.equal(end(setup(files, []), 'sync', '--all', '--write'), '\n✔ Created 2 pull requests');
-  assert.equal(end(setup(files, [open(1, 'a')]), 'sync', '--all', '--write'), '\n✔ Created 1 and updated 1 pull request');
-  assert.equal(end(setup(files, [open(1, 'a'), open(2, 'b')]), 'update', '--all', '--write'), '\n✔ Updated 2 pull requests');
-  assert.equal(end(setup({ ...files, 3: entry('nowhere') }, [open(1, 'a')]), 'sync', '--all', '--write'), '\n✘ Created 1 and updated 1 pull request, 1 failed');
-  assert.equal(end(setup({ 3: entry('nowhere') }, []), 'create', '--all', '--write'), '\n✘ 1 pull request failed');
+  assert.equal(end(setup(files, []), 'create', '--all', '--write'), '\n✔ Created 2 pull requests.');
+  assert.equal(end(setup(files, []), 'sync', '--all', '--write'), '\n✔ Created 2 pull requests.');
+  assert.equal(end(setup(files, [open(1, 'a')]), 'sync', '--all', '--write'), '\n✔ Created 1 and updated 1 pull request.');
+  assert.equal(end(setup(files, [open(1, 'a'), open(2, 'b')]), 'update', '--all', '--write'), '\n✔ Updated 2 pull requests.');
+  assert.equal(end(setup({ ...files, 3: entry('nowhere') }, [open(1, 'a')]), 'sync', '--all', '--write'), '\n✘ Created 1 and updated 1 pull request, 1 failed.');
+  assert.equal(end(setup({ 3: entry('nowhere') }, []), 'create', '--all', '--write'), '\n✘ 1 pull request failed.');
   for (const args of [['create', '--all', '--write'], ['sync', '--all', '--write'], ['sync', '--all']]) assert.doesNotMatch(setup(files, [open(1, 'a')]).run(...args).out, /\n\n\n✔|^\n/);
   assert.doesNotMatch(setup(files, [open(1, 'a')]).run('sync', '--all').out, /✔/);
 });
@@ -256,7 +256,7 @@ test('each kind of line has its color when asked for', () => {
   expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [2, '\\(one: feat: a "quoted"\\)'], [32, 'Updated \\S+'], [2, '\\(two: feat: b "quoted"\\)'], [31, 'Not opened: .*'], [31, '✘'], ...git);
   expect(['prune', '--write'], [33, 'Removed three, merged as \\S+'], ...git);
   expect(['prune'], [2, 'No merged .*']);
-  assert.match(q.run('update', '--all').out, / All 2 open pull requests are up to date\n$/);
+  assert.match(q.run('update', '--all').out, / All 2 open pull requests are up to date\.\n$/);
   expect(['update', '--all'], [32, '✔']);
   expect(['update', 'nope'], [31, 'no entry .*']);
   assert.match(q.run().out, /^Usage/);

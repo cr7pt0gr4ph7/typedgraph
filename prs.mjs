@@ -181,8 +181,8 @@ function summarize({ created = 0, updated = 0, failed = 0 }) {
   let text = created && updated ? `Created ${created} and updated ${count(updated)}` : created ? `Created ${count(created)}` : updated ? `Updated ${count(updated)}` : '';
   if (failed) text = text ? `${text}, ${failed} failed` : `${count(failed)} failed`;
   console.log();
-  if (failed) console.log(`${paint(ERROR, '✘')} ${text}`);
-  else succeed(text);
+  if (failed) console.log(`${paint(ERROR, '✘')} ${text}.`);
+  else succeed(`${text}.`);
 }
 
 // ---- create --all ----------------------------------------------------------------
@@ -282,7 +282,7 @@ function updateAll(write, before) {
   if (!changed && !failed) {
     separate();
     if (!open) say(MINOR, 'No open pull requests.');
-    else succeed(open === 1 ? '1 open pull request is up to date' : `All ${open} open pull requests are up to date`);
+    else succeed(open === 1 ? '1 open pull request is up to date.' : `All ${open} open pull requests are up to date.`);
   }
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }
