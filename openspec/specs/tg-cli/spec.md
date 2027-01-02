@@ -331,7 +331,7 @@ The CLI SHALL offer help topics, texts about something other than one command, a
 
 #### Scenario: Config file topic
 - **WHEN** `tg help config-file`, `tg help .tg/config.json` or `tg help config.json` runs
-- **THEN** it names `.tg/config.json` and lists the keys `notes`, `code`, `schemaFolder`, `templatesFolder`, `parser` and `sync` under `Keys:`, each with what it means and its default, followed by an example
+- **THEN** it names `.tg/config.json` and lists the keys `notes`, `code`, `docs`, `schemaFolder`, `templatesFolder`, `parser` and `sync` under `Keys:`, each with what it means and its default, followed by an example
 
 #### Scenario: Embeddings topic
 - **WHEN** `tg help embeddings` or `tg help environment` runs

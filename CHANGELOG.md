@@ -4,12 +4,22 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+`tg` can now follow user-facing documentation: which requirement a section describes, and when to read it again.
+
 ### Added
 
 - **Properties on a section.** `<!-- @tg: {audience: admins, owner: docs-team} -->` below a heading sets properties on that section, hidden in rendered Markdown. It works in `lat.md/`, on requirements, scenarios and decision records in spec files, and in notes outside the docs folder, where such a section becomes a `Section` node its note `contains`. `tg cypher` reads the properties and `tg check` reports a comment it cannot read.
 - **Properties wherever `@tg:` works.** A property comment belongs to whatever an edge written in the same place would start at: an element with an `id`, the section around it, the whole note above its first heading, the next declaration or the file in code (`// @tg: {owner: auth-team}`), and the section or note in AsciiDoc. In spec files, a comment indented below a requirement or criterion that is a list item, such as Spec Kit's `- **FR-001**: …`, belongs to that item.
 - **Properties in MDX notes.** `{/* @tg: {audience: admins} */}` does the same in an `.mdx` note, for the page or a section of it. A section that also holds an annotation is one node with its properties and its edges.
 - **Ontology check of section properties.** `tg ontology check` reports a property in such a comment that the section's type does not declare, or a value it does not allow. Properties declared for the type `Section` are allowed on every section, requirement and scenario, and several schema notes may each declare some. Properties of elements and code are checked against `Element`, `CodeSymbol` and `CodeFile` where a project declares them.
+- **`docs` in `.tg/config.json`.** Folders or globs that name your user documentation, such as `["help/**/*.md", "!help/drafts"]`. MDX pages need an entry that ends in `.mdx`, as in `help/**/*.{md,mdx}`. Files outside `lat.md/` are read as notes without a `notes` entry, and only these files can describe a requirement.
+- **Docs ontology.** A new download with the `describes` edge type, from a section of your documentation to the requirement it describes.
+- **Intent flows to the documentation, not back.** `tg check` fails when code, a requirement or a decision takes its intent from the user documentation, such as `implements::` ending at a help page.
+- **Documentation in `tg trace`.** Each requirement lists the sections that describe it, and `tg trace --undocumented` lists the requirements that none describes.
+- **Outdated documentation in `tg drift`.** Reports sections whose requirement, or the code behind it, changed since they were confirmed, and sections that describe a requirement that no longer exists.
+- **Required and omitted documentation.** `<!-- @tg: {docs: required} -->` below a requirement or section makes `tg drift` fail (`doc-missing`), and for a requirement also `tg trace --strict`, until a section describes it. `<!-- @tg: {docs: omit} -->` keeps a requirement out of `tg trace --undocumented`.
+- **`tg impact --docs`.** Prints the sections to read again after a change.
+- **`tg confirm`.** Records that a section was read again and is right: a diff first, written with `--write`. Agents have it as the MCP tool `tg_confirm`.
 
 ### Fixed
 

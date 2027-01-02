@@ -202,6 +202,8 @@ export class SpecIndex {
   private issues: (PropertyIssue & { file: string; unowned?: true })[] = [];
   private propsAt = new Set<string>();
   private ownedByElement: (ElementProps & { file: string })[] = [];
+  /** MODIFIED requirements of unarchived changes, by the id of the main requirement they will replace. */
+  private modified = new Map<string, SpecRequirement[]>();
   private byIdCache: Map<string, { r: SpecRequirement; at: SpecRequirement | SpecScenario }> | null = null;
 
   constructor(files: SpecFile[] = []) {
@@ -227,6 +229,7 @@ export class SpecIndex {
       const shadowed = this.byKey.get(key);
       if (shadowed) {
         // A MODIFIED requirement keeps the main one, plus any scenario the change adds.
+        if (r.change) this.modified.set(shadowed.id, [...(this.modified.get(shadowed.id) ?? []), r]);
         for (const sc of r.scenarios) if (!shadowed.scenarios.some((x) => norm(x.name) === norm(sc.name))) shadowed.scenarios.push({ ...sc, id: `${shadowed.id}#${sc.name}` });
         continue;
       }
@@ -374,6 +377,34 @@ export class SpecIndex {
     const own = lines.slice(at.line - 1, end).map((t, i) => ({ line: at.line + i, text: t })).filter((l) => !inner.some(([from, to]) => from <= l.line - 1 && l.line - 1 < to));
     while (own.length && !own[own.length - 1]!.text.trim()) own.pop();
     return { file: at.file, lines: own };
+  }
+
+  /**
+   * What a requirement says, scenarios included and its own name left out, as the text a reader's explanation of it
+   * depends on; `pending` has the same for each unarchived change that modifies it. `@tg` comments are bookkeeping, not
+   * content. Null for an id that names no requirement.
+   */
+  // @tg: implements:: [[openspec:tg-docs-trace#Reviewed fingerprints]]
+  content(id: string): { file: string; lines: { line: number; text: string }[]; pending: { change: string; lines: { line: number; text: string }[] }[] } | null {
+    const r = this.all.find((x) => x.id === id);
+    if (!r) return null;
+    return { file: r.file, lines: this.contentLines(r), pending: (this.modified.get(id) ?? []).map((m) => ({ change: m.change!, lines: this.contentLines(m) })) };
+  }
+
+  private contentLines(r: SpecRequirement): { line: number; text: string }[] {
+    if (r.framework === 'openflow' && /(?:^|\/)spec\.md$/.test(r.file)) return [r.props?.title, r.text].filter((t) => t).map((t) => ({ line: r.line, text: t! }));
+    // `@tg:` comments are bookkeeping that readers of the spec never see.
+    const lines = withoutTgComments(this.texts.get(r.file) ?? '').split(/\r?\n/);
+    const own = r.scenarios.filter((sc) => sc.file === r.file).map((sc) => sc.line - 1);
+    const starts = new Set([...this.all.filter((x) => x.file === r.file).flatMap((x) => [x.line - 1, ...x.scenarios.filter((sc) => sc.file === r.file).map((sc) => sc.line - 1)])].filter((l) => l !== r.line - 1));
+    const wanted = new Set<number>();
+    for (const at of [r.line - 1, ...own]) {
+      const end = at === r.line - 1 && r.framework === 'adr' ? lines.length : blockEnd(lines, at, starts);
+      for (let i = at; i < end; i++) wanted.add(i);
+    }
+    // The heading is the name, which links spell out; an item or table row is name and text at once.
+    if (/^#{1,6}\s/.test(lines[r.line - 1] ?? '')) wanted.delete(r.line - 1);
+    return [...wanted].sort((a, b) => a - b).map((i) => ({ line: i + 1, text: lines[i]! })).filter((l) => l.text.trim());
   }
 
   private key(fw: SpecFrameworkInfo, group: string, name: string): string {

@@ -494,7 +494,7 @@ describe('tg record and tg link', () => {
       const c = await mcpClient(project());
       const tools = (await c.listTools()).tools;
       for (const t of tools) {
-        const writes = t.name === 'tg_record' || t.name === 'tg_link';
+        const writes = ['tg_record', 'tg_link', 'tg_confirm'].includes(t.name);
         expect(t.annotations?.readOnlyHint, t.name).toBe(!writes);
         expect(t.annotations?.destructiveHint ?? false, t.name).toBe(false);
       }

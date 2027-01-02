@@ -59,6 +59,7 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[tg-roles]] — roles for agents: config, visibility, redaction, `tg role` and the ontology check
 - [[tg-context]] — tg context: the intent walk, ranking and budget, trust labels, quoting, the edit hook and the evaluation
 - [[tg-drift]] — tg drift: stale intent and docs, the reviewed fingerprint, expired contradictions, superseded decisions, shallow history, SARIF and the MCP tool
+- [[docs-trace]] — documentation of requirements: the trace, outdated and affected sections, `tg confirm`, the MCP tools and the docs ontology
 - [[tg-review]] — tg review: the parts of the report, doc edges from two parses, approval by handle, the Markdown comment and its size limit, exit codes and the MCP tool
 - [[tg-action]] — the GitHub Action: history in shallow clones, one comment, forks, code scanning, approvers, failure policy, workflow security and the tg init workflow
 - [[tg-write]] — tg record and tg link: placement, validation, dry run and base, scope, provenance and the write MCP tools

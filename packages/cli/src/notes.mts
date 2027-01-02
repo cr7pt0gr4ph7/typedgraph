@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileSelection, Graph, isSessionTarget, isSourceTarget, isSpecTarget, noteFormat, noteFrontmatter, noteMarkdown, parseAsciidoc, parseEdges, pathResolver, type Diagnostic, type Finding, type LinkResolver } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
+import { checkDocsFlow } from './documents.mjs';
+import { traceGraph } from './intent.mjs';
 import type { Project } from './project.mjs';
 
 /** Diagnostic codes of notes that fail `tg check`; every other code is a warning. */
@@ -44,8 +46,15 @@ export function checkNotes(project: Project): NoteCheck {
   const notes = fileSelection(config.notes);
   const code = fileSelection(config.code);
   const left = (exclude: string[] | undefined) => (exclude ? ' that "exclude" leaves in' : '');
-  if (notes.include?.length && !paths.length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX file needs an entry that ends in .mdx)` });
+  if (notes.include?.length && !project.listedNotes().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX file needs an entry that ends in .mdx)` });
+  if (config.docs?.length && !project.docsFiles().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'docs-empty', message: `"docs" matches no Markdown or AsciiDoc file: ${config.docs.join(', ')} (an MDX file needs an entry that ends in .mdx)` });
   if (code.include?.length && !project.sourceFiles().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'code-empty', message: `"code" matches no code file${left(code.exclude)}: ${code.include.join(', ')}` });
+  // Without documentation in the project there is nothing to check, so the graph is not built.
+  if (project.docsFilter() || [...project.mdFiles(), ...paths].some((f) => project.text(f)?.includes('describes::'))) {
+    const flow = checkDocsFlow(project, traceGraph(project));
+    findings.push(...flow.findings);
+    warnings.push(...flow.warnings);
+  }
   const resolver = pathResolver(() => paths);
   const graph = new Graph(resolver, undefined, { linkEdges: true, parseYaml });
   for (const path of paths) {

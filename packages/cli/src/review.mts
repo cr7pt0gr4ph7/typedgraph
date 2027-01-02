@@ -1,6 +1,7 @@
-import { specEntries, traceRequirements, type Graph, type RequirementTrace } from '@typedgraph/core';
+import { traceRequirements, type Graph, type RequirementTrace } from '@typedgraph/core';
 import { z } from 'zod';
 import { computeDrift, DRIFT_CODES, type Drift } from './drift.mjs';
+import { traceDocs } from './documents.mjs';
 import { diffSince, GitError, isWorkTree, resolveRef, showFile, type Diff, type FileChange } from './git.mjs';
 import { computeImpact, type Impact } from './impact.mjs';
 import { intentGraph, locOf } from './intent.mjs';
@@ -39,7 +40,7 @@ export const reviewShape = {
   /** Requirements, decisions and other sections the diff touches: through code that points at them, or in their own text. */
   touched: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string(), via: z.enum(['code', 'doc']), ...place, tests: z.array(z.string()) })),
   constraints: z.array(z.object({ id: z.string(), title: z.string(), ...place, binds: z.array(z.string()) })),
-  lost: z.array(z.object({ file: z.string(), symbol: z.string().nullable(), line: z.number(), type: z.enum(['implements', 'verifies']), target: z.string(), nowUncovered: z.boolean() })),
+  lost: z.array(z.object({ file: z.string(), symbol: z.string().nullable(), line: z.number(), type: z.enum(['implements', 'verifies', 'describes']), target: z.string(), nowUncovered: z.boolean() })),
   tests: z.array(z.string()),
   docEdges: z.object({ added: z.array(edge), removed: z.array(edge) }),
   /** Sections the diff gives a `proposed_by` and that no `decided_by` decides. */
@@ -125,14 +126,11 @@ function approvals(project: Project, graph: Graph, added: DocEdge[], approvers: 
 const gapsOf = (r: RequirementTrace): string[] => (r.requirement.status === 'retired' ? [] : [...(r.implemented ? [] : ['unimplemented']), ...(r.verified ? [] : ['unverified'])]);
 
 /** Gaps of the requirements the diff adds, changes or leaves uncovered, and the project-wide count. */
-function traceGaps(project: Project, ids: Set<string>): { gaps: Review['traceGaps']; total: number } {
+function traceGaps(project: Project, graph: Graph, ids: Set<string>): { gaps: Review['traceGaps']; total: number } {
   const specs = project.specIndex();
   if (!specs) return { gaps: [], total: 0 };
-  const docs = [...project.index().files].flatMap(([file, p]) => {
-    const entries = specEntries(p.frontmatter).map((e) => e.entry);
-    return entries.length ? [{ file, openspec: entries }] : [];
-  });
-  const all = traceRequirements(specs, project.annotations().annotations, docs);
+  const docs = traceDocs(project, graph);
+  const all = traceRequirements(specs, project.annotations().annotations, docs.files, docs.links, docs.need);
   const total = all.filter((r) => gapsOf(r).length).length;
   const gaps = all
     .filter((r) => ids.has(r.requirement.id))
@@ -153,7 +151,7 @@ const kindOf = (labels: string[]): string => KIND_ORDER.find((k) => labels.inclu
  * The pull request summary for the diff from the merge base of `since` and HEAD to the working tree: impact, drift and
  * trace on one graph, the doc edges the diff adds and removes, and the approval check on decisions. Reads only.
  */
-// @tg: implements:: [[openspec:tg-review#Review parts]] {reviewed: "fp:aa97352ad555"}
+// @tg: implements:: [[openspec:tg-review#Review parts]] {reviewed: "fp:4bd462d68754"}
 export async function computeReview(project: Project, opts: ReviewOptions): Promise<Review> {
   const root = project.root;
   if (!isWorkTree(root)) throw new ReviewInputError(`tg review needs git: ${root} is not inside a git work tree`);
@@ -219,7 +217,7 @@ export async function computeReview(project: Project, opts: ReviewOptions): Prom
     ...impact.changedIntent.filter((c) => c.kind === 'requirement').map((c) => c.id),
     ...impact.lost.filter((l) => l.nowUncovered).map((l) => l.target),
   ]);
-  const trace = traceGaps(project, reqIds);
+  const trace = traceGaps(project, graph, reqIds);
 
   return {
     version: 1,

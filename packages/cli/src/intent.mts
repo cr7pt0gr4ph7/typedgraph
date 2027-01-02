@@ -19,6 +19,11 @@ export function intentGraph(project: Project): Graph {
   }).graph;
 }
 
+/** Docs, notes and spec requirements without code: what `tg trace` reads `describes` edges from. */
+export function traceGraph(project: Project): Graph {
+  return buildLatGraph(project.index(), { specs: project.specIndex(), schemas: project.schemas(), notes: project.noteInputs(), parseYaml }).graph;
+}
+
 /** A link target as written in an annotation, resolved to its graph node id (section, requirement or scenario). */
 export function resolveAnnotationTarget(project: Project, target: string): string {
   if (!isSpecTarget(target)) {

@@ -35,23 +35,25 @@ export function impactText(fmt: Formatter<StyleOptions>, r: Impact): string {
     if (!c.implementedBy.length && !c.verifiedBy.length) lines.push(`  ${fmt.muted('no code points at it')}`);
     for (const x of c.implementedBy) lines.push(`  implemented by  ${at(fmt, x)}`);
     for (const x of c.verifiedBy) lines.push(`  verified by  ${at(fmt, x)}`);
+    for (const d of c.docs) lines.push(`  doc  ${d.id}`);
   }
   if (r.lost.length) {
     lines.push(fmt.heading('Lost coverage'));
     for (const l of r.lost) {
-      const now = l.nowUncovered ? `  ${fmt.error(l.type === 'implements' ? 'now unimplemented' : 'now unverified')}` : '';
+      const now = l.nowUncovered ? `  ${fmt.error(l.type === 'implements' ? 'now unimplemented' : l.type === 'verifies' ? 'now unverified' : 'now undocumented')}` : '';
       lines.push(`  ${l.type}  ${fmt.location(`${l.file}${l.symbol ? `#${l.symbol}` : ''}:${l.line}`)} → ${l.target}${now}`);
     }
   }
   if (r.tests.length) lines.push(fmt.heading('Tests to run'), ...r.tests.map((t) => `  ${t}`));
+  if (r.documentation.length) lines.push(fmt.heading('Documentation to re-read'), ...r.documentation.map((d) => `  ${d.id}  ${fmt.location(`${d.file}:${d.line}`)}  ${d.requirement}`));
   const hidden = r.units.length - shown.length;
   if (hidden) lines.push(fmt.muted(`${hidden} changed declaration${hidden === 1 ? '' : 's'} and file${hidden === 1 ? '' : 's'} with no typed intent (--json lists them)`));
   if (!lines.length) lines.push(r.mode === 'targets' ? 'No typed intent in the targets.' : 'No changes with typed intent.');
   return `${lines.join('\n')}\n`;
 }
 
-// @tg: implements:: [[openspec:tg-impact#Impact command]] {reviewed: "fp:651f348eacf1"}
-// @tg: implements:: [[openspec:tg-impact#Stable JSON output]] {reviewed: "fp:651f348eacf1"}
+// @tg: implements:: [[openspec:tg-impact#Impact command]] {reviewed: "fp:5891004bbdfd"}
+// @tg: implements:: [[openspec:tg-impact#Stable JSON output]] {reviewed: "fp:5891004bbdfd"}
 export const impact = command({
   name: 'impact',
   group: TRACEABILITY_GROUP,
@@ -64,6 +66,7 @@ export const impact = command({
     since: { kind: 'string', placeholder: 'ref', description: st`diff the merge base of ${st.placeholder('<ref>')} and HEAD against the working tree, untracked files included (${st.value('HEAD')}: only uncommitted changes)` },
     staged: { kind: 'bool', description: st`diff the index against HEAD; ignored with ${st.flag('--since')}` },
     tests: { kind: 'bool', description: st`print only the test files linked by ${st.edge('verifies')} edges, one per line, also with ${st.flag('--json')}; nothing when there are none` },
+    docs: { kind: 'bool', description: st`print only the documentation to re-read, one section per line, also with ${st.flag('--json')}; nothing when there is none; not with ${st.flag('--tests')}` },
   },
   exitCodes: {
     [EXIT_OK]: 'impact printed, also when coverage is lost',
@@ -95,7 +98,12 @@ export const impact = command({
       }
       throw e;
     }
-    if (flags.get('tests')) ctx.out(r.tests.map((t) => `${t}\n`).join(''));
+    if (flags.get('tests') && flags.get('docs')) {
+      ctx.err('--tests and --docs each print one list; use one of them\n');
+      return EXIT_ERROR;
+    }
+    if (flags.get('docs')) ctx.out([...new Set(r.documentation.map((d) => d.id))].map((d) => `${d}\n`).join(''));
+    else if (flags.get('tests')) ctx.out(r.tests.map((t) => `${t}\n`).join(''));
     else if (ctx.json) ctx.out(`${toJson(r, ctx.jsonFormat)}\n`);
     else ctx.out(impactText(ctx.fmt, r));
     return EXIT_OK;

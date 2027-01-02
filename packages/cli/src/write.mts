@@ -28,6 +28,9 @@ import {
   scanAnnotations,
   scanElements,
   scanFile,
+  noteFormat,
+  noteMarkdown,
+  setEdgeProps,
   splitSegments,
   sectionBlock,
   shapeTemplate,
@@ -41,7 +44,8 @@ import { z } from 'zod';
 import { checkOntology } from './commands/ontology.mjs';
 import { resolveTemplatesFolder } from './config.mjs';
 import { unifiedDiff } from './diff.mjs';
-import { resolveAnnotationTarget } from './intent.mjs';
+import { checkDocsFlow, documentEdges } from './documents.mjs';
+import { resolveAnnotationTarget, traceGraph } from './intent.mjs';
 import { Project } from './project.mjs';
 import { anchorSessions, readManifest, readTurns } from './sessions-cache.mjs';
 
@@ -51,10 +55,10 @@ const fileOut = z.object({ path: z.string(), created: z.boolean(), base: z.strin
 const edgeOut = z.object({ type: z.string(), sign: z.number(), source: z.string(), target: z.string(), props: z.record(z.string(), z.unknown()) });
 const findingOut = z.object({ kind: z.string(), file: z.string(), line: z.number(), message: z.string() });
 
-/** The `--json` output of `tg record` and `tg link`, version 1; the MCP tools publish it as `outputSchema`. */
+/** The `--json` output of `tg record`, `tg link`, `tg unlink` and `tg confirm`, version 1; the MCP tools publish it as `outputSchema`. */
 export const writeShape = {
   version: z.literal(1),
-  command: z.enum(['record', 'link', 'unlink']),
+  command: z.enum(['record', 'link', 'unlink', 'confirm']),
   /** Whether the files were written; false for a dry run, a finding or a no-op. */
   applied: z.boolean(),
   /** Why nothing needed writing, such as an edge that is already there. */
@@ -64,7 +68,7 @@ export const writeShape = {
   files: z.array(fileOut),
   /** Every typed edge the parser finds in the edited files and not in the originals. */
   added: z.array(edgeOut),
-  /** The edges `tg unlink` takes away. */
+  /** The edges `tg unlink` takes away, and the ones `tg confirm` replaces as they were. */
   removed: z.array(edgeOut).optional(),
   findings: z.array(findingOut),
 };
@@ -195,7 +199,7 @@ interface PlannedFile {
 }
 
 interface Plan {
-  command: 'record' | 'link' | 'unlink';
+  command: 'record' | 'link' | 'unlink' | 'confirm';
   files: PlannedFile[];
   findings: Finding[];
   noop: string | null;
@@ -510,6 +514,84 @@ export function planUnlink(project: Project, o: UnlinkOptions): Plan {
   return { command: 'unlink', files: [{ path: found.filePath, before, after }], findings: [], noop: null, title: null, section: found.id };
 }
 
+// ---- confirm ------------------------------------------------------------------------------------------------------
+
+export interface ConfirmOptions {
+  /** The section, element or note that describes the requirement. */
+  source: string;
+  /** One of the requirements it describes; all of them when left out. */
+  target?: string;
+  /** Follow the requirement's text alone, not the code behind it. */
+  requirementOnly?: boolean;
+  /** Confirm against the text of this unarchived change instead of the current one. */
+  change?: string;
+}
+
+/** A Markdown or MDX note outside the docs folder that the project reads and that resolves to a file inside it. */
+function checkNoteScope(project: Project, rel: string): void {
+  if (!/\.mdx?$/.test(rel) || !project.noteFiles().includes(rel)) throw new WriteInputError(`${rel} is not a Markdown or MDX file of the docs folder or of docs in .tg/config.json; edit it by hand`);
+  if (!realpathSync(resolve(project.root, rel)).startsWith(realpathSync(project.root) + sep)) throw new WriteInputError(`the resolved path of ${rel} is outside the project`);
+}
+
+/** `setEdgeProps` for a line of an MDX page, which has comments of its own form and escapes the braces outside them. */
+// @tg: implements:: [[openspec:tg-write#Confirm command]]
+function setMdxEdgeProps(line: string, hidden: boolean, set: Parameters<typeof setEdgeProps>[1]): string | null {
+  if (hidden) {
+    const next = setEdgeProps(line.replace(/^(\s*)\{\s*\/\*/, '$1<!--').replace(/\*\/\s*\}(\s*)$/, '-->$1'), set);
+    return next === null ? null : next.replace(/^(\s*)<!--/, '$1{/*').replace(/-->(\s*)$/, '*/}$1');
+  }
+  // MDX evaluates braces that are not escaped, so tg does not read them either.
+  if (/(?:^|[^\\])[{}]/.test(line)) return null;
+  const next = setEdgeProps(line.replace(/\\([{}])/g, '$1'), set);
+  return next === null ? null : next.replace(/[{}]/g, '\\$&');
+}
+
+/** Record on the `describes` edges of a part of the docs what the requirement and its code are now. */
+// @tg: implements:: [[openspec:tg-write#Confirm command]]
+export function planConfirm(project: Project, o: ConfirmOptions): Plan {
+  const name = bareTarget(o.source).replace(/^\.\//, '');
+  const r = project.index().resolve(name);
+  const source = r.kind === 'section' || r.kind === 'element' ? r.id : name;
+  const all = documentEdges(project, traceGraph(project));
+  let own = all.filter((e) => e.doc.id.toLowerCase() === source.toLowerCase());
+  if (!own.length) {
+    // A file stands for its one documenting section; with several, each is read and confirmed on its own.
+    own = all.filter((e) => e.file === name);
+    const sections = [...new Set(own.map((e) => e.doc.id))];
+    if (sections.length > 1) throw new WriteInputError(`${name} has several sections with a describes edge; confirm each of them: ${sections.join(', ')}`);
+  }
+  if (!own.length) throw new WriteInputError(`${JSON.stringify(o.source)} has no describes edge in a file that "docs" in .tg/config.json names; name the section, or the note, that holds it as tg trace prints it`);
+  const spec = o.target === undefined ? null : project.specIndex()?.resolve(bareTarget(o.target));
+  const target = o.target === undefined ? null : spec && spec.kind === 'requirement' ? spec.requirement.id : spec && spec.kind === 'scenario' ? spec.scenario.id : canonical(project, bareTarget(o.target));
+  const edges = target === null ? own : own.filter((e) => e.target.toLowerCase() === target.toLowerCase());
+  if (!edges.length) throw new WriteInputError(`${own[0]!.doc.id} has no describes edge to ${o.target}; it describes ${own.map((e) => e.target).join(', ')}`);
+
+  const texts = new Map<string, { before: string; lines: string[] }>();
+  for (const e of edges) {
+    if (e.current === null) throw new WriteInputError(`${e.target} does not exist, so there is nothing to confirm; change the link at ${e.file}:${e.line} first`);
+    if (e.file.startsWith(`${project.latDirName}/`)) checkScope(project, e.file);
+    else checkNoteScope(project, e.file);
+    let reviewed = e.current;
+    if (o.change !== undefined) {
+      const p = e.pending.find((x) => x.change === o.change);
+      if (!p) throw new WriteInputError(`the change ${JSON.stringify(o.change)} does not modify ${e.target}${e.pending.length ? `; these do: ${e.pending.map((x) => x.change).join(', ')}` : ''}`);
+      reviewed = p.fingerprint;
+    }
+    const before = texts.get(e.file)?.before ?? project.text(e.file) ?? '';
+    const lines = texts.get(e.file)?.lines ?? before.split('\n');
+    const mdx = noteFormat(e.file) === 'mdx';
+    const set = { reviewed, reviewed_code: o.requirementOnly ? null : e.currentCode };
+    const written = lines[e.line - 1] ?? '';
+    const line = mdx ? setMdxEdgeProps(written, parseEdges(noteMarkdown(e.file, before), e.file).edges.some((x) => x.line === e.line - 1 && !!x.hidden), set) : setEdgeProps(written, set);
+    if (line === null) throw new WriteInputError(`${e.file}:${e.line} is not one describes edge to one requirement; write each edge on its own line${mdx ? ', and its braces as \\{ and \\}' : ''}`);
+    lines[e.line - 1] = line;
+    texts.set(e.file, { before, lines });
+  }
+  const files = [...texts].map(([path, t]) => ({ path, before: t.before, after: t.lines.join('\n') })).filter((f) => f.before !== f.after);
+  const id = edges[0]!.doc.id;
+  return { command: 'confirm', files, findings: [], noop: files.length ? null : `${id} is already confirmed against ${edges.map((e) => e.target).join(', ')}`, title: null, section: id };
+}
+
 /** The checked arguments of link and unlink, with the source as a docs section or a code declaration. */
 function linkInput(project: Project, o: LinkOptions) {
   const type = o.edgeType.trim();
@@ -544,7 +626,7 @@ interface Checked {
 }
 
 /** What `tg check` (links, index, sections) and `tg ontology check` say about a project. */
-function checkAll(project: Project, code = false): Checked {
+function checkAll(project: Project, code = false, notes = false): Checked {
   const index = project.index();
   const lattice = checkLattice(
     {
@@ -559,9 +641,10 @@ function checkAll(project: Project, code = false): Checked {
     code ? ['md', 'code-refs', 'index', 'sections'] : ['md', 'index', 'sections'],
   );
   const set = project.schemas();
-  const graph = code ? codeGraph(project) : docGraph(project);
+  const graph = notes ? traceGraph(project) : code ? codeGraph(project) : docGraph(project);
   const findings: Finding[] = [
     ...lattice.map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
+    ...checkDocsFlow(project, graph).findings.map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
     ...checkOntology(graph, set).map((f) => ({ kind: f.kind, file: f.file, line: f.line, message: f.message })),
     ...checkSectionProperties(index, project.specIndex(), set, code ? project.annotations().annotations : []).map((d) => ({ kind: d.kind, file: d.file, line: d.line, message: d.message })),
     ...checkDocuments(index, project.specIndex(), set).map((d) => ({ kind: d.kind, file: d.file, line: d.line, message: d.message })),
@@ -628,9 +711,11 @@ export function validatePlan(root: string, plan: Plan, opts: { refuseDecidedBy?:
   const original = new Project(root);
   const edited = new Project(root);
   for (const f of plan.files) edited.overlay(f.path, f.after);
-  const code = plan.files.some((f) => !f.path.startsWith(`${original.latDirName}/`));
-  const a = checkAll(original, code);
-  const b = checkAll(edited, code);
+  // A confirmation edits docs or notes, never code.
+  const notes = plan.command === 'confirm';
+  const code = !notes && plan.files.some((f) => !f.path.startsWith(`${original.latDirName}/`));
+  const a = checkAll(original, code, notes);
+  const b = checkAll(edited, code, notes);
 
   const count = new Map<string, number>();
   const fkey = (f: Finding) => `${f.file}\0${f.kind}\0${f.message}`;
@@ -667,7 +752,7 @@ const onDisk = (root: string, rel: string): string | null => (existsSync(join(ro
 // @tg: implements:: [[openspec:tg-write#Write scope]]
 export function applyPlan(root: string, files: PlannedFile[], removes = false): string | null {
   for (const f of files) {
-    // Only unlink takes text away; everything else must be append-only.
+    // Only unlink takes text away and only confirm rewrites a line; everything else must be append-only.
     if (!removes && f.before !== null && !keepsEveryLine(f.before, f.after)) throw new Error(`internal: the edit of ${f.path} would change existing lines`);
     if (sha256(onDisk(root, f.path)) !== sha256(f.before)) return `${f.path} changed since dry run; run it again without --write`;
   }
@@ -702,14 +787,14 @@ export function runWrite(project: Project, plan: Plan, o: RunOptions): WriteResu
   const files = plan.files.map((f) => ({ path: f.path, created: f.before === null, base: sha256(f.before), diff: unifiedDiff(f.path, f.before, f.after) }));
   if (plan.noop) return { version: 1, command: plan.command, applied: false, noop: plan.noop, section: plan.section, files: [], added: [], findings: [] };
   const v = validatePlan(project.root, plan, { refuseDecidedBy: o.refuseDecidedBy });
-  const result: WriteResult = { version: 1, command: plan.command, applied: false, noop: null, section: v.section, files, added: v.added, ...(plan.command === 'unlink' ? { removed: v.removed } : {}), findings: v.findings };
+  const result: WriteResult = { version: 1, command: plan.command, applied: false, noop: null, section: v.section, files, added: v.added, ...(plan.command === 'unlink' || plan.command === 'confirm' ? { removed: v.removed } : {}), findings: v.findings };
   if (!o.write || v.findings.length) return result;
   const primary = plan.files[0]!;
   if (o.base !== undefined && o.base !== sha256(primary.before)) {
     result.findings.push({ kind: 'stale-base', file: primary.path, line: 0, message: `${primary.path} changed since dry run; run it again without --write` });
     return result;
   }
-  const stale = applyPlan(project.root, plan.files, plan.command === 'unlink');
+  const stale = applyPlan(project.root, plan.files, plan.command === 'unlink' || plan.command === 'confirm');
   if (stale) result.findings.push({ kind: 'stale-base', file: primary.path, line: 0, message: stale });
   else result.applied = true;
   return result;

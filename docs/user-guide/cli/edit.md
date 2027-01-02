@@ -29,6 +29,14 @@ tg unlink
 
 See [Agent writes](../writes.md).
 
+## tg confirm
+
+```tg-help
+tg confirm
+```
+
+See [User documentation](../documentation.md#keep-it-current). Also the MCP tool `tg_confirm`.
+
 ## tg dashboard
 
 ```tg-help

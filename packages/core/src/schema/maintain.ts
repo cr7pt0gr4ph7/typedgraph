@@ -310,6 +310,37 @@ function withProps(line: string, props: Props): string | null {
   return `${line.slice(0, l.end)}${block ? ` ${block}` : ''}${rest}`;
 }
 
+/**
+ * An edge line with some of its properties set, or taken away with `null`; the others keep their value and order. Null
+ * when the line is not one edge to one link, since links that share a line share their properties.
+ */
+// @tg: implements:: [[openspec:tg-write#Confirm command]]
+export function setEdgeProps(line: string, set: Readonly<Record<string, PropValue | null>>): string | null {
+  // An edge in a `<!-- @tg: … -->` comment is an edge line behind the opening of the comment.
+  const open = /^\s*<!--\s*@tg:\s*/.exec(line)?.[0];
+  if (open) {
+    const inner = setEdgeProps(line.slice(open.length), set);
+    return inner === null ? null : open + inner;
+  }
+  const l = linkEnd(line);
+  if (!l || l.more) return null;
+  const rest = line.slice(l.end);
+  let props: Props = {};
+  if (rest.trimStart().startsWith('{')) {
+    try {
+      props = parseProps(rest, rest.length - rest.trimStart().length).props;
+    } catch {
+      return null;
+    }
+  }
+  const next: Props = { ...props };
+  for (const [k, v] of Object.entries(set)) {
+    if (v === null) delete next[k];
+    else next[k] = v;
+  }
+  return withProps(line, next);
+}
+
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const ITEM = /^\s*[-*+]\s/;
 

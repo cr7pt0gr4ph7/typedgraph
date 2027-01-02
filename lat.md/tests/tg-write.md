@@ -58,7 +58,7 @@ An MCP server started with a proposer adds `proposed_by`, `tg mcp` refuses a `Me
 
 ## Write MCP tools
 
-A dry run returns the diff and base without writing, `apply` with that base writes and lists the file, and only the two write tools are not read-only.
+A dry run returns the diff and base without writing, `apply` with that base writes and lists the file, and only the write tools are not read-only.
 
 ## Drawings and code sources
 

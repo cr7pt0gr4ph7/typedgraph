@@ -109,7 +109,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
   );
   tool('tg_edges', 'List @lat and @tg annotation edges from code to sections, with type, sign and properties', { type: z.string().optional(), to: z.string().optional(), file: z.string().optional() }, (a) => ['edges', '--json=compact', ...(a.type ? ['--type', a.type] : []), ...(a.to ? ['--to', a.to] : []), ...(a.file ? ['--file', a.file] : [])]);
   tool('tg_ontology', 'The project ontology from its schema folder (Types/, or schemaFolder in .tg/config.json): types with their descriptions, properties, allowed edges, and the headings and XML elements their documents hold, and edge types with endpoints and properties. check=true lists typed edges and document elements in docs and code that the ontology does not allow.', { check: z.boolean().optional() }, (a) => ['ontology', ...(a.check ? ['check'] : []), '--json=compact']);
-  tool('tg_trace', 'Spec traceability (OpenSpec, Spec Kit, Kiro, BMAD, GSD, OpenFlow, ADRs): for each requirement, the code that implements it, the tests that verify its scenarios and the lat.md files that explain it. gaps=true lists only incomplete requirements.', { capabilities: z.array(z.string()).optional(), gaps: z.boolean().optional() }, (a) => ['trace', '--json=compact', ...(a.gaps ? ['--gaps'] : []), '--', ...(a.capabilities ?? [])]);
+  tool('tg_trace', 'Spec traceability (OpenSpec, Spec Kit, Kiro, BMAD, GSD, OpenFlow, ADRs): for each requirement, the code that implements it, the tests that verify its scenarios and the docs that explain it. gaps=true lists only incomplete requirements, undocumented=true those no documentation describes.', { capabilities: z.array(z.string()).optional(), gaps: z.boolean().optional(), undocumented: z.boolean().optional() }, (a) => ['trace', '--json=compact', ...(a.gaps ? ['--gaps'] : []), ...(a.undocumented ? ['--undocumented'] : []), '--', ...(a.capabilities ?? [])]);
   // Tools with a published output schema return the command's JSON as structuredContent and as text.
   const structured = (name: string, description: string, schema: z.ZodRawShape, outputSchema: z.ZodRawShape, argv: (a: Args) => string[]) =>
     server.registerTool(name, { description, inputSchema: schema, outputSchema, annotations: READ_ONLY }, (async (args: Args) => {
@@ -121,7 +121,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
   // @tg: implements:: [[openspec:tg-impact#Impact MCP tool]] {reviewed: "fp:c3506903c2a9"}
   structured(
     'tg_impact',
-    'What code or a diff touches: for each changed declaration, the requirements and decisions it implements, their scenarios and tests, binding constraints, contradictions and explaining docs; changed docs sections and requirements with the code pointing at them; coverage the diff removes; and the test files to run. Use before and after editing code.',
+    'What code or a diff touches: for each changed declaration, the requirements and decisions it implements, their scenarios and tests, binding constraints, contradictions and explaining docs; changed docs sections and requirements with the code pointing at them; coverage the diff removes; the documentation to re-read; and the test files to run. Use before and after editing code.',
     {
       targets: z.array(z.string()).optional().describe('files, folders, path#symbol, docs sections or spec requirements'),
       since: z.string().optional().describe('diff the merge base of this ref and HEAD against the working tree'),
@@ -146,7 +146,7 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
   // @tg: implements:: [[openspec:tg-drift#Drift MCP tool]] {reviewed: "fp:c3506903c2a9"}
   structured(
     'tg_drift',
-    'Typed relations that may no longer hold: code changed after the requirement or decision it implements (with the reviewed marker to add once re-read), symbols changed after the docs that describe them, contradictions past their until deadline, and code that implements a superseded decision. Read-only; strict=true makes warnings fail.',
+    'Typed relations that may no longer hold: code changed after the requirement or decision it implements (with the reviewed marker to add once re-read), symbols changed after the docs that describe them, documentation whose requirement or code changed since tg_confirm, contradictions past their until deadline, and code that implements a superseded decision. Read-only; strict=true makes warnings fail.',
     {
       since: z.string().optional().describe('report warnings only for edges changed since the merge base of this ref and HEAD'),
       asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('the date deadlines are checked against (default today, UTC)'),
@@ -227,6 +227,20 @@ export function createTgMcpServer(root: string, io: Io, options: { proposedBy?: 
     },
     true,
     (a) => ['link', ...(a.props ? ['--props', JSON.stringify(a.props)] : []), ...(a.negative ? ['--negative'] : []), '--', a.section, a.edgeType, a.target],
+  );
+  // @tg: implements:: [[openspec:tg-agent-integration#Docs tracing for agents]]
+  writeTool(
+    'tg_confirm',
+    'Record that a part of the documentation was re-read, and corrected where needed, and describes its requirement as it is now: updates the reviewed fingerprints on its describes edges, which clears the doc-requirement-changed and doc-code-changed findings of tg_drift. Confirm only after reading the section against the requirement and its code. Returns the diff and base hash, and writes only with apply.',
+    {
+      section: z.string().describe('the section or note with the describes edge, as tg_drift returns it in source'),
+      requirement: z.string().optional().describe('one requirement the section describes; all of them when left out'),
+      requirementOnly: z.boolean().optional().describe('follow only the text of the requirement, not its code'),
+      change: z.string().optional().describe('confirm against the text this unarchived OpenSpec change gives the requirement'),
+      ...applyArgs,
+    },
+    true,
+    (a) => ['confirm', ...(a.requirementOnly ? ['--requirement-only'] : []), ...(a.change ? ['--change', a.change] : []), '--', a.section, ...(a.requirement ? [a.requirement] : [])],
   );
   if (sessionsOn) {
     // Listed only when sessions are enabled: transcripts are read only after the team opted in.
