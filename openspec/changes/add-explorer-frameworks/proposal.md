@@ -10,9 +10,9 @@
 - Decision records stand among the design docs.
 - The overview has figures for each framework.
 - `--include-design` also decides on decision records, and never on the requirements of a framework.
-- How a framework is shown is described by a YAML file, not by code. `tg` still reads the files of the framework.
+- The explorer uses the readers that `tg` already has for these frameworks.
 
-Out of scope: frameworks that `tg` cannot read, and editing.
+Out of scope: frameworks that `tg` cannot read, files that describe how a framework is shown, and editing.
 
 ## Capabilities
 
