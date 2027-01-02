@@ -2,6 +2,7 @@
 title: feat(cli): give the links in tg section --json as objects
 head: claude/fix-section-json
 base: main
+pr: 105
 ---
 In `tg section --json`, `outgoing` and `referencedBy` are lines of formatted text, which scripts had to parse to find out where a link leads.
 
