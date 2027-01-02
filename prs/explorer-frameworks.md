@@ -2,6 +2,7 @@
 title: "feat(explorer): show every spec framework that tg reads"
 head: claude/explorer-frameworks
 base: main
+pr: 122
 ---
 `npx @typedgraph/explorer` showed only OpenSpec requirements. It now shows those of Spec Kit, Kiro, BMAD, GSD and OpenFlow too, with their scenarios, tests, code and design docs, in the live view, in search and in a static site.
 
