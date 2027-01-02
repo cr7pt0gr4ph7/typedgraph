@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flag } from './cli/args.mjs';
 import { TG_CONFIG_PATH, configFolder, DEFAULT_SCHEMA_FOLDER, DEFAULT_INVERSE_HEADING, DEFAULT_TEMPLATES_FOLDER, frontmatterEdgesOf, inverseEdgesOf, normalizeFolder, parseConfig, schemaFolderOf, schemaFolderProblem, templatesFolderOf, type CodeMode, type DeletionPolicy, type InversePlacement, type SourceOfTruth, type CheckedConfig, type TgConfig } from '@typedgraph/core';
@@ -72,6 +72,18 @@ export const TG_GITIGNORE = 'vectors.json\nvectors.f32\nsessions/\n';
 /** What is wrong with the config as the message of a finding on that file, which names it already. */
 export function configFindingMessage(error: string): string {
   return error.replaceAll(`${TG_CONFIG_PATH}: `, '');
+}
+
+/** Write a file in `.tg/cache/`, a folder that keeps itself out of git, whatever the project's `.tg/.gitignore` lists. */
+// @tg: implements:: [[openspec:tg-context#Edit hook]]
+// @tg: implements:: [[openspec:tg-context#Episodes in context]]
+export function writeTgCache(root: string, file: string, text: string): void {
+  const dir = join(root, '.tg/cache');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '.gitignore'), '*\n');
+  const tmp = join(dir, `${file}.${process.pid}.tmp`);
+  writeFileSync(tmp, text);
+  renameSync(tmp, join(dir, file));
 }
 
 /** Read `.tg/config.json` under `root` and check it ({@link parseConfig}); a missing file is the empty config. */
