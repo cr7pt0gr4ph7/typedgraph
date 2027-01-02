@@ -1,5 +1,5 @@
 ---
-title: feat(cli): read reStructuredText pages as notes
+title: feat(cli, vscode): read reStructuredText pages as notes
 head: claude/rst-notes
 base: main
 based_on: claude/note-extensions-upstream
@@ -36,13 +36,17 @@ Sessions live in Redis.
 
 Python and docutils are not needed.
 
+## VS Code
+
+The extension shows the `.rst` files of the workspace in the graph and the Backlinks view, with the same properties, links and edges. It reads all of them, without a `notes` entry; the new setting `typegraph.rst` turns that off. Links stay right when a page, a label or a `conf.py` is added, moved or removed.
+
 ## Limits
 
 - Not read: text from `include` and `autodoc`, `:glob:` in a `toctree`, links in a title, and links to other projects.
-- Only the CLI reads `.rst`. Obsidian, VS Code and the sidecar do not, `tg export` leaves the files out, and the docs folder stays Markdown only.
+- Obsidian and the sidecar do not read `.rst`, VS Code writes no inverse edges into `.rst` files, a type's template cannot be one, `tg export` leaves the files out, and the docs folder stays Markdown only.
 
 ## Checks
 
 Type checks, the full test suite, `tg check`, `lat check` and `tg ontology check` pass on the branch.
 
-On 3,581 `.rst` files of 31 Python projects, section titles and levels agree with docutils in 98% of the files. The differences seen were mostly in how markup inside a title is spelled out. Which links are found was not compared with Sphinx, and no Sphinx site was built with the final version.
+On 3,581 `.rst` files of 31 Python projects, section titles and levels agree with docutils in 98% of the files. The differences seen were mostly in how markup inside a title is spelled out. Which links are found was not compared with Sphinx, and no Sphinx site was built with the final version. The extension was tested through its index, not in a running VS Code.
