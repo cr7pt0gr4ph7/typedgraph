@@ -1,0 +1,643 @@
+[
+  {
+    "id": "kiro:auth#Requirement 1",
+    "capability": "auth",
+    "name": "Requirement 1",
+    "text": "As a user, I want to sign in, so that I see my data.",
+    "file": ".kiro/specs/auth/requirements.md",
+    "line": 7,
+    "status": "active",
+    "scenarios": [
+      {
+        "id": "kiro:auth#Requirement 1#1.1",
+        "name": "1.1",
+        "file": ".kiro/specs/auth/requirements.md",
+        "line": 13,
+        "aliases": [
+          "1"
+        ],
+        "labels": [
+          "AcceptanceCriterion"
+        ],
+        "props": {
+          "text": "WHEN the password is right THEN the system SHALL let the user in",
+          "ears": "event-driven"
+        },
+        "source": [
+          "1. WHEN the password is right THEN the system SHALL let the user in"
+        ]
+      },
+      {
+        "id": "kiro:auth#Requirement 1#1.2",
+        "name": "1.2",
+        "file": ".kiro/specs/auth/requirements.md",
+        "line": 14,
+        "aliases": [
+          "2"
+        ],
+        "labels": [
+          "AcceptanceCriterion"
+        ],
+        "props": {
+          "text": "IF the password is wrong THEN the system SHALL refuse",
+          "ears": "unwanted"
+        },
+        "source": [
+          "2. IF the password is wrong THEN the system SHALL refuse"
+        ]
+      }
+    ],
+    "framework": "kiro",
+    "aliases": [
+      "1",
+      "Sign in"
+    ],
+    "props": {
+      "title": "Sign in"
+    },
+    "kind": "requirement",
+    "source": [
+      "### Requirement 1: Sign in",
+      "",
+      "**User Story:** As a user, I want to sign in, so that I see my data.",
+      "",
+      "#### Acceptance Criteria"
+    ],
+    "traced": {
+      "implemented": true,
+      "verified": false
+    }
+  },
+  {
+    "id": "gsd:requirements#AUTH-01",
+    "capability": "requirements",
+    "name": "AUTH-01",
+    "text": "User signs in",
+    "file": ".planning/REQUIREMENTS.md",
+    "line": 7,
+    "status": "active",
+    "framework": "gsd",
+    "props": {
+      "category": "Authentication",
+      "scope": "v1 Requirements",
+      "done": "false"
+    },
+    "kind": "requirement",
+    "source": [
+      "- [ ] **AUTH-01**: User signs in"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "gsd:requirements#AUTH-02",
+    "capability": "requirements",
+    "name": "AUTH-02",
+    "text": "User signs out",
+    "file": ".planning/REQUIREMENTS.md",
+    "line": 8,
+    "status": "active",
+    "framework": "gsd",
+    "props": {
+      "category": "Authentication",
+      "scope": "v1 Requirements",
+      "done": "true"
+    },
+    "kind": "requirement",
+    "source": [
+      "- [x] **AUTH-02**: User signs out"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "gsd:requirements#SSO-01",
+    "capability": "requirements",
+    "name": "SSO-01",
+    "text": "Single sign-on",
+    "file": ".planning/REQUIREMENTS.md",
+    "line": 12,
+    "status": "retired",
+    "framework": "gsd",
+    "props": {
+      "scope": "Out of Scope",
+      "done": "false"
+    },
+    "kind": "requirement",
+    "source": [
+      "- [ ] **SSO-01**: Single sign-on"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "adr:0001",
+    "capability": "adr",
+    "name": "0001",
+    "text": "We use tokens.",
+    "file": "docs/adr/0001-use-tokens.md",
+    "line": 1,
+    "status": "active",
+    "framework": "adr",
+    "labels": [
+      "ADR"
+    ],
+    "aliases": [
+      "1",
+      "ADR-0001",
+      "ADR-1",
+      "use-tokens",
+      "Use tokens"
+    ],
+    "props": {
+      "number": "0001",
+      "title": "Use tokens",
+      "adrStatus": "accepted",
+      "date": "2026-01-01"
+    },
+    "kind": "decision",
+    "source": [
+      "# 1. Use tokens",
+      "",
+      "Date: 2026-01-01",
+      "",
+      "## Status",
+      "",
+      "Accepted",
+      "",
+      "## Context",
+      "",
+      "Cookies are hard.",
+      "",
+      "## Decision",
+      "",
+      "We use tokens."
+    ],
+    "traced": {
+      "implemented": true,
+      "verified": true
+    }
+  },
+  {
+    "id": "adr:0002",
+    "capability": "adr",
+    "name": "0002",
+    "text": "Cookies.",
+    "file": "docs/adr/0002-use-cookies.md",
+    "line": 1,
+    "status": "retired",
+    "framework": "adr",
+    "labels": [
+      "ADR"
+    ],
+    "aliases": [
+      "2",
+      "ADR-0002",
+      "ADR-2",
+      "use-cookies",
+      "Use cookies"
+    ],
+    "props": {
+      "number": "0002",
+      "title": "Use cookies",
+      "adrStatus": "superseded"
+    },
+    "kind": "decision",
+    "source": [
+      "# 2. Use cookies",
+      "",
+      "## Status",
+      "",
+      "Superseded by [3](0003-x.md)",
+      "",
+      "## Decision",
+      "",
+      "Cookies."
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": true
+    }
+  },
+  {
+    "id": "adr:0003",
+    "capability": "adr",
+    "name": "0003",
+    "text": "Passkeys.",
+    "file": "docs/adr/0003-x.md",
+    "line": 1,
+    "status": "pending",
+    "framework": "adr",
+    "labels": [
+      "ADR"
+    ],
+    "aliases": [
+      "3",
+      "ADR-0003",
+      "ADR-3",
+      "x",
+      "Use passkeys"
+    ],
+    "props": {
+      "number": "0003",
+      "title": "Use passkeys",
+      "adrStatus": "proposed"
+    },
+    "relations": [
+      {
+        "type": "supersedes",
+        "target": "adr:0002"
+      }
+    ],
+    "kind": "decision",
+    "source": [
+      "# 3. Use passkeys",
+      "",
+      "## Status",
+      "",
+      "Proposed",
+      "",
+      "Supersedes [2](0002-use-cookies.md)",
+      "",
+      "## Decision",
+      "",
+      "Passkeys."
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": true
+    }
+  },
+  {
+    "id": "openflow:billing#R1",
+    "capability": "billing",
+    "name": "R1",
+    "text": "Send invoices",
+    "file": "docs/current/billing/requirements.md",
+    "line": 5,
+    "status": "active",
+    "framework": "openflow",
+    "labels": [
+      "FunctionalRequirement"
+    ],
+    "props": {
+      "priority": "P1"
+    },
+    "kind": "requirement",
+    "source": [
+      "| R1 | Send invoices | P1 |"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "openflow:billing#SC-001",
+    "capability": "billing",
+    "name": "SC-001",
+    "text": "Given a cart When the user pays Then an invoice is sent",
+    "file": "docs/current/billing/spec.md",
+    "line": 2,
+    "status": "active",
+    "framework": "openflow",
+    "labels": [
+      "BehaviorScenario"
+    ],
+    "aliases": [
+      "Pay"
+    ],
+    "props": {
+      "title": "Pay",
+      "criticality": "high"
+    },
+    "kind": "requirement",
+    "source": [
+      "Pay",
+      "Given a cart When the user pays Then an invoice is sent"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "bmad:prd#FR1",
+    "capability": "prd",
+    "name": "FR1",
+    "text": "Users sign in.",
+    "file": "docs/prd.md",
+    "line": 7,
+    "status": "active",
+    "framework": "bmad",
+    "labels": [
+      "FunctionalRequirement"
+    ],
+    "kind": "requirement",
+    "source": [
+      "- FR1: Users sign in."
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "bmad:prd#NFR1",
+    "capability": "prd",
+    "name": "NFR1",
+    "text": "Under 2 s.",
+    "file": "docs/prd.md",
+    "line": 8,
+    "status": "active",
+    "framework": "bmad",
+    "labels": [
+      "NonFunctionalRequirement"
+    ],
+    "kind": "requirement",
+    "source": [
+      "- NFR1: Under 2 s."
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "bmad:epic-1#Story 1.2",
+    "capability": "epic-1",
+    "name": "Story 1.2",
+    "text": "As a user, I want to sign in.",
+    "file": "docs/stories/1.2.sign-in.md",
+    "line": 1,
+    "status": "pending",
+    "scenarios": [
+      {
+        "id": "bmad:epic-1#Story 1.2#AC1",
+        "name": "AC1",
+        "file": "docs/stories/1.2.sign-in.md",
+        "line": 13,
+        "aliases": [
+          "1"
+        ],
+        "labels": [
+          "AcceptanceCriterion"
+        ],
+        "props": {
+          "text": "The right password works."
+        },
+        "source": [
+          "1. The right password works."
+        ]
+      },
+      {
+        "id": "bmad:epic-1#Story 1.2#AC2",
+        "name": "AC2",
+        "file": "docs/stories/1.2.sign-in.md",
+        "line": 14,
+        "aliases": [
+          "2"
+        ],
+        "labels": [
+          "AcceptanceCriterion"
+        ],
+        "props": {
+          "text": "A wrong one does not."
+        },
+        "source": [
+          "2. A wrong one does not."
+        ]
+      }
+    ],
+    "framework": "bmad",
+    "labels": [
+      "Story"
+    ],
+    "aliases": [
+      "1.2",
+      "Sign in"
+    ],
+    "props": {
+      "epic": "1",
+      "title": "Sign in",
+      "status": "draft"
+    },
+    "kind": "requirement",
+    "source": [
+      "# Story 1.2: Sign in",
+      "",
+      "## Status",
+      "",
+      "Draft",
+      "",
+      "## Story",
+      "",
+      "**As a** user, I want to sign in.",
+      "",
+      "## Acceptance Criteria"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "openspec:auth#Check token",
+    "capability": "auth",
+    "name": "Check token",
+    "text": "The system SHALL refuse an expired token.",
+    "file": "openspec/specs/auth/spec.md",
+    "line": 8,
+    "status": "active",
+    "scenarios": [
+      {
+        "id": "openspec:auth#Check token#Valid token",
+        "name": "Valid token",
+        "file": "openspec/specs/auth/spec.md",
+        "line": 11,
+        "source": [
+          "#### Scenario: Valid token",
+          "- **WHEN** the token is valid",
+          "- **THEN** the caller is let in"
+        ]
+      }
+    ],
+    "framework": "openspec",
+    "source": [
+      "### Requirement: Check token",
+      "The system SHALL refuse an expired token."
+    ],
+    "traced": {
+      "implemented": true,
+      "verified": false
+    }
+  },
+  {
+    "id": "speckit:001-auth#US1",
+    "capability": "001-auth",
+    "name": "US1",
+    "text": "A user signs in with a password.",
+    "file": "specs/001-auth/spec.md",
+    "line": 5,
+    "status": "active",
+    "scenarios": [
+      {
+        "id": "speckit:001-auth#US1#Scenario 1",
+        "name": "Scenario 1",
+        "file": "specs/001-auth/spec.md",
+        "line": 15,
+        "aliases": [
+          "1",
+          "AS1"
+        ],
+        "props": {
+          "text": "Given an account, When the password is right, Then the user is in"
+        },
+        "source": [
+          "1. **Given** an account, **When** the password is right, **Then** the user is in"
+        ]
+      },
+      {
+        "id": "speckit:001-auth#US1#Scenario 2",
+        "name": "Scenario 2",
+        "file": "specs/001-auth/spec.md",
+        "line": 16,
+        "aliases": [
+          "2",
+          "AS2"
+        ],
+        "props": {
+          "text": "Given an account, When the password is wrong, Then the user is refused"
+        },
+        "source": [
+          "2. **Given** an account, **When** the password is wrong, **Then** the user is refused"
+        ]
+      }
+    ],
+    "framework": "speckit",
+    "labels": [
+      "UserStory"
+    ],
+    "aliases": [
+      "User Story 1",
+      "Sign in"
+    ],
+    "props": {
+      "priority": "P1",
+      "title": "Sign in"
+    },
+    "kind": "requirement",
+    "source": [
+      "### User Story 1 - Sign in (Priority: P1)",
+      "",
+      "A user signs in with a password.",
+      "",
+      "**Why this priority**: Nothing works without it.",
+      "",
+      "**Independent Test**: Sign in.",
+      "",
+      "**Acceptance Scenarios**:"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "speckit:001-auth#FR-001",
+    "capability": "001-auth",
+    "name": "FR-001",
+    "text": "System MUST hash passwords",
+    "file": "specs/001-auth/spec.md",
+    "line": 22,
+    "status": "active",
+    "framework": "speckit",
+    "labels": [
+      "FunctionalRequirement"
+    ],
+    "kind": "requirement",
+    "source": [
+      "- **FR-001**: System MUST hash `passwords`"
+    ],
+    "traced": {
+      "implemented": true,
+      "verified": true
+    }
+  },
+  {
+    "id": "speckit:001-auth#FR-002",
+    "capability": "001-auth",
+    "name": "FR-002",
+    "text": "System MUST lock [NEEDS CLARIFICATION: after how many?]",
+    "file": "specs/001-auth/spec.md",
+    "line": 23,
+    "status": "active",
+    "framework": "speckit",
+    "labels": [
+      "FunctionalRequirement"
+    ],
+    "props": {
+      "clarification": "needed"
+    },
+    "kind": "requirement",
+    "source": [
+      "- **FR-002**: System MUST lock [NEEDS CLARIFICATION: after how many?]"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "speckit:001-auth#SC-001",
+    "capability": "001-auth",
+    "name": "SC-001",
+    "text": "Sign-in takes under 2 s",
+    "file": "specs/001-auth/spec.md",
+    "line": 27,
+    "status": "active",
+    "framework": "speckit",
+    "labels": [
+      "SuccessCriterion"
+    ],
+    "kind": "requirement",
+    "source": [
+      "- **SC-001**: Sign-in takes under 2 s"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  },
+  {
+    "id": "openflow:refunds#R1",
+    "capability": "refunds",
+    "name": "R1",
+    "text": "Refund a payment",
+    "file": "docs/changes/refunds/requirements.md",
+    "line": 5,
+    "status": "pending",
+    "change": "refunds",
+    "framework": "openflow",
+    "labels": [
+      "FunctionalRequirement"
+    ],
+    "props": {
+      "priority": "P1"
+    },
+    "kind": "requirement",
+    "source": [
+      "| R1 | Refund a payment | P1 |"
+    ],
+    "traced": {
+      "implemented": false,
+      "verified": false
+    }
+  }
+]

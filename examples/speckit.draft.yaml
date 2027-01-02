@@ -1,0 +1,36 @@
+# DRAFT, never reviewed: tries the format of openspec.yaml on Spec Kit. Keys marked NEW are not in openspec.yaml.
+
+framework: speckit
+name: Spec Kit
+show: requirements
+empty: "`specs/` has no requirements in this project."
+
+group:
+  name: feature
+  icon: plug
+
+items:
+  - label: UserStory             # NEW: one of the labels tg's reader gives
+    name: user story
+    plural: user stories
+    icon: clipboard-list
+    title: [props.title, name]   # NEW: the first field that is set
+    text: body
+    facts:                       # NEW: shown below the title
+      Priority: props.priority
+    needs: [code, tests]
+    scenarios:
+      name: scenario
+      icon: test-tube
+      title: name
+      text: source               # NEW: the line itself, without its marker, as there is no heading
+      required: true
+      steps:
+        form: sentence           # NEW: "1. **Given** …, **When** …, **Then** …"
+        words: [Given, When, Then, And, But]
+
+  - name: requirement            # FR-001, SC-001; no label, so it takes what is left
+    icon: clipboard-list
+    title: name
+    text: source
+    needs: [code, tests]         # no scenarios: a test of the requirement itself counts

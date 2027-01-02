@@ -1,0 +1,35 @@
+# How the explorer shows OpenSpec. Reading the files and tracing the links stays with tg.
+
+framework: openspec             # which of tg's readers this file describes
+name: OpenSpec                  # heading above its figures and its list
+show: requirements              # or: design-docs, as for decision records
+empty: "`openspec/specs` has no requirements in this project."
+
+# What requirements are grouped by: the folders of the list, each with a page of its own.
+group:
+  name: capability              # used in sentences and labels
+  plural: capabilities          # only where adding an "s" is wrong
+  icon: plug
+  about: Purpose                # the heading whose text opens the group's page
+
+# What a spec holds. The first entry that fits is used; OpenSpec has only one kind.
+items:
+  - name: requirement
+    icon: clipboard-list
+    title: name                 # the field of tg's reading that is shown as the title
+    text: body                  # the Markdown below the heading
+    needs: [code, tests]        # what is a gap when it is missing
+    scenarios:
+      name: scenario
+      icon: test-tube
+      title: name
+      text: body
+      required: true            # "No scenarios" is shown as a gap
+      steps:                    # shown as a table of steps when every line fits
+        form: list              # "- **WHEN** the token is valid"
+        words: [Given, When, Then, And, But]
+
+# Pending versions come in changes, which the "Pending" filter groups by.
+changes:
+  name: change
+  icon: file-diff

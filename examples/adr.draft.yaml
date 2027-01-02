@@ -1,0 +1,16 @@
+# DRAFT, never reviewed: tries the format of openspec.yaml on decision records. Keys marked NEW are not in openspec.yaml.
+
+framework: adr
+name: Decision records
+show: design-docs                # also makes --include-design decide on them
+
+items:
+  - name: decision
+    icon: split
+    title: [props.title, name]   # NEW: the first field that is set
+    text: body
+    facts:                       # NEW: shown below the title
+      Status: props.adrStatus
+      Date: props.date
+    needs: []                    # tg always counts a decision as verified
+    retired: show                # NEW: superseded records stay readable; the explorer drops retired ones today
