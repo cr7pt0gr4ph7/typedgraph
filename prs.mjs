@@ -249,6 +249,7 @@ function updateOne(entry, p, write, separate = () => {}) {
 /** `before`: what `createAll` did, when it ran first. Its missing entries get a pull request only with `write`. */
 function updateAll(write, before) {
   const opening = before ? before.missing.filter((e) => tip(e.head)) : [];
+  let open = 0;
   let changed = 0;
   let failed = 0;
   // A blank line after the output of createAll, once there is something to say here.
@@ -262,6 +263,7 @@ function updateAll(write, before) {
     try {
       const p = find(e);
       if (p?.state !== 'OPEN') continue;
+      open++;
       if (!write && opening.some((o) => o.head === e.based_on)) {
         separate();
         console.log(`${paint(PLAN, `Would update ${p.url}`)} once ${e.based_on}, which it is based on, has a pull request\n`);
@@ -279,7 +281,8 @@ function updateAll(write, before) {
   if (write && (total.created || total.updated || total.failed)) return summarize(total);
   if (!changed && !failed) {
     separate();
-    succeed('All open pull requests are up to date.');
+    if (!open) say(MINOR, 'No open pull requests.');
+    else succeed(open === 1 ? '1 open pull request is up to date' : `All ${open} open pull requests are up to date`);
   }
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }

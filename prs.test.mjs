@@ -169,7 +169,7 @@ test('update --all updates the open pull requests that differ, and goes on after
   assert.match(r.out, /Updated \S+\/2 \(2: feat: b "quoted"\)\n/);
   assert.match(q.upstream()[1].body, /^Text of b\./);
   for (const i of [0, 2, 3]) assert.deepEqual(q.upstream()[i], before[i]);
-  assert.match(setup({ 1: entry('a') }).run('update', '--all').out, /^✔ All open pull requests are up to date\.\n$/);
+  assert.match(setup({ 1: entry('a') }).run('update', '--all').out, /^No open pull requests\.\n$/);
   assert.match(q.run('update', '2', '--all').out, /^Usage/);
 });
 
@@ -221,7 +221,7 @@ test('sync --all creates what is missing, then updates what differs', () => {
   assert.equal(q.upstream().length, 3);
   const q2 = setup({ 1: entry('a') }, []);
   q2.run('sync', '--all', '--write');
-  assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\n✔ All open pull requests are up to date\.\n$/);
+  assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\n✔ 1 open pull request is up to date\n$/);
 });
 
 test('--all ends with a summary of what was done', () => {
@@ -256,7 +256,7 @@ test('each kind of line has its color when asked for', () => {
   expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [2, '\\(one: feat: a "quoted"\\)'], [32, 'Updated \\S+'], [2, '\\(two: feat: b "quoted"\\)'], [31, 'Not opened: .*'], [31, '✘'], ...git);
   expect(['prune', '--write'], [33, 'Removed three, merged as \\S+'], ...git);
   expect(['prune'], [2, 'No merged .*']);
-  assert.match(q.run('update', '--all').out, / All open pull requests are up to date\.\n$/);
+  assert.match(q.run('update', '--all').out, / All 2 open pull requests are up to date\n$/);
   expect(['update', '--all'], [32, '✔']);
   expect(['update', 'nope'], [31, 'no entry .*']);
   assert.match(q.run().out, /^Usage/);
