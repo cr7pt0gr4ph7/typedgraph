@@ -1,8 +1,9 @@
 import { frontmatterClose } from './schema/frontmatter.js';
 
+// No pattern here may try one run of spaces or colons in two ways: on a long run that takes quadratic time.
 const FENCE = /^(\s*)(`{3,}(?=[^`]*$)|~{3,})(.*)$/;
 /** A line that opens or closes a fenced div: `::: {.callout-note}`, `:::: columns`, `:::`. */
-const DIV = /^\s*:{3,}(?:\s*\{.*\}|\s*[^\s{}:]+)?\s*:*\s*$/;
+const DIV = /^\s*:{3,}(?!:)(?:\s*\{.*\}|\s*[^\s{}:]+)?\s*(?::+\s*)?$/;
 const DIV_CLOSE = /^\s*:{3,}\s*$/;
 /** Divs whose headings are titles: a callout's first one, and the tabs of a tabset. */
 const TITLED = /[\s{.:](?:callout-(?:note|tip|warning|caution|important)|panel-tabset)(?![\w-])/;
@@ -10,12 +11,16 @@ const ATX = /^( {0,3}(#{1,6})[ \t]+)(.*)$/;
 const UNDERLINE = /^ {0,3}(?:=+|-+)\s*$/;
 const ATTR = String.raw`(?:[#.][^\s{}]+|-|[\w:.-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']*))`;
 /** Pandoc attributes: `{#sec-setup .unnumbered key="value"}`, `{-}`. Other braces are text. */
-const ATTRS = String.raw`\{\s*(?:${ATTR}(?:\s+${ATTR})*)?\s*\}`;
-const TRAILING_ATTRS = new RegExp(String.raw`(?:^|[ \t]*)${ATTRS}\s*$`);
+const ATTRS = String.raw`\{\s*(?:${ATTR}(?:\s+${ATTR})*\s*)?\}`;
+const TRAILING_ATTRS = new RegExp(String.raw`${ATTRS}\s*$`);
 const SPAN = new RegExp(String.raw`(?<![\]\[!])\[([^[\]]*)\]${ATTRS}`, 'g');
 
 /** Heading text as the rendered page shows it: its attributes go, and `[New]{.badge}` is `New`. */
-const headingText = (text: string) => text.replace(SPAN, '$1').replace(TRAILING_ATTRS, '');
+function headingText(text: string): string {
+  const plain = text.replace(SPAN, '$1');
+  const at = plain.search(TRAILING_ATTRS);
+  return at < 0 ? plain : plain.slice(0, at).trimEnd();
+}
 
 /** The id a heading is given in its attributes, `{#sec-setup}` or `{id="sec-setup"}`; of several the last, as in Pandoc. */
 function headingId(text: string): string | null {

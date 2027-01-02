@@ -38,7 +38,7 @@ Cell options, comments and edge-like lines in a cell are not read, also when the
 
 ## Long attribute-like text
 
-A very long heading that almost ends in attributes is converted in well under a second.
+A very long heading or div line that almost ends in attributes, spaces or colons is converted in well under a second.
 
 ## Typed page
 

@@ -47,10 +47,13 @@ it('reads nothing in code cells, also in a cell shown inside a longer fence', ()
 });
 
 // @lat: [[tests/quarto-notes#Long attribute-like text]]
-it('stays fast on a heading that almost ends in attributes', () => {
+it('stays fast on lines that almost are attributes or a div', () => {
   const t = Date.now();
   quartoToMarkdown(`## x {${'.a'.repeat(5000)} ${'a=b '.repeat(5000)}!`);
   quartoToMarkdown(`## ${'[a '.repeat(5000)}${' '.repeat(20000)}x`);
+  quartoToMarkdown(`## x {${' '.repeat(50000)}!`);
+  quartoToMarkdown(`:::${' '.repeat(50000)}{`);
+  quartoToMarkdown(`${':'.repeat(50000)}{`);
   expect(Date.now() - t).toBeLessThan(1000);
 });
 
