@@ -38,7 +38,7 @@ const sessionEvents = (agent: 'claude' | 'codex') => ({
   },
   SessionStart: {
     name: 'SessionStart',
-    summary: 'Catch up on sessions that ended without SessionEnd, detached, when the cache is over a day old',
+    summary: 'Catch up on sessions that ended without SessionEnd, detached, when sessions are enabled and the cache is over a day old',
     exitCodes: { [EXIT_OK]: 'always, so a hook never blocks the agent', [EXIT_ERROR]: 'usage error in the hook command line' },
     run: async (ctx: Ctx) => {
       try {
@@ -219,6 +219,9 @@ function stopReason(root: string): { reason: string | null; errors: number } {
 /** What counts as stale docs for the stop hooks. */
 const STALE_DOCS = 'Docs count as stale when five or more lines of code changed since the last commit with little or no change in the docs folder. This needs git, and a new file counts once it is added.';
 
+/** Exit 2 of a Claude Code hook that can block: Claude Code cannot tell a mistake in the command line from a block. */
+const BLOCKING_USAGE_ERROR = 'usage error in the hook command line, which Claude Code treats as a block';
+
 // @tg: implements:: [[openspec:tg-agent-integration#Agent hooks]] {reviewed: "fp:0e06576c619c"}
 export const hook = command({
   name: 'hook',
@@ -251,19 +254,20 @@ export const hook = command({
           summary: st`Remind the agent to search first, expand ${st.link('[[refs]]')} in the prompt and add the three sections that match it best`,
           exitCodes: {
             [EXIT_OK]: 'always, so a hook never blocks the agent',
-            [EXIT_ERROR]: 'usage error in the hook command line',
+            [EXIT_ERROR]: BLOCKING_USAGE_ERROR,
           },
           run: hookEvent(async (ctx, root) => ctx.out(await promptSubmit(ctx, root))),
         },
         PreToolUse: {
           name: 'PreToolUse',
           summary: st`Before an edit, add the intent that binds the edited file as context; with ${st.flag('--role')}, block reading docs past the role's tools`,
+          description: st`The context of a file is added once per session, and again when it has changed since, for example after an edit of the docs. Without ${st.flag('--role')}, only ${st.value('Edit')}, ${st.value('Write')} and ${st.value('MultiEdit')} get it.`,
           flags: {
             role: { kind: 'string', placeholder: 'name', description: st`guard the agent of this role: block ${st.value('Read')}, ${st.value('Grep')} and ${st.value('Glob')} on docs, specs, notes and the folders it excludes` },
           },
           exitCodes: {
             [EXIT_OK]: st`always without ${st.flag('--role')}, so the hook never blocks an edit; with it, the call is allowed`,
-            [EXIT_ERROR]: st`usage error, or with ${st.flag('--role')} the call is blocked, also when the input cannot be read`,
+            [EXIT_ERROR]: st`usage error, or with ${st.flag('--role')} the call is not allowed or the input cannot be read; Claude Code blocks the call in each case`,
           },
           run: async (ctx: Ctx, _args: string[], flags: Map<string, string | true>) => {
             const role = flags.get('role');
@@ -284,7 +288,7 @@ export const hook = command({
           description: STALE_DOCS,
           exitCodes: {
             [EXIT_OK]: 'always; a request to keep working is printed, not signaled by the exit code',
-            [EXIT_ERROR]: 'usage error in the hook command line',
+            [EXIT_ERROR]: BLOCKING_USAGE_ERROR,
           },
           run: hookEvent((ctx, root) => {
             if (!root) return;
