@@ -2,9 +2,9 @@
 
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
-## 0.48.0 — 2027-01-02
+## 0.49.0 — 2027-01-02
 
-You can now query your ontology as a graph and hide typed edges in Markdown comments, and checks are much faster on projects with many spec links. Most of this release is by [@cr7pt0gr4ph7](https://github.com/cr7pt0gr4ph7) (Lukas Waslowski).
+Explore your requirements in the browser with the new `@typedgraph/explorer`, use MDX pages as notes, and choose which files `tg` scans. Many CLI commands now report mistakes they used to ignore, so check scripts that rely on exit codes (see *Changed*). Nearly everything in this release is by [@cr7pt0gr4ph7](https://github.com/cr7pt0gr4ph7) (Lukas Waslowski).
 
 ### Added
 
@@ -18,6 +18,53 @@ You can now query your ontology as a graph and hide typed edges in Markdown comm
   - `build` writes the pages as a static site that works on GitHub Pages and other hosts, in any folder, and `preview` serves it to look at it first. `dev` is the live server and runs when no command is given. `.tg/explorer.json` holds a project's options, such as the output folder.
   - `--include-code`, `--include-tests` and `--include-design`, or `includeCode`, `includeTests` and `includeDesign` in `.tg/explorer.json`, set what the pages and a static site show of the code, the tests and the design docs: `full`, `stats` (only counts) or `off`.
   - The command's output is colored like that of `astro dev`; `NO_COLOR` and `FORCE_COLOR` work as in `tg`.
+- **`code` setting.** A list in `.tg/config.json` of the files scanned for `@lat:` and `@tg:` annotations, such as `["src", "!src/generated"]`. Without it every file is scanned as before.
+- **`exclude` and `useGitignore`.** `code` and `notes` can be an object, such as `{ "include": ["src"], "exclude": [], "useGitignore": false }`. `exclude` replaces what is left out by default, so `[]` also reads Markdown and `lat.md/` as code. A plain list is the same as only `include`.
+- **Braces in `notes`.** An entry may name a file, a folder or a glob of either, with groups such as `guide/**/*.{adoc,md}`.
+- **MDX notes.** `.mdx` files are read like `.md` notes: properties, sections, links and typed edges. `import` and `export` blocks, JSX tags and `{expressions}` are left out; Markdown between tags is read. Name them in `notes` with an entry that ends in `.mdx`, such as `docs/**/*.{md,mdx}`.
+- **Edge properties in MDX.** Write them with escaped braces, `- rel:: [[X]] \{since: "2.3"\}`, because MDX reads `{…}` as JavaScript. `tg check` warns about unescaped ones.
+- **Links to MDX pages.** A link without an extension, or one that ends in `.md`, finds the `.mdx` page.
+- **Code edges from parts of an MDX page.** `{/* @tg: implements:: [[X]] */}` above or inside a section, a component with an `id` or an `export` belongs to that part. Annotated pages and parts are nodes in `tg cypher`, `[[docs/login.mdx#^form]]` links to one, and `tg link` and `tg unlink` write these comments. The code layers of Obsidian and VS Code show them too.
+- **`tg unlink` removes exactly the edge you mean.** `--props` needs only the properties that tell the edge apart, and `'{}'` is the edge without properties. When different edges match, it lists them and removes nothing unless you add `--all`. It also removes evidence, the links to a `session:` anchor.
+- **`tg impact` takes more targets**: folders, docs sections and requirements, such as `tg impact src/auth` or `tg impact 'lat.md/auth.md#Tokens'`. `tg impact` and `tg context` accept `./`, absolute and subfolder paths.
+- **Removed intent in `tg impact`.** It reports a removed docs section or requirement that code still points at; in the JSON, items of `changedIntent` have a `removed` flag.
+- **Help topics `tg help embeddings` and `tg help themes`**, and fuller help for every command: what it reads and writes, how its options behave and what makes it fail.
+- **Documentation in pages, with search.** [typedgraph.org/docs](https://typedgraph.org/docs.html) is now an overview with a page per topic, a section for every `tg` command and a search field. Old links lead to the new pages.
+
+### Changed
+
+- **Nested dot files and folders.** `notes` and `code` leave them out by default, as those at the top level were and as `lat check` does. To read them, give the setting an `exclude` of its own, which replaces the defaults.
+- **Wrong arguments are errors (exit 2).** Extra or missing arguments and unknown codes in `--only` and `--ignore` were ignored, so a typo could pass for a clean check. `--json minify`, with a space, is one such case. `tg hook` still ignores extra words.
+- **More exit codes of 2.** `tg unlink` when different edges match without `--all` or only similar ones exist; `tg sync` for a `--schema-folder` it cannot use; `tg upgrade` for a folder that does not exist; `tg okf check` for a folder without Markdown files; `tg ontology import` for a file in another format than the one asked for; `tg harvest --limit` below 1; and IRI options such as `tg ontology export --base` that are not absolute IRIs.
+- **`tg validate` fails on a broken `.tg/config.json`**, as `tg check` does. `--ignore invalid-config` skips that.
+- **`tg import` copies docs folders only.** It refuses a folder of plain notes that is not one.
+- **`tg edges --file` matches whole names**, so `src/auth` no longer matches `src/authority.ts`.
+- **`tg cypher` prints nodes and edges as readable table cells** instead of internal JSON. `--json` is unchanged.
+- **`tg trace --html --ref` needs `--repo-url`.**
+- **For contributors:** the npm scripts are grouped by prefix, without aliases for the old names: `build` is `build:plugin`, `config-schema` is `build:config-schema`, `site:build` is `build:site`, `cli-color-preview` and `cli-color-schemes` are `build:cli:color-preview` and `build:cli:color-schemes`, and `action:release` is `release:action`. `npm run cli` builds and runs `tg`.
+
+### Fixed
+
+- **Heading right below an HTML comment.** It was dropped without a blank line between them.
+- **Class of an annotated method.** With only the method annotated, the graph lacked the `contains` edge from its class.
+- **Settings files tg cannot parse are kept.** `tg init`, `upgrade`, `migrate` and `sessions enable` replaced a `.claude/settings.json`, `.mcp.json` or `.codex/hooks.json` with comments in it. They now leave it alone and say so.
+- **`tg import` no longer copies a whole project**, with `.git/`, `.env` and `node_modules/`, when given a folder without docs, and `tg ontology import` cannot write outside the schema folder.
+- **`--dir` works in every command.** `validate`, `sync`, `export`, `okf check`, `ontology export`, `ontology import`, `migrate`, `gen` and `hook` silently used the current directory, so `tg migrate` could rewrite the wrong project.
+- **`tg sync` uses the schema folder of `.tg/config.json`.** It always read `Types/` and could report that every edge was written.
+- **Projects in a subfolder of their Git repository.** `tg impact`, `tg review` and the stop hook reported changed code as removed. `tg impact --staged` reads what is staged, not the working tree.
+- **Session privacy.** Git ignores the cached transcripts even if `tg sessions enable` never ran, pruned sessions stay out of the next index, and `tg sessions prune` works while sessions are off. `tg sessions index --give-up` really stops a long index, and sessions with many prompts are indexed much faster.
+- **Roles.** Links inside a part that is hidden from a role no longer show up in the references of `tg section` and `tg refs`.
+- **Reading commands.** `tg locate`, `section`, `refs` and `expand` accept the id of an element such as `decisions#^redis`, `tg section` marks missing link targets, `tg dashboard` takes `--code`, and `tg reindex` repairs a damaged vector cache.
+- **`tg link` finds an existing edge** whatever the spelling of its target, instead of writing it twice.
+- **`tg upgrade` after an update** runs the newer `tg` with the same options; `tg upgrade --no-color` upgraded nothing.
+- **Output.** `--color` works when piped or with `NO_COLOR` set, `tg … | head` ends quietly, and a prompt or MCP query that starts with a dash is read as text.
+
+## 0.48.0 — 2027-01-02
+
+You can now query your ontology as a graph and hide typed edges in Markdown comments, and checks are much faster on projects with many spec links. Most of this release is by [@cr7pt0gr4ph7](https://github.com/cr7pt0gr4ph7) (Lukas Waslowski).
+
+### Added
+
 - **The ontology as a graph.** Every type, edge type, property, element, section and edge rule a schema note declares is now a node, typed by the new `schema` ontology in `ontologies/schema/` (`tgs:SchemaType`, `tgs:SchemaEdgeType`, `tgs:SchemaProperty`, ... with edges such as `tgs:subtype_of`, `tgs:has_property`, `tgs:allows_edge`, `tgs:edge_from`, `tgs:edge_to` and `tgs:inverse_of`). Each type and edge type points with `tgs:declared_by` (`rdfs:isDefinedBy`) at the `tgs:SchemaFile` that declares it.
   - The names start with `tgs:`, so your ontology can have its own `subtype_of` or `has_property`. Cypher writes them in backticks: `` MATCH (t:`tgs:SchemaType`)-[:`tgs:has_property`]->(p) RETURN t.name, p.name ``. The TGS 0.8 draft reserves `tgs:` names, and declaring one is not reported as `invalid-name`.
   - `tg ontology cypher '<query>'` queries the ontology alone; `tg cypher --ontology` joins it to docs and code with a `tgs:instance_of` edge from each typed node to its type (`inferred: true` for supertypes).
@@ -27,18 +74,10 @@ You can now query your ontology as a graph and hide typed edges in Markdown comm
   - VS Code: the graph panel has an Ontology scope and the command "Typed Graph: Open Ontology Graph".
 - **Built-in ontology.** `ontologies/builtin/Types/builtin-types.md` declares `Section`, `CodeFile`, `CodeSymbol` and `Element` with the properties tg sets on them (required where tg always sets them), and the derived `contains` and `references` edge types. Copy it into `Types/` to see them in `tg ontology`, export them to SHACL or check notes typed with them by hand. Session nodes and edges such as `links_to` are not described. It is not part of the ontology gallery.
 - **Edges in comments.** `<!-- @tg: motivated_by:: [[constraints#Session limit]] -->` in Markdown is an edge that readers of the page do not see. It works for every edge type, starts where a visible edge line in its place would, and `tg check` follows its link. `tg unlink` removes it with its comment.
-- **`code` setting.** A list in `.tg/config.json` of the files scanned for `@lat:` and `@tg:` annotations, such as `["src", "!src/generated"]`. Without it every file is scanned as before.
-- **`exclude` and `useGitignore`.** `code` and `notes` can be an object, such as `{ "include": ["src"], "exclude": [], "useGitignore": false }`. `exclude` replaces what is left out by default, so `[]` also reads Markdown and `lat.md/` as code. A plain list is the same as only `include`.
-- **Braces in `notes`.** An entry may name a file, a folder or a glob of either, with groups such as `guide/**/*.{adoc,md}`.
-- **MDX notes.** `.mdx` files are read like `.md` notes: properties, sections, links and typed edges. `import` and `export` blocks, JSX tags and `{expressions}` are left out; Markdown between tags is read. Name them in `notes` with an entry that ends in `.mdx`, such as `docs/**/*.{md,mdx}`.
-- **Edge properties in MDX.** Write them with escaped braces, `- rel:: [[X]] \{since: "2.3"\}`, because MDX reads `{…}` as JavaScript. `tg check` warns about unescaped ones.
-- **Links to MDX pages.** A link without an extension, or one that ends in `.md`, finds the `.mdx` page.
-- **Code edges from parts of an MDX page.** `{/* @tg: implements:: [[X]] */}` above or inside a section, a component with an `id` or an `export` belongs to that part. Annotated pages and parts are nodes in `tg cypher`, `[[docs/login.mdx#^form]]` links to one, and `tg link` and `tg unlink` write these comments. The code layers of Obsidian and VS Code show them too.
 
 ### Changed
 
 - **The GitHub Action finishes sooner.** After `tg check`, it runs `tg validate`, `tg drift` and both `tg review` reports at the same time, and no longer waits for code scanning to process its uploads.
-- **Nested dot files and folders.** `notes` and `code` leave them out by default, as those at the top level were and as `lat check` does. To read them, give the setting an `exclude` of its own, which replaces the defaults.
 
 ### Fixed
 
@@ -47,8 +86,6 @@ You can now query your ontology as a graph and hide typed edges in Markdown comm
 - **Code below a nested template string is found again.** After some template strings inside another one, or an escaped backtick, `tg` missed the declarations further down a TypeScript or JavaScript file. `@tg:` and `@lat:` comments there attached to the whole file, so `tg impact` and `tg review` reported false "Lost coverage" and `tg drift` compared the wrong fingerprint.
 - **`Element` is a built-in type.** Like `Section`, `CodeFile` and `CodeSymbol`, the `Element` label tg gives element nodes no longer raises `unknown-type` when an ontology names it without declaring it.
 - **Edges shown in code blocks.** An edge line or `@tg:` comment in a fenced block that is itself shown inside a longer fence (four backticks around three) is no longer read as an edge, and the edges after such a block are no longer skipped.
-- **Heading right below an HTML comment.** It was dropped without a blank line between them.
-- **Class of an annotated method.** With only the method annotated, the graph lacked the `contains` edge from its class.
 
 ## 0.47.0 — 2026-12-26
 
@@ -407,7 +444,7 @@ All three pull requests in this release come from [@cr7pt0gr4ph7](https://github
 - **Colored `tg` output.** ([#34](https://github.com/Volland/typedgraph/pull/34)) In a terminal, `tg ontology`, `tg check`, `tg ontology check`, `tg okf check`, `tg validate`, `tg trace`, the diffs of `tg init --dry-run`, `tg upgrade` and `tg migrate --dry-run`, and the interactive pickers color names, locations, links, severities and results. Without color the text is exactly what it was, and `--json` does not change.
   - Color follows Node's `styleText`: off with `--no-color`, `NO_COLOR` (any value, empty included), `FORCE_COLOR=0`, `TERM=dumb` or when piped; on with `FORCE_COLOR`, even when piped. The MCP server always runs commands without color.
   - **Themes.** `--theme <name>` picks `signal` (default), `monochrome`, `bright`, `nocturne`, `pastel` or `daylight`, or a JSON file of your own styles, checked before the command runs.
-  - **For contributors:** `npm run cli-color-preview` (note: renamed to `npm run build:cli:color-preview` in 0.47.0) renders every command's colored output into one HTML page, and `npm run cli-color-schemes` (note: renamed to `npm run build:cli:color-schemes` in 0.47.0) builds a playground to edit and compare themes.
+  - **For contributors:** `npm run cli-color-preview` (note: renamed to `npm run build:cli:color-preview` in 0.49.0) renders every command's colored output into one HTML page, and `npm run cli-color-schemes` (note: renamed to `npm run build:cli:color-schemes` in 0.49.0) builds a playground to edit and compare themes.
 - **`unknown-type` warning (TGS 0.8 draft).** ([#35](https://github.com/Volland/typedgraph/pull/35)) A type name that no schema declares is reported wherever it is named: an edge type's `from` or `to`, a type's edge rule targets, an element's `type` and a note's `type`. The name is kept, so a misspelled endpoint still rejects the nodes it should have accepted. Nothing is reported while the ontology declares no type, so the shared core of edge types stays quiet on its own. `tg validate` and the plugin's diagnostics show it, and `tg ontology check` reports both the declarations and lat.md files typed with an undeclared type, with the closest declared name.
   - **Built-in types.** tg treats `Section`, `CodeFile` and `CodeSymbol`, the labels of the nodes it makes itself, as declared types that never raise `unknown-type`.
   - **Specification.** The 0.8 draft adds the `unknown-type` diagnostic and conformance example `11-unknown-type`; example `01-single-type` now expects one `unknown-type`.

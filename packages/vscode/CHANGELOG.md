@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0
+
+- **Code selection in `.tg/config.json`.** The new `code` setting, and the object form of `code` and `notes` with `include`, `exclude` and `useGitignore`, get completion, descriptions and checks as you type. `tg` 0.49.0 reads them.
+- **Annotations in MDX pages.** The code layer shows `{/* @tg: implements:: [[X]] */}` comments of a section, a component with an `id` or an `export` in an `.mdx` file.
+- **Heading right below an HTML comment.** It was dropped without a blank line between them.
+
 ## 0.23.0
 
 - **Ontology graph.** The graph panel has a third scope, Ontology, also opened by `Typed Graph: Open Ontology Graph`: it draws the workspace's ontology as a graph (types, edge types, properties, elements, sections and edge rules), capped and exported like the whole-project scope.

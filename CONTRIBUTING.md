@@ -67,14 +67,19 @@ Maintainers only. Versions have no `v` prefix.
    git tag 0.37.0 && git push --atomic origin main 0.37.0
    ```
 4. The **Release plugin** workflow tests and builds. It then attaches `main.js`, `manifest.json` and `styles.css` to the GitHub release, which is what Obsidian installs.
-5. **Publish the CLI to npm.** This is manual and needs 2FA:
+5. **Publish the CLI and the explorer to npm.** This is manual and needs 2FA:
    ```bash
    npm whoami || npm login
    npm run build:cli
    npm publish -w @typedgraph/cli --access public
    npm view @typedgraph/cli version        # should print 0.37.0
    ```
-   Always pass `-w @typedgraph/cli`: the root package is private, so a bare `npm publish` fails.
+   Then publish the explorer, which has the same version:
+   ```bash
+   npm run build:explorer
+   npm publish -w @typedgraph/explorer --access public
+   ```
+   Always pass `-w`: the root package is private, so a bare `npm publish` fails.
 6. **Move the action's `v1` tag** with `npm run release:action`. It refuses until the version is on npm, because `@v1` workflows install the CLI through `npx`.
 7. **VS Code extension**, when it changed: `VSCE_PAT=… OVSX_PAT=… npm run release:vscode`.
 
