@@ -215,7 +215,7 @@ it('reports the AsciiDoc notes that an export leaves out', async () => {
     const r = await tg(src, 'export', out, '--format', format);
     expect([r.code, r.err]).toEqual([0, '']);
     expect(r.out).toContain('Exported 1 notes');
-    expect(r.out).toMatch(/1 {2}AsciiDoc notes left out.*\(e\.g\. book\/ch03\.adoc\)/);
+    expect(r.out).toMatch(/1 {2}notes left out.*\(e\.g\. book\/ch03\.adoc\)/);
     expect(read(out, file)).toContain('See ch03.');
     expect(r.out).not.toContain('attachment');
   }

@@ -44,6 +44,14 @@ An edge in a `<!-- @tg: … -->` comment of a `.markdown` note is there once wit
 
 Both export formats write `.markdown` notes as `.md`, rewrite wiki links, Markdown links and edges to them, leave URLs and code alone, and keep a note whose name is taken under another one.
 
+## Notes missing from exports
+
+Both export formats count the notes in other formats in their report and name up to three, in text and JSON, still exit 0, say nothing when there are none, and name them too when there is no Markdown note to export.
+
+## Links to notes missing from exports
+
+An OKF bundle writes a link that means only an `.rst` or `.qmd` note as plain text and counts it, keeps an edge's type, and links to `README.md` when `README.Rmd` is beside it.
+
 ## Schema notes in either spelling
 
 A lone `.markdown` schema note gives its type, named by its title, to `tg ontology`, `tg validate` and `tg cypher`; one below the folder is ignored, and a `.md` file that declares the same type is a duplicate.

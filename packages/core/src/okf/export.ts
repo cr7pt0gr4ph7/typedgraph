@@ -1,8 +1,8 @@
 import { edgeLine } from '../edges/parse.js';
 import { noteFormat } from '../notes.js';
-import { Graph } from '../graph/graph.js';
+import { Graph, type LinkResolver } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
-import { encodePath, expandEmbeds, mapProse, MD_NAME_DESCRIPTIONS, outsideCode, Report, withMdNames, type MdNameKind } from '../latmd/export.js';
+import { encodePath, expandEmbeds, mapProse, NOTE_FILE_DESCRIPTIONS, outsideCode, Report, withMdNames, type NoteFileKind } from '../latmd/export.js';
 import { splitFrontmatter, toYaml } from '../schema/frontmatter.js';
 
 /** OKF version the export targets and declares in the root `index.md`. */
@@ -47,9 +47,8 @@ export type OkfChangeKind =
   | 'renamed-reserved'
   | 'generated-index'
   | 'invalid-frontmatter'
-  | 'skipped-asciidoc'
-  | 'asciidoc-link'
-  | MdNameKind;
+  | 'left-out-link'
+  | NoteFileKind;
 
 export interface OkfChange {
   kind: OkfChangeKind;
@@ -80,9 +79,8 @@ export const OKF_CHANGE_DESCRIPTIONS: Record<OkfChangeKind, string> = {
   'renamed-reserved': 'notes named index.md or log.md renamed, links follow',
   'generated-index': 'directory index.md files generated',
   'invalid-frontmatter': 'notes with unparseable frontmatter left as written (not conformant)',
-  'skipped-asciidoc': 'AsciiDoc notes left out of the bundle (OKF concepts are Markdown)',
-  'asciidoc-link': 'links to AsciiDoc notes written as plain text, with the edge type kept',
-  ...MD_NAME_DESCRIPTIONS,
+  'left-out-link': 'links to notes left out written as plain text, with the edge type kept',
+  ...NOTE_FILE_DESCRIPTIONS,
 };
 
 const RESERVED = new Set(['index.md', 'log.md']);
@@ -249,7 +247,7 @@ function rewriteLinks(
         }
         const note = resolveNote(filePart);
         if (note && skipped.has(note)) {
-          report.add('asciidoc-link', where);
+          report.add('left-out-link', where);
           return label;
         }
         if (bang) {
@@ -317,17 +315,20 @@ function indexFiles(metas: Map<string, Meta>, title: string): OkfFile[] {
 // @tg: implements:: [[openspec:okf-compat#OKF export projection]]
 // @tg: implements:: [[openspec:okf-compat#Reserved filenames and index files]]
 // @tg: implements:: [[openspec:okf-compat#AsciiDoc notes skipped in OKF export]]
+// @tg: implements:: [[openspec:lat-vault-integration#Notes left out of exports]]
 export function exportOkf(allNotes: OkfNote[], options: OkfExportOptions = {}): OkfExportResult {
   const report = new Report<OkfChangeKind>();
   const defaultType = options.defaultType?.trim() || 'Note';
-  const skipped = new Set(allNotes.filter((n) => noteFormat(n.path) === 'adoc').map((n) => n.path));
-  for (const p of [...skipped].sort()) report.add('skipped-asciidoc', p);
-  const notes = withMdNames(allNotes, report).filter((n) => !skipped.has(n.path));
+  const skipped = new Set(allNotes.filter((n) => noteFormat(n.path) !== 'md').map((n) => n.path));
+  for (const p of [...skipped].sort()) report.add('left-out', p);
+  const notes = withMdNames(allNotes.filter((n) => !skipped.has(n.path)), report);
   const paths = notes.map((n) => n.path);
   const renames = reservedRenames(paths, report);
   const mapped = (p: string): string => renames.get(p) ?? p;
-  // Links resolve over every note, so a link to a skipped chapter is recognized and not taken for a broken one.
-  const noteResolver = pathResolver(() => [...paths, ...skipped]);
+  // A link means an exported note first, such as README.md beside README.Rmd. One that means only a note left out is recognized and not taken for a broken link.
+  const inBundle = pathResolver(() => paths);
+  const leftOut = pathResolver(() => skipped, 'cli');
+  const noteResolver: LinkResolver = (link, from) => inBundle(link, from) ?? leftOut(link, from);
   const attachmentPaths = options.attachments ?? [];
   const graph = new Graph(noteResolver);
   for (const n of notes) graph.upsertNote({ path: n.path, text: n.text, frontmatter: null });

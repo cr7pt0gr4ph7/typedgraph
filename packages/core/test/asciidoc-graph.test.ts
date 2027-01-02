@@ -198,7 +198,7 @@ describe('OKF export with AsciiDoc notes', () => {
     const { files, report } = exportOkf(notes);
     expect(files.map((f) => f.path)).toContain('Concepts/Metagraph.md');
     expect(files.map((f) => f.path)).not.toContain('book/ch03.adoc');
-    expect(report.find((r) => r.kind === 'skipped-asciidoc')).toMatchObject({ count: 1, examples: ['book/ch03.adoc'] });
+    expect(report.find((r) => r.kind === 'left-out')).toMatchObject({ count: 1, examples: ['book/ch03.adoc'] });
   });
 
   // @tg: verifies:: [[openspec:okf-compat#AsciiDoc notes skipped in OKF export#Link to a chapter]] {level: integration}
@@ -209,7 +209,7 @@ describe('OKF export with AsciiDoc notes', () => {
     expect(text).toContain('appears_in:: ch03');
     expect(text).toContain('See the chapter.');
     expect(text).not.toContain('](/book/ch03');
-    expect(report.find((r) => r.kind === 'asciidoc-link')!.count).toBe(2);
+    expect(report.find((r) => r.kind === 'left-out-link')!.count).toBe(2);
   });
 });
 

@@ -1049,6 +1049,16 @@ The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache 
 
 - motivated_by:: [[cli#Note extensions#Every host reads both spellings]] {since: "0.50"}
 
+### Notes missing from exports
+
+`tg export` writes Markdown notes only, and its report counts the notes in other formats as `left-out` and names up to three, because a smaller export that passes its check looks complete.
+
+It goes by the extension and not by `notes`, as the export itself takes every `.md` file. Nothing was asked for that failed, so the exit code stays that of the check. With no Markdown note at all, the error names them as well.
+
+A link finds an exported note first, such as `README.md` beside `README.Rmd`. One that means only a note left out becomes plain text in both formats; the OKF report counts these as `left-out-link`, since a link there would promise a concept the bundle never gets.
+
+- motivated_by:: [[okf#Export]] {since: "0.50"}
+
 ### Schema notes in either spelling
 
 A `.markdown` file directly in the schema folder is a schema note like a `.md` one, because a file that looks like one and is skipped leaves types out without a word.

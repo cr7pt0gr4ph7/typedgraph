@@ -113,8 +113,8 @@ it('reports AsciiDoc notes and links to them in the export, and leaves them out 
   const r = await tg(v, 'export', out, '--format', 'okf', '--json');
   expect([r.code, r.err]).toEqual([0, '']);
   const { report } = JSON.parse(r.out) as { report: { kind: string; count: number; examples: string[] }[] };
-  expect(report).toContainEqual({ kind: 'skipped-asciidoc', count: 1, examples: ['b.adoc'] });
-  expect(report).toContainEqual(expect.objectContaining({ kind: 'asciidoc-link', count: 2 }));
+  expect(report).toContainEqual({ kind: 'left-out', count: 1, examples: ['b.adoc'] });
+  expect(report).toContainEqual(expect.objectContaining({ kind: 'left-out-link', count: 2 }));
   expect(report.map((e) => e.kind)).not.toContain('broken-link');
   const a = readFileSync(join(out, 'a.md'), 'utf8');
   expect(a).toContain('\nx b\n\nappears_in:: b\n');

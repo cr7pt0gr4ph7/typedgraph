@@ -17,4 +17,6 @@ Every option is listed in [Set up and migrate](cli/setup.md#tg-export) and [Onto
 - `tg ontology import <file.ttl> [--layout auto|per-type|single] [--into name] [--force]` turns SHACL shapes into schema notes: by default the notes that a `tg` export names, else one note per type; `--layout single` puts all of them in one note. It rewrites only the schema keys of existing notes, leaves alone notes that also declare types missing from the file (unless `--force`), and prints a drop report of SHACL features outside the TGS subset.
 - `tg schema` is an alias of `tg ontology`, so `tg schema export` and `tg schema import` still work.
 
+`tg export` writes only `.md` and `.markdown` notes, in both formats. Its report counts the notes in other formats (`.mdx`, `.rst`, `.qmd`, `.Rmd`, `.adoc`, `.asciidoc`) and names up to three. Links to them become plain text.
+
 In Obsidian, notes under a `lat.md/` folder get working `[[file#Heading#Sub]]` links and show link and section problems in the diagnostics list. Files are not modified.

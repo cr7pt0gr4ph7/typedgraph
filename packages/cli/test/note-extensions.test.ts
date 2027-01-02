@@ -227,6 +227,42 @@ const EXPORTED = {
     '[y](<docs/a file (x).markdown>), [u](https://example.org/setup.markdown) and `[[setup.markdown]]`.\n\n- explains:: [[setup.markdown]] {since: "2"}\n- cites:: [A](docs/a.markdown) {n: 1}\n',
 };
 
+// @tg: verifies:: [[openspec:lat-vault-integration#Notes left out of exports#Notes in other formats]] {level: integration}
+// @tg: verifies:: [[openspec:lat-vault-integration#Notes left out of exports#Nothing to export]] {level: integration}
+// @lat: [[tests/note-extensions#Notes missing from exports]]
+it.each(['lat', 'okf'])('names the notes the %s export leaves out', async (format) => {
+  const others = { 'a.mdx': '# A\n', 'b.qmd': '# B\n', 'docs/c.Rmd': '# C\n', 'docs/d.rst': 'D\n=\n', 'e.adoc': '= E\n', 'f.asciidoc': '= F\n' };
+  const outDir = () => mkdtempSync(join(tmpdir(), 'tg-note-extensions-out-'));
+  const args = (out: string) => ['export', out, '--format', format];
+  const mixed = { ...others, 'start.md': '---\ntype: Note\n---\n# Start\n\nText.\n', 'notes.markdown': '# Notes\n\nText.\n', 'data.csv': 'a,b\n' };
+  const json = JSON.parse((await tg(project(mixed), ...args(outDir()), '--json')).out) as { report: { kind: string; count: number; examples: string[] }[] };
+  expect(json.report.find((e) => e.kind === 'left-out')).toEqual({ kind: 'left-out', count: 6, examples: ['a.mdx', 'b.qmd', 'docs/c.Rmd'] });
+  const text = await tg(project(mixed), ...args(outDir()));
+  expect(text.code).toBe(0);
+  expect(text.out).toContain('6  notes left out, since only .md and .markdown notes are exported (e.g. a.mdx, b.qmd, docs/c.Rmd)');
+
+  expect((await tg(project({ 'start.md': '# Start\n\nText.\n', 'data.csv': 'a,b\n' }), ...args(outDir()))).out).not.toContain('left out');
+
+  const none = await tg(project(others), ...args(outDir()));
+  expect(none.code).toBe(2);
+  expect(none.out).toContain('no markdown notes found');
+  expect(none.out).toContain('6 notes left out, since only .md and .markdown notes are exported: a.mdx, b.qmd, docs/c.Rmd, ...');
+});
+
+// @tg: verifies:: [[openspec:lat-vault-integration#Notes left out of exports#Link to a note left out]] {level: integration}
+// @lat: [[tests/note-extensions#Links to notes missing from exports]]
+it('writes links to notes left out of an OKF bundle as text, and prefers an exported note', async () => {
+  const start = '---\ntype: Note\n---\n# Start\n\nSee [[README]], [[docs/limits.rst|the limits]] and [[gone]].\n\n- explains:: [[setup]] {since: "2"}\n';
+  const dir = project({ 'start.md': start, 'README.md': '# Read me\n\nText.\n', 'README.Rmd': '# Read me\n', 'setup.qmd': '# Setup\n', 'docs/limits.rst': 'Limits\n======\n' });
+  const out = mkdtempSync(join(tmpdir(), 'tg-note-extensions-out-'));
+  const json = JSON.parse((await tg(dir, 'export', out, '--format', 'okf', '--json')).out) as { attachments: number; report: { kind: string; count: number }[] };
+  const text = readFileSync(join(out, 'start.md'), 'utf8');
+  expect(text).toContain('See [README](/README.md), the limits and [gone](/gone.md).');
+  expect(text).toContain('- explains:: setup {since: "2"}');
+  const count = (kind: string) => json.report.find((e) => e.kind === kind)?.count;
+  expect([count('left-out'), count('left-out-link'), count('broken-link'), json.attachments]).toEqual([3, 2, 1, 0]);
+});
+
 // @tg: verifies:: [[openspec:lat-vault-integration#Notes named .markdown in exports#Written as .md]] {level: integration}
 // @tg: verifies:: [[openspec:lat-vault-integration#Notes named .markdown in exports#Name taken]] {level: integration}
 // @lat: [[tests/note-extensions#Exports write .md]]
@@ -239,7 +275,7 @@ it('exports .markdown notes as .md with their links, and keeps both notes of one
     expect(r.code, r.out).toBe(0);
     const read = (path: string) => readFileSync(join(out, format === 'lat' ? 'lat.md' : '', path), 'utf8');
     expect(json.report.find((e) => e.kind === 'markdown-renamed')?.count).toBe(3);
-    expect(json.report.find((e) => e.kind === 'skipped-asciidoc')).toEqual({ kind: 'skipped-asciidoc', count: 1, examples: ['docs/b.asciidoc'] });
+    expect(json.report.find((e) => e.kind === 'left-out')).toEqual({ kind: 'left-out', count: 1, examples: ['docs/b.asciidoc'] });
     expect(json.report.find((e) => e.kind === 'name-clash')).toEqual({ kind: 'name-clash', count: 1, examples: ['docs/a.markdown -> docs/a-markdown.md'] });
     expect(read('docs/a.md')).toContain('# Short');
     expect(read('docs/a-markdown.md')).toContain('# Long');

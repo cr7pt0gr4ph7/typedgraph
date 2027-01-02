@@ -32,7 +32,7 @@ A metagraph generalizes a hypergraph.
 | `xref:`, `<<…>>` | Plain links when link edges are on. |
 | `include::` | An ordered `includes` edge with `leveloffset`, `tags` and `lines`; a source file include ends at its code node. |
 
-A link without an extension matches `.md` and `.adoc` notes; when both exist it is reported as ambiguous. Obsidian, VS Code and the sidecar index AsciiDoc files by default (a setting turns it off); `tg` reads the files matched by `notes` in `.tg/config.json`, for example `{ "notes": ["book", "!book/drafts"] }` (files, folders or globs; a folder means its `.md`, `.markdown`, `.adoc` and `.asciidoc` files, and [MDX](mdx.md), [reStructuredText](rst.md), [Quarto and R Markdown](quarto.md) need their own entries). `tg init` proposes entries for the `.adoc` and `.asciidoc` files it finds. The OKF export skips AsciiDoc notes. Details are in [TGS 0.3](https://typedgraph.org/spec/tgs/v0.3/#2-1-asciidoc-notes).
+A link without an extension matches `.md` and `.adoc` notes; when both exist it is reported as ambiguous. Obsidian, VS Code and the sidecar index AsciiDoc files by default (a setting turns it off); `tg` reads the files matched by `notes` in `.tg/config.json`, for example `{ "notes": ["book", "!book/drafts"] }` (files, folders or globs; a folder means its `.md`, `.markdown`, `.adoc` and `.asciidoc` files, and [MDX](mdx.md), [reStructuredText](rst.md), [Quarto and R Markdown](quarto.md) need their own entries). `tg init` proposes entries for the `.adoc` and `.asciidoc` files it finds. `tg export` leaves AsciiDoc notes out and says so. Details are in [TGS 0.3](https://typedgraph.org/spec/tgs/v0.3/#2-1-asciidoc-notes).
 
 ## Files named .markdown and .asciidoc {#note-extensions}
 

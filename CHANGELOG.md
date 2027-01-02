@@ -13,12 +13,14 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 - **Quarto and R Markdown notes.** `.qmd` and `.Rmd` files are read like `.md` notes when an entry in `notes` ends in the extension, such as `docs/**/*.{md,qmd,Rmd}`. Heading attributes such as `{#sec-setup .unnumbered}` are no part of a title, and code cells make no section, link or edge. Edge properties need no escaping.
 - **`.markdown` and `.asciidoc` notes.** Every command that reads `notes` reads these files as it reads `.md` and `.adoc` ones, and links find them with or without the extension. `tg init` proposes `.asciidoc` files too. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read them as well; the settings that turn `.adoc` off cover `.asciidoc`. The docs folder stays `.md` only.
 - **`.markdown` notes in `tg export`.** Both formats write them as `.md` and change the links to them. If `a.md` and `a.markdown` are in one folder, the second becomes `a-markdown.md`, and the report names it.
+- **`tg export` names every note it leaves out.** It writes only `.md` and `.markdown` notes. The report of both formats, which named only AsciiDoc notes, now also counts `.mdx`, `.rst`, `.qmd` and `.Rmd` files, and the error for a folder without Markdown notes names them too. In an OKF bundle, a link to such a note is plain text instead of a broken link. The exit code does not change.
 - **`.markdown` schema notes.** A `.markdown` file in the schema folder declares types as a `.md` one does, in the CLI, Obsidian, VS Code and the sidecar. An import updates it in place. Files that were ignored until now take effect, so a type that a `.md` note declares too is reported as `duplicate-declaration`, an error in `tg validate`.
 
 ### Changed
 
 - **Folders in `notes` take in `.markdown` and `.asciidoc` files.** `tg check` and `tg ontology check` can report new findings in such files below a folder you already list. An entry such as `!docs/**/*.markdown` takes them out. `tg validate`, `tg sync` and the diagnostics in Obsidian read every such file in the vault.
 - **`.asciidoc` files are no longer scanned as code.** As with `.adoc`, `@tg:` comments in them count when the file is a note, and `@lat:` comments are not read. `.markdown` files are still scanned.
+- **Names in `tg export --json`.** The report entries `skipped-asciidoc` and `asciidoc-link` are now `left-out` and `left-out-link`, because they cover every note format that is not exported.
 
 ### Fixed
 

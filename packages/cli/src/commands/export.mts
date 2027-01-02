@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { checkLattice, checkOkf, exportLattice, exportOkf, LOSS_DESCRIPTIONS, noteFile, noteFormat, OKF_CHANGE_DESCRIPTIONS, type ExportFile, type Finding } from '@typedgraph/core';
+import { checkLattice, checkOkf, exportLattice, exportOkf, isNoteFile, LOSS_DESCRIPTIONS, noteFormat, OKF_CHANGE_DESCRIPTIONS, type ExportFile, type Finding } from '@typedgraph/core';
 import { existingDocsDir, isDocsFolder, targetFolder } from '../root.mjs';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, flags, register, type Ctx, type ParsedFlags, toJson, SETUP_GROUP, jsonFlag } from '../cli.mjs';
 import { formatFinding } from '../colors.mjs';
@@ -36,18 +36,21 @@ function verify(out: string): Finding[] {
   });
 }
 
-/** The notes an export reads; AsciiDoc ones only to report them as left out. */
-const EXPORTED_EXTENSIONS = ['.md', '.markdown', '.adoc', '.asciidoc'];
+/** Why there is nothing to export, naming a few notes of other formats when there are some. */
+function noNotes(base: string, leftOut: readonly { path: string }[]): string {
+  const names = leftOut.slice(0, 3).map((n) => n.path).join(', ') + (leftOut.length > 3 ? ', ...' : '');
+  return `no markdown notes found under ${base}\n${leftOut.length ? `${leftOut.length} note${leftOut.length === 1 ? '' : 's'} left out, since only .md and .markdown notes are exported: ${names}\n` : ''}`;
+}
 
 /** Write an OKF v0.2 bundle into `out`, copy embedded attachments, then verify it with the OKF check. */
 // @tg: implements:: [[okf#Export]] {since: "2026-10-06", reviewed: "fp:82cd03d89003"}
 // @lat: [[okf#Export]]
 // @tg: implements:: [[openspec:okf-compat#OKF change report]] {reviewed: "fp:82cd03d89003"}
 function exportOkfBundle(ctx: Ctx, base: string, out: string, flags: ParsedFlags<typeof EXPORT_FLAGS>): number {
-  const { notes, others } = readOkfNotes(base, EXPORTED_EXTENSIONS);
-  const exported = notes.filter((n) => noteFormat(n.path) !== 'adoc').length;
+  const { notes, others } = readOkfNotes(base, isNoteFile);
+  const exported = notes.filter((n) => noteFormat(n.path) === 'md').length;
   if (!exported) {
-    ctx.err(`no markdown notes found under ${base}\n`);
+    ctx.err(noNotes(base, notes));
     return EXIT_ERROR;
   }
   const { files, attachments, report } = exportOkf(notes, { defaultType: flags.get('default-type'), title: flags.get('title'), attachments: others });
@@ -90,6 +93,7 @@ const EXPORT_FLAGS = flags({
 });
 
 // @tg: implements:: [[openspec:lat-vault-integration#Export projection]] {reviewed: "fp:1d968ddb1f8d"}
+// @tg: implements:: [[openspec:lat-vault-integration#Notes left out of exports]]
 // @tg: implements:: [[openspec:lat-vault-integration#Safe export target]] {reviewed: "fp:1d968ddb1f8d"}
 export const exportCmd = command({
   name: 'export',
@@ -133,12 +137,13 @@ export const exportCmd = command({
       return EXIT_ERROR;
     }
     if (format === 'okf') return exportOkfBundle(ctx, base, out, flags);
+    // Notes in other formats go along to be reported as left out.
     const notes = walkProject(base)
-      .filter((p) => p.endsWith('.md') || (!/\.md$/i.test(p) && EXPORTED_EXTENSIONS.includes(noteFile(p)?.ext ?? '')))
+      .filter((p) => p.endsWith('.md') || (!/\.md$/i.test(p) && isNoteFile(p)))
       .map((p) => ({ path: p, text: readFileSync(join(base, p), 'utf8') }));
-    const exported = notes.filter((n) => noteFormat(n.path) !== 'adoc').length;
+    const exported = notes.filter((n) => noteFormat(n.path) === 'md').length;
     if (!exported) {
-      ctx.err(`no markdown notes found under ${base}\n`);
+      ctx.err(noNotes(base, notes));
       return EXIT_ERROR;
     }
     const { files, report } = exportLattice(notes);

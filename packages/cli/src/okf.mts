@@ -6,13 +6,13 @@ import { walkProject } from './walk.mjs';
 
 /**
  * Read every `.md` file under `dir` with its frontmatter parsed as YAML, plus the paths of all other files. An export
- * asks for `.markdown` notes too, and for AsciiDoc ones to report them as left out; in a bundle neither is a concept.
+ * asks for notes in every format, to report those it leaves out; in a bundle only `.md` files are concepts.
  */
-export function readOkfNotes(dir: string, extensions: readonly string[] = ['.md']): { notes: OkfNote[]; others: string[] } {
+export function readOkfNotes(dir: string, isNote: (path: string) => boolean = (path) => noteFile(path)?.ext === '.md'): { notes: OkfNote[]; others: string[] } {
   const notes: OkfNote[] = [];
   const others: string[] = [];
   for (const path of walkProject(dir)) {
-    if (!extensions.includes(noteFile(path)?.ext ?? '')) {
+    if (!isNote(path)) {
       others.push(path);
       continue;
     }

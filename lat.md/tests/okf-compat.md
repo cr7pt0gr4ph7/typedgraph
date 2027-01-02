@@ -109,4 +109,4 @@ A folder without markdown files, or whose markdown files are all ignored by git,
 
 ### AsciiDoc notes read for the export only
 
-`tg export --format okf` counts an `.adoc` note as `skipped-asciidoc` and links to it as `asciidoc-link`, written as text, while `tg okf check` reads only `.md` files.
+`tg export --format okf` counts an `.adoc` note as `left-out` and links to it as `left-out-link`, written as text, while `tg okf check` reads only `.md` files.

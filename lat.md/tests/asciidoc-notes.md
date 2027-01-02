@@ -206,7 +206,7 @@ Export of a vault that holds AsciiDoc notes.
 
 ### Chapters skipped
 
-The OKF export leaves `.adoc` notes out and lists each as skipped in the report.
+The OKF export leaves `.adoc` notes out and reports each as left out.
 
 ### Links to chapters as text
 

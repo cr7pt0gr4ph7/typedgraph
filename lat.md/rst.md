@@ -66,9 +66,9 @@ The VS Code extension indexes every `.rst` file under its roots, as it does Asci
 
 ## Left out of exports
 
-`tg export` writes no `.rst` note in either format, as with `.mdx`. Its report does not name the files left out, only links to them.
+`tg export` writes no `.rst` note in either format, as with `.mdx`. Its report counts them and names a few ([[cli#Note extensions#Notes missing from exports]]).
 
-The lat.md format turns such a link into plain text. An OKF bundle keeps it as a link to a concept that is not written yet.
+Both formats turn a link to such a note into plain text.
 
 - motivated_by:: [[okf#Export]] {since: "0.50"}
 

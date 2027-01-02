@@ -19,10 +19,10 @@ export interface ExportFile {
   text: string;
 }
 
-export type LossKind = 'typed-edge' | 'edge-properties' | 'negative-edge' | 'edge-embed' | 'unresolved-link' | 'added-heading' | 'generated-index' | 'index-entries' | 'skipped-asciidoc' | MdNameKind;
+export type LossKind = 'typed-edge' | 'edge-properties' | 'negative-edge' | 'edge-embed' | 'unresolved-link' | 'added-heading' | 'generated-index' | 'index-entries' | NoteFileKind;
 
-/** What {@link withMdNames} reports, in both exports. */
-export type MdNameKind = 'markdown-renamed' | 'name-clash';
+/** What both exports report about note files: those left out, and what {@link withMdNames} renames. */
+export type NoteFileKind = 'left-out' | 'markdown-renamed' | 'name-clash';
 
 export interface LossEntry {
   kind: LossKind;
@@ -36,7 +36,8 @@ export interface ExportResult {
   report: LossEntry[];
 }
 
-export const MD_NAME_DESCRIPTIONS: Record<MdNameKind, string> = {
+export const NOTE_FILE_DESCRIPTIONS: Record<NoteFileKind, string> = {
+  'left-out': 'notes left out, since only .md and .markdown notes are exported',
   'markdown-renamed': '.markdown notes written as .md, links follow',
   'name-clash': '.markdown notes given another name, because a note of that name exists as .md',
 };
@@ -52,8 +53,7 @@ export const LOSS_DESCRIPTIONS: Record<LossKind, string> = {
   'added-heading': 'notes without a level-1 heading given one from their file name',
   'generated-index': 'directory index files generated',
   'index-entries': 'entries appended to existing directory index notes',
-  'skipped-asciidoc': 'AsciiDoc notes left out (lat.md files are Markdown)',
-  ...MD_NAME_DESCRIPTIONS,
+  ...NOTE_FILE_DESCRIPTIONS,
 };
 
 const LINK_RUN = /^((?:\s*\[\[[^\]]*\]\]\s*,?)+)\s*(.*)$/;
@@ -122,7 +122,7 @@ const MARKDOWN_DEST = /(\]\(\s*)(<[^<>\n]*?\.markdown(?=[#>])|[^\s()<>#]+\.markd
  */
 // @lat: [[cli#Note extensions#Exports write .md]]
 // @tg: implements:: [[openspec:lat-vault-integration#Notes named .markdown in exports]]
-export function withMdNames<T extends ExportNote>(notes: readonly T[], report: { add(kind: MdNameKind, where: string): void }): T[] {
+export function withMdNames<T extends ExportNote>(notes: readonly T[], report: { add(kind: NoteFileKind, where: string): void }): T[] {
   const taken = new Set(notes.map((n) => n.path.toLowerCase()));
   const renames = new Map<string, string>();
   for (const { path } of [...notes].sort((a, b) => a.path.localeCompare(b.path))) {
@@ -297,7 +297,7 @@ export function exportLattice(allNotes: ExportNote[]): ExportResult {
   const report = new Report();
   const markdown: ExportNote[] = [];
   for (const n of allNotes) {
-    if (noteFormat(n.path) === 'adoc') report.add('skipped-asciidoc', n.path);
+    if (noteFormat(n.path) !== 'md') report.add('left-out', n.path);
     else markdown.push(n);
   }
   const notes = withMdNames(markdown, report);

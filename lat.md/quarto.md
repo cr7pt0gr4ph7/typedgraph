@@ -36,6 +36,6 @@ An annotation in a cell belongs to the file, because tg reads no symbols in thes
 
 ## Left out of exports
 
-`tg export` writes no `.qmd` or `.Rmd` note in either format, as with [[rst#Left out of exports]]. Its report does not name the files left out, only links to them.
+`tg export` writes no `.qmd` or `.Rmd` note in either format, as with [[rst#Left out of exports]]. Its report counts them and names a few ([[cli#Note extensions#Notes missing from exports]]).
 
 - motivated_by:: [[okf#Export]] {since: "0.50"}
