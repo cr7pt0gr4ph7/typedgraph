@@ -44,7 +44,7 @@ function hiddenMatch(ctx: Ctx, lens: RoleLens, query: string, ids: string[]): nu
   return EXIT_FINDINGS;
 }
 
-const lead = (lens: RoleLens | null, s: Section): string => (lens ? lens.lead(s.id, s.firstParagraph) : s.firstParagraph);
+const lead = (lens: RoleLens | null, s: Section): string => (lens ? lens.lead(s.id, s.firstParagraph, s.startLine) : s.firstParagraph);
 
 function preview(lens: RoleLens | null, m: FindMatch, label?: string): string {
   const s = m.section;
@@ -56,7 +56,7 @@ const quoteBody = (lines: string[]): string => lines.map((l) => (l ? `> ${l}` : 
 
 /** A section's text as the reader may see it; null for the text of an AsciiDoc note, which roles are not shown. */
 function sectionText({ project, lens }: Reader, s: Section): string | null {
-  return lens ? lens.text(s.id) : (project.text(s.filePath) ?? '').split('\n').slice(s.startLine - 1, s.endLine).join('\n');
+  return lens ? lens.text(s.id, s.startLine) : (project.text(s.filePath) ?? '').split('\n').slice(s.startLine - 1, s.endLine).join('\n');
 }
 
 const sectionBody = (reader: Reader, s: Section): string => quoteBody((sectionText(reader, s) ?? '(the text of AsciiDoc notes is not shown to roles)').split('\n'));

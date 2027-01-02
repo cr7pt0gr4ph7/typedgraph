@@ -27,8 +27,8 @@ const LIST_LENGTH = 50;
 /** The visible documents with the text the role may read, so hidden words neither match nor weigh in the ranking. */
 const visibleDocs = (docs: SearchDoc[], lens: RoleLens): SearchDoc[] =>
   docs.filter((d) => lens.sees(d.id)).map((d) => {
-    const body = (lens.text(d.id) ?? '').split('\n').slice(1).join('\n');
-    return { ...d, summary: lens.lead(d.id, d.summary), body, idents: identifierTokens(`${d.id}\n${d.file}\n${body}`) };
+    const body = (lens.text(d.id, d.startLine) ?? '').split('\n').slice(1).join('\n');
+    return { ...d, summary: lens.lead(d.id, d.summary, d.startLine), body, idents: identifierTokens(`${d.id}\n${d.file}\n${body}`) };
   });
 
 /** One search document per requirement and scenario, with the text as written. */

@@ -370,6 +370,10 @@ Words planted in a hidden title, text, alias and edge property stay out of every
 
 The text of a Markdown link to a hidden section stays out of the leading paragraph that search, locate and queries show, while visible links read as without a role.
 
+### Sections with the same titles
+
+Of two sections with the same titles in a docs file or a note, each is shown with its own text, and the text of a link to a hidden section in the second stays out.
+
 ### HTML links in a leading paragraph
 
 The words of an HTML link or component to a hidden note stay out of the leading paragraph, also when the component starts before it; a component above the paragraph does not take its place.

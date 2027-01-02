@@ -347,6 +347,29 @@ describe('commands behind a role', () => {
     for (const text of seen) expect(text).not.toMatch(/zebra/i);
   });
 
+  // @tg: verifies:: [[openspec:tg-roles#Sections with the same titles#Link in the second section]] {level: integration}
+  // @lat: [[tests/tg-roles#Leaks#Sections with the same titles]]
+  it.each(['lat.md/constraints', 'book/rules'])('shows each of several sections with the same titles in %s as its own', async (file) => {
+    const select = ['MATCH (c:Constraint) RETURN c'];
+    const root = project(role(), {
+      '.tg/config.json': JSON.stringify({ notes: ['book'], roles: { reviewer: { ...role(), select } } }),
+      [`${file}.md`]: '---\ntype: Constraint\n---\n# Constraints\n\nRules.\n\n## Example\n\nFirst walrus.\n\n## Example\n\nSecond otter, see [zebraalias](/lat.md/decisions.md#zebratitle-tokens).\n\nMore badger.\n',
+    });
+    const { call } = await connect(root);
+    const second = `Second otter, see ${markerOf('reviewer', HIDDEN)} (Decision).`;
+    const located = (await call('tg_locate', { query: 'Example' })).text;
+    expect(located).toContain('First walrus.');
+    expect(located).toContain(second);
+    const found = (await call('tg_search', { query: 'badger' })).text;
+    expect(found).toContain(second);
+    expect(found).not.toContain('First walrus.');
+    const section = (await call('tg_section', { query: `${file}#Constraints#Example` })).text;
+    expect(section).toContain('First walrus.');
+    const summaries = (await call('tg_cypher', { query: 'MATCH (c:Constraint) RETURN c.summary' })).text;
+    if (file.startsWith('lat.md')) expect(summaries).toContain(second);
+    for (const text of [located, found, section, summaries]) expect(text).not.toMatch(/zebra/i);
+  });
+
   // @lat: [[tests/tg-roles#Leaks#HTML links in a leading paragraph]]
   it('hides the words of HTML links and components in the leading paragraph of a page', async () => {
     const config = { notes: ['book', 'book/*.mdx'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } };
