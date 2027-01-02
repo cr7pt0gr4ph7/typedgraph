@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isCodeOnly, isSessionTarget, isSpecTarget, limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf,
-  parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
+  noteMarkdown, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
 } from '@typedgraph/core';
 import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
@@ -221,6 +221,10 @@ export interface HiddenNode {
 export const hiddenLines = (matches: readonly HiddenMatch[]): string[] =>
   matches.map((m) => ('title' in m ? `Hidden ${m.type}: ${m.title}` : `${m.count} ${m.type}${m.count === 1 ? '' : 's'} matched and ${m.count === 1 ? 'is' : 'are'} hidden`));
 
+/** Lines put around a leading paragraph to find it again in redacted text; Unicode noncharacters, so no note holds them. */
+const LEAD_START = '\uFDD0';
+const LEAD_END = '\uFDD1';
+
 const NO_DEFINITIONS: ReadonlyMap<string, string> = new Map();
 
 /** A project's graph read through one role: what each node looks like, and visible text with the hidden parts taken out. */
@@ -310,17 +314,34 @@ export class RoleLens {
     return s && this.redact(this.cut(s).map((l) => l.text).join('\n').trim(), s.file);
   }
 
-  /** The leading paragraph of a visible node, given as written; empty for an AsciiDoc note. */
-  lead(id: string, written: string): string {
+  /** The leading paragraph of a visible node, given as it reads without a role; empty for an AsciiDoc note. */
+  lead(id: string, paragraph: string): string {
     const s = this.source(id);
     if (!s) return '';
     const lines = this.cut(s);
-    // Taken from the text again when an element was cut, since the paragraph as written may hold it.
-    if (lines.length === s.lines.length && lines.every((l, i) => l.text === s.lines[i]!.text)) return this.redact(written, s.file);
-    const body = lines.slice(1).map((l) => l.text.trim());
+    // Taken from the text again when an element was cut, since the paragraph may hold it.
+    if (lines.length === s.lines.length && lines.every((l, i) => l.text === s.lines[i]!.text)) {
+      const at = this.project.index().section(id)?.firstParagraphLines;
+      return at ? this.leadAt(s, at, paragraph) : this.redact(paragraph, s.file);
+    }
+    const body = this.redact(lines.slice(1).map((l) => l.text.trim()).join('\n'), s.file).split('\n');
     const from = body.findIndex((l) => l !== '');
     const to = body.findIndex((l, i) => i > from && l === '');
-    return from === -1 ? '' : this.redact(body.slice(from, to === -1 ? undefined : to).join('\n'), s.file);
+    return from === -1 ? '' : body.slice(from, to === -1 ? undefined : to).join('\n');
+  }
+
+  /**
+   * The paragraph at the given lines, redacted in the text around it: without its link syntax it no longer says where
+   * its links go, and a component that links a hidden note can start before it. Empty when it is all in such a component.
+   */
+  private leadAt(s: { file: string; lines: readonly SourceLine[] }, [first, last]: [number, number], paragraph: string): string {
+    const marked = s.lines.flatMap((l) => [...(l.line === first ? [LEAD_START] : []), l.text, ...(l.line === last ? [LEAD_END] : [])]);
+    const [, after] = this.redact(marked.join('\n'), s.file).split(`${LEAD_START}\n`);
+    if (after === undefined) return '';
+    const end = after.indexOf(LEAD_END);
+    const text = (end === -1 ? after.split(/\n\s*\n/)[0]! : after.slice(0, end)).trimEnd();
+    const written = s.lines.filter((l) => first <= l.line && l.line <= last).map((l) => l.text).join('\n').trimEnd();
+    return text === written ? paragraph : paragraphText(noteMarkdown(s.file, text)).trim();
   }
 
   /** Hidden nodes that matched something: each title the role shows, and the number of the others by type; nothing for silent ones. */

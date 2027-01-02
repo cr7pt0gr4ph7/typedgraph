@@ -88,7 +88,7 @@ The id of a visible node SHALL be shown whole, so it may name a section above it
 - **THEN** the id is shown with the heading `Agent writes`, and the parent's text is not shown
 
 ### Requirement: Hidden links in visible text
-Where visible text links to a hidden node, the link SHALL be redacted along with its alias: with `marker` it becomes the marker, with `title` it stays unless the node is excluded, and with `silent` a typed edge line is dropped and an inline link becomes `another section`. This SHALL apply to wiki links, Markdown links, inline or by reference, and HTML links and components with `href` or `to`, also in quoted code comments.
+Where visible text links to a hidden node, the link SHALL be redacted along with its alias: with `marker` it becomes the marker, with `title` it stays unless the node is excluded, and with `silent` a typed edge line is dropped and an inline link becomes `another section`. This SHALL apply to wiki links, Markdown links, inline or by reference, and HTML links and components with `href` or `to`, also in quoted code comments and in the leading paragraph that search and queries give as a summary.
 
 #### Scenario: Typed edge line to a hidden decision
 - **WHEN** a visible Constraint has the line `- constrains:: [[decisions#Token rotation]]` and that Decision is hidden with `marker`
@@ -101,6 +101,10 @@ Where visible text links to a hidden node, the link SHALL be redacted along with
 #### Scenario: Component that links a hidden note
 - **WHEN** a visible MDX page holds `<Card title="Token rotation" href="./rotation" />` and `rotation.mdx` is hidden with `marker`
 - **THEN** the marker stands in place of the whole component, and `Token rotation` appears nowhere
+
+#### Scenario: Markdown link in a leading paragraph
+- **WHEN** the first paragraph of a visible section holds `[rotating tokens](decisions.md#token-rotation)` and that Decision is hidden with `marker`
+- **THEN** `tg_search`, `tg_locate` and `tg_cypher` show the paragraph with the marker in place of the link, and `rotating tokens` appears nowhere
 
 ### Requirement: Role listing
 `tg role list` SHALL list each role with its purpose, the number of visible sections, requirements and scenarios, and its estimated size against its budget. With no roles declared it SHALL say so and exit 0. It SHALL support `--json`.

@@ -362,6 +362,14 @@ Whether a word planted in hidden content comes out anywhere.
 
 Words planted in a hidden title, text, alias and edge property stay out of every answer of all eight tools, for each `outside`, for excluded and unselected sections, in text and JSON.
 
+### Link text in a leading paragraph
+
+The text of a Markdown link to a hidden section stays out of the leading paragraph that search, locate and queries show, while visible links read as without a role.
+
+### HTML links in a leading paragraph
+
+The words of an HTML link or component to a hidden note stay out of the leading paragraph, also when the component starts before it; a component above the paragraph does not take its place.
+
 ## Read guard
 
 `tg hook claude PreToolUse --role <name>`, in `packages/cli/test/role-agent.test.ts`.
