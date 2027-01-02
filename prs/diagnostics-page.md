@@ -2,6 +2,7 @@
 title: docs(site): rename the finding codes page to Diagnostics
 head: claude/gifted-keller-iavc4c
 base: main
+pr: 113
 ---
 The documentation page that explains the codes of `tg check`, `tg validate` and the other checks is now called **Diagnostics**, like the help topic `tg help diagnostics` that it shows.
 
