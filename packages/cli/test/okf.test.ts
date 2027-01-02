@@ -1,18 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
-
-function folder(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-okf-'));
-  for (const [p, t] of Object.entries(files)) {
-    mkdirSync(join(dir, p, '..'), { recursive: true });
-    writeFileSync(join(dir, p), t);
-  }
-  return dir;
-}
+import { folder, tg } from './support/tg.js';
 
 // @tg: verifies:: [[tests/okf-compat#Check#Check command exit codes]] {since: "2026-10-06", level: unit}
 // @lat: [[tests/okf-compat#Check#Check command exit codes]]

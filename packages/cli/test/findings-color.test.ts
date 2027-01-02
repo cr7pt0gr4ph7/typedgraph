@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -7,7 +6,7 @@ import { run } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const SGR = /\x1b\[[0-9;]*m/;
 
@@ -37,15 +36,6 @@ const TESTED = {
 } satisfies Partial<Record<StyleKey, string[]>>;
 const PALETTE: StyleOptions = { ...EMPTY_STYLE_OPTIONS, ...TESTED };
 const F = createFormatter(PALETTE, true);
-
-function folder(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-findings-color-'));
-  for (const [p, t] of Object.entries(files)) {
-    mkdirSync(join(dir, p, '..'), { recursive: true });
-    writeFileSync(join(dir, p), t);
-  }
-  return dir;
-}
 
 /** Color is on with this, though the output is not a terminal, unless `--no-color` is passed. */
 const FORCED = { FORCE_COLOR: '1' };

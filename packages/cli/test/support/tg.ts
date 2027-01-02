@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { run, type Io } from '../../src/cli.mjs';
 
 type TgOptions = {
@@ -23,4 +26,14 @@ export async function tg({ cwd, args, stdin, merged }: TgOptions, ctx?: TgContex
   let err = '';
   const code = await run(args, { env: {}, interactive: false, ...ctx, ...(stdin !== undefined && { stdin: () => stdin }), cwd, out: (t) => (out += t), err: (t) => (merged ? (out += t) : (err += t)) });
   return { code, out, err };
+}
+
+/** Make a new temporary folder with these files, given as path to content, and return its path. */
+export function folder(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'tg-test-'));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
 }

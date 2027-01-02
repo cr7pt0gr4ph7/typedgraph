@@ -1,13 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createFormatter } from '../src/colors.mjs';
 import { unifiedDiff } from '../src/diff.mjs';
 import '../src/commands/index.mjs';
 import { TEST_STYLE_OPTIONS, useTestTheme } from './support/test-theme.js';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 // The fixed test palette, also the default theme of the commands run here, so a change to a shipped theme does not
 // break these tests. It leaves context lines (diffUnchanged) plain.
@@ -15,15 +13,6 @@ const diffStyles = TEST_STYLE_OPTIONS;
 useTestTheme();
 const fmt = createFormatter(diffStyles, true);
 const [header, added, removed, hunk] = [fmt.diffHeader, fmt.diffAdded, fmt.diffRemoved, fmt.diffHunk];
-
-function folder(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-diff-color-'));
-  for (const [p, t] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, p)), { recursive: true });
-    writeFileSync(join(dir, p), t);
-  }
-  return dir;
-}
 
 /** Color is on with this, though the output is not a terminal, unless `--no-color` is passed. */
 const FORCED = { FORCE_COLOR: '1' };
