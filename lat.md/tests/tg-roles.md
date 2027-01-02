@@ -246,6 +246,10 @@ A command that does not support roles, such as `tg check`, fails when a role is 
 
 A hidden id is answered with its marker and type, or its type and title where the role shows titles; an excluded one keeps the marker.
 
+### Link to a hidden MDX page expanded
+
+`tg expand --code` gives the marker of an MDX note the role hides, and a silent role gets the message for a missing file, also when the option is missing.
+
 ### Hidden links in the JSON of a section
 
 In `tg section --json`, a link to or from a hidden node is its marker, its type and title where the role shows titles, or left out behind a silent role.

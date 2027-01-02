@@ -181,6 +181,29 @@ describe('commands behind a role', () => {
     expect((await excluded.call('tg_section', { query: HIDDEN })).text).toContain(`${marker} (Decision)`);
   });
 
+  // @lat: [[tests/tg-roles#Role results#Link to a hidden MDX page expanded]]
+  // @tg: verifies:: [[openspec:tg-check#Expand links to code#Link to a hidden MDX page]] {level: integration}
+  it('hides an MDX note in tg expand --code, as a missing file behind a silent role', async () => {
+    const page = 'book/plan.mdx';
+    for (const outside of ['marker', 'silent']) {
+      const reviewer = { ...role({ outside }), select: ['MATCH (c:Constraint) RETURN c'] };
+      const root = project(reviewer, {
+        '.tg/config.json': JSON.stringify({ notes: ['book/*.mdx'], roles: { reviewer } }),
+        [page]: '---\ntype: Idea\n---\n# Zebraplan\n\nexport const Budget = "zebratext";\n',
+      });
+      const expand = (...args: string[]) => tg(root, ['expand', ...args], { role: servedRole(root, 'reviewer') });
+      const bare = await expand(`[[${page}#Budget]]`);
+      expect(bare.out, outside).not.toContain('is a link to code');
+      for (const mode of ['annotated', 'all']) {
+        const code = await expand('--code', mode, `see [[${page}#Budget]]`);
+        const gone = await expand('--code', mode, '[[book/gone.mdx#Budget]]');
+        if (outside === 'silent') expect(code).toEqual({ ...gone, out: gone.out.replaceAll('book/gone.mdx', page) });
+        else expect(code).toMatchObject({ code: 0, out: expect.stringContaining(`see ${markerOf('reviewer', page)} (Idea)`) });
+        expect(code.out + bare.out, outside).not.toMatch(/zebra/i);
+      }
+    }
+  });
+
   // @lat: [[tests/tg-roles#Role results#Hidden links in the JSON of a section]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Role results#Hidden link in the JSON of a section]] {level: integration}
   it('gives a hidden end of a link in tg section --json as its marker, its title or not at all', async () => {

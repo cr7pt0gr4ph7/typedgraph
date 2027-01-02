@@ -51,6 +51,22 @@ References and ref expansion.
 
 A ref that no section name is close to is named, with a request to correct it, and exits 1.
 
+### Link to code expanded
+
+With `--code all`, `tg expand` gives the file, lines and first line of a linked declaration, and only the file for a link without a symbol; text and JSON agree.
+
+### Broken link to code
+
+`tg expand --code all` fails with exit 1 for a missing file or symbol, as `tg check` does, and names the reason.
+
+### Code not asked for
+
+Without `--code`, also when `TG_CODE` is set, and with `--code off`, a valid link to code stays unresolved with exit 1, and the message names `--code all`.
+
+### Annotated code expanded
+
+`tg expand --code annotated` resolves a symbol with a comment, its file and the symbol a comment points at, and exits 1 for a symbol or file without one, naming `--code all`.
+
 ### Expand without text
 
 `tg expand` without text and without `--stdin` exits 2 and names `--stdin`, while empty text, given as a word or on standard input, prints nothing and exits 0.

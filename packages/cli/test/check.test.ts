@@ -182,6 +182,76 @@ it('expand names a ref it cannot locate and asks for a correction', async () => 
   expect(bad.out).toContain('Ask the user to correct the reference.');
 });
 
+describe('expand and links to code', () => {
+  const files = { 'lat.md/notes.md': '# Notes\n\nNotes.\n', 'src/auth.ts': '// Auth.\n\nexport function login(name: string) {\n  return name;\n}\n', 'src/run.sh': 'echo\n' };
+  const project = (): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'tg-expand-code-'));
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    return dir;
+  };
+
+  // @lat: [[tests/tg-check#Refs and expand#Link to code expanded]]
+  // @tg: verifies:: [[openspec:tg-check#Expand links to code#Link to a declaration]] {level: integration}
+  it('gives the file, lines and declaration with --code all', async () => {
+    const dir = project();
+    const r = await tg(dir, 'expand', '--code', 'all', 'see [[src/auth.ts#login|the login]] and [[notes]]');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('see [[src/auth.ts#login]] and [[lat.md/notes#Notes]]');
+    expect(r.out).toContain('  * [[src/auth.ts#login]]\n    * src/auth.ts:3-5\n    * export function login(name: string) {\n');
+    const json = JSON.parse((await tg(dir, 'expand', '--code', 'all', '--json', '[[src/auth.ts#login]] [[src/auth.ts]]')).out);
+    expect(json).toEqual({
+      text: '[[src/auth.ts#login]] [[src/auth.ts]]',
+      refs: [
+        { ref: 'src/auth.ts#login', id: 'src/auth.ts#login', location: 'src/auth.ts:3-5', summary: 'export function login(name: string) {' },
+        { ref: 'src/auth.ts', id: 'src/auth.ts', location: 'src/auth.ts', summary: '' },
+      ],
+      unresolved: [],
+    });
+  });
+
+  // @lat: [[tests/tg-check#Refs and expand#Broken link to code]]
+  // @tg: verifies:: [[openspec:tg-check#Expand links to code#Broken link to code]] {level: integration}
+  it('fails where tg check fails', async () => {
+    const dir = project();
+    for (const [ref, why] of [['src/auth.ts#gone', 'symbol "gone" not found in "src/auth.ts"'], ['src/none.ts', 'file "src/none.ts" not found']]) {
+      const r = await tg(dir, 'expand', '--code', 'all', `[[${ref}]]`);
+      expect(r).toMatchObject({ code: 1, out: `[[${ref}]] does not lead to code: ${why}.\nAsk the user to correct the reference.\n` });
+      writeFileSync(join(dir, 'lat.md/notes.md'), `# Notes\n\nSee [[${ref}]].\n`);
+      expect((await tg(dir, 'check', 'md')).out).toContain(why);
+    }
+  });
+
+  // @lat: [[tests/tg-check#Refs and expand#Code not asked for]]
+  // @tg: verifies:: [[openspec:tg-check#Expand links to code#Code not asked for]] {level: integration}
+  it('names --code all for a valid link to code when it is off', async () => {
+    const dir = project();
+    expect(await tg(dir, 'expand', '[[src/auth.ts#login]]')).toMatchObject({ code: 1, out: '[[src/auth.ts#login]] is a link to code; give --code all to resolve it.\n' });
+    for (const r of [await tgIn({ TG_CODE: 'all' }, dir, 'expand', '[[src/auth.ts#login]]'), await tg(dir, 'expand', '--code', 'off', '[[src/auth.ts#login]]')]) {
+      expect(r).toMatchObject({ code: 1, out: expect.stringContaining('give --code all') });
+    }
+    expect((await tg(dir, 'expand', '[[src/auth.ts#gone]]')).out).toContain('Ask the user to correct the reference.');
+  });
+
+  // @lat: [[tests/tg-check#Refs and expand#Annotated code expanded]]
+  // @tg: verifies:: [[openspec:tg-check#Expand links to code#Annotated code only]] {level: integration}
+  it('resolves only annotated code with --code annotated', async () => {
+    const dir = project();
+    writeFileSync(join(dir, 'src/session.ts'), `// ${'@'}tg: depends_on:: [[src/auth.ts#login]]\nexport function open() {}\n\nexport function close() {}\n`);
+    writeFileSync(join(dir, 'src/plain.ts'), 'export const plain = 1;\n');
+    const r = await tg(dir, 'expand', '--code', 'annotated', '--json', '[[src/session.ts#open]] [[src/session.ts]] [[src/auth.ts#login]] [[src/session.ts#close]] [[src/plain.ts]]');
+    expect(r.code).toBe(1);
+    expect(JSON.parse(r.out)).toMatchObject({
+      refs: [{ location: 'src/session.ts:2-2' }, { location: 'src/session.ts' }, { location: 'src/auth.ts:3-5' }],
+      unresolved: ['src/session.ts#close', 'src/plain.ts'],
+    });
+    expect((await tg(dir, 'expand', '--code', 'annotated', '[[src/session.ts#close]]')).out).toBe('[[src/session.ts#close]] is a link to code without an annotation; give --code all to resolve it.\n');
+    expect((await tg(dir, 'expand', '--code', 'some', '[[notes]]')).code).toBe(2);
+  });
+});
+
 // @lat: [[tests/tg-check#Refs and expand#Expand without text]]
 // @tg: verifies:: [[openspec:tg-check#Refs and expand#No text given]] {level: integration}
 it('expand without text is a usage error that names --stdin, and empty text is fine', async () => {
