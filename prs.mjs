@@ -1,0 +1,211 @@
+#!/usr/bin/env node
+// Submits the pull requests queued in prs/. See README.md.
+import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT = import.meta.dirname;
+const DIR = join(ROOT, 'prs');
+const { upstream, fork, branch } = JSON.parse(readFileSync(join(ROOT, 'config.json'), 'utf8'));
+const KEYS = ['title', 'head', 'base', 'based_on', 'draft', 'pr'];
+const FIELDS = 'number,state,title,body,url,headRefName,headRefOid,headRepositoryOwner';
+const USAGE = `Usage: node prs.mjs <command>
+
+  check                    check the entries, without network
+  status                   show where each entry stands upstream
+  create <name> [--write]  open the pull request
+  update <name> [--write]  set title and description of the open pull request
+  prune [--write]          remove the entries of merged pull requests
+
+Without --write a command only shows what it would do.`;
+
+class Failure extends Error {}
+const fail = (message) => { throw new Failure(message); };
+
+function exec(cmd, args, input) {
+  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', input, maxBuffer: 1 << 26 });
+  if (r.error) fail(`cannot run ${cmd}: ${r.error.message}`);
+  if (r.status !== 0) fail(`${cmd} ${args.slice(0, 2).join(' ')} failed: ${(r.stderr || r.stdout).trim()}`);
+  return r.stdout.trim();
+}
+
+// ---- entries ------------------------------------------------------------------------
+
+function parse(name) {
+  const text = readFileSync(join(DIR, `${name}.md`), 'utf8').replaceAll('\r\n', '\n');
+  const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? fail(`prs/${name}.md: no settings between --- lines`);
+  const entry = { name, base: 'main', description: m[2].trim() };
+  for (const line of m[1].split('\n').filter((l) => l.trim())) {
+    const at = line.indexOf(':');
+    const key = line.slice(0, at).trim();
+    if (at < 0 || !KEYS.includes(key)) fail(`prs/${name}.md: unknown setting in "${line}"`);
+    entry[key] = line.slice(at + 1).trim();
+  }
+  for (const key of ['title', 'head', 'description']) if (!entry[key]) fail(`prs/${name}.md: ${key} is missing`);
+  if (entry.pr && !/^\d+$/.test(entry.pr)) fail(`prs/${name}.md: pr is not a number`);
+  if (entry.draft && !['true', 'false'].includes(entry.draft)) fail(`prs/${name}.md: draft is neither true nor false`);
+  if (entry.head === branch) fail(`prs/${name}.md: head is the branch of this queue`);
+  if (/^_Based on #/.test(entry.description)) fail(`prs/${name}.md: use based_on instead of writing the header`);
+  if (entry.description.includes('By submitting this pull request')) fail(`prs/${name}.md: leave out the footer, it is added`);
+  return entry;
+}
+
+function entries() {
+  const all = readdirSync(DIR).filter((f) => f.endsWith('.md')).sort().map((f) => parse(f.slice(0, -3)));
+  const heads = new Map();
+  for (const e of all) {
+    if (heads.has(e.head)) fail(`prs/${e.name}.md and prs/${heads.get(e.head)}.md have the same head`);
+    heads.set(e.head, e.name);
+  }
+  return all;
+}
+
+// ---- upstream -----------------------------------------------------------------------
+
+const view = (number) => JSON.parse(exec('gh', ['pr', 'view', String(number), '--repo', upstream, '--json', FIELDS]));
+
+/** Upstream pull requests from this branch of the fork, newest first. */
+function fromBranch(head) {
+  const found = JSON.parse(exec('gh', ['pr', 'list', '--repo', upstream, '--head', head, '--state', 'all', '--limit', '100', '--json', FIELDS]));
+  return found.filter((p) => p.headRepositoryOwner?.login === fork.split('/')[0]).sort((a, b) => b.number - a.number);
+}
+
+function tip(head) {
+  const line = exec('git', ['ls-remote', `https://github.com/${fork}`, `refs/heads/${head}`]);
+  return line ? line.split(/\s/)[0] : null;
+}
+
+/**
+ * The pull request of an entry. Without a recorded number, a finished one counts only if it ended at the commit
+ * the branch is at now: an earlier pull request from a reused branch is not this entry's.
+ */
+function find(entry) {
+  if (entry.pr) return view(entry.pr);
+  const all = fromBranch(entry.head);
+  const open = all.find((p) => p.state === 'OPEN');
+  if (open || !all.length) return open;
+  const now = tip(entry.head);
+  return all.find((p) => p.headRefOid === now);
+}
+
+function description(entry) {
+  const parts = [entry.description, readFileSync(join(ROOT, 'footer.md'), 'utf8').trim()];
+  if (entry.based_on) {
+    const on = /^\d+$/.test(entry.based_on) ? view(entry.based_on) : basis(entry.based_on);
+    if (!on) fail(`${entry.name} is based on ${entry.based_on}, which has no pull request upstream: create that one first`);
+    if (on.state === 'CLOSED') fail(`${entry.name} is based on #${on.number}, which was closed without merging`);
+    if (on.state === 'OPEN') parts.unshift(`_Based on #${on.number}._\n---`);
+  }
+  return `${parts.join('\n\n')}\n`;
+}
+
+function basis(head) {
+  const queued = entries().find((e) => e.head === head);
+  if (queued) return find(queued);
+  const all = fromBranch(head);
+  return all.find((p) => p.state === 'OPEN') ?? all.find((p) => p.state === 'MERGED') ?? all[0];
+}
+
+const same = (a, b) => a.replaceAll('\r\n', '\n').trim() === b.replaceAll('\r\n', '\n').trim();
+
+// ---- this branch --------------------------------------------------------------------
+
+/** Called before anything changes upstream, so that recording the result cannot fail on local state. */
+function prepare() {
+  if (exec('git', ['symbolic-ref', '--short', 'HEAD']) !== branch) fail(`check out ${branch} first`);
+  if (exec('git', ['status', '--porcelain'])) fail('the worktree has uncommitted changes: commit them first');
+  exec('git', ['pull', '--quiet', '--rebase', 'origin', branch]);
+}
+
+function publish(message) {
+  exec('git', ['add', '--all', 'prs']);
+  exec('git', ['commit', '--quiet', '-m', message]);
+  exec('git', ['push', '--quiet', 'origin', `HEAD:${branch}`]);
+}
+
+// ---- commands -----------------------------------------------------------------------
+
+const commands = {
+  check() {
+    console.log(`${entries().length} entries, no problems`);
+  },
+
+  status() {
+    const all = entries();
+    if (!all.length) console.log('The queue is empty.');
+    for (const e of all) {
+      const p = find(e);
+      let text = 'not submitted';
+      if (p) text = `${p.state.toLowerCase()}  ${p.url}`;
+      else if (!tip(e.head)) text = `not submitted, and ${e.head} is not in the fork`;
+      try {
+        const body = p?.state === 'MERGED' ? '' : description(e);
+        if (p?.state === 'OPEN' && !(p.title === e.title && same(p.body, body))) text += '  (differs from the entry)';
+      } catch (error) {
+        if (!(error instanceof Failure)) throw error;
+        text += `  (${error.message})`;
+      }
+      console.log(`${e.name}: ${text}`);
+    }
+  },
+
+  create(entry, write) {
+    if (write) { prepare(); entry = parse(entry.name); }
+    const old = find(entry);
+    if (old) fail(`${entry.name} is ${old.state.toLowerCase()} already: ${old.url}`);
+    if (!tip(entry.head)) fail(`${entry.head} is not in ${fork}`);
+    const body = description(entry);
+    const args = ['pr', 'create', '--repo', upstream, '--head', `${fork.split('/')[0]}:${entry.head}`, '--base', entry.base, '--title', entry.title, '--body-file', '-'];
+    if (entry.draft === 'true') args.push('--draft');
+    if (!write) {
+      console.log(`Would open in ${upstream}, from ${entry.head} into ${entry.base}${entry.draft === 'true' ? ', as a draft' : ''}:\n\n${entry.title}\n\n${body}\nRun again with --write to open it.`);
+      return;
+    }
+    const url = exec('gh', args, body).split('\n').at(-1);
+    console.log(`Opened ${url}`);
+    const number = /\/pull\/(\d+)$/.exec(url)?.[1] ?? fail(`no number in the answer of gh: add "pr:" to prs/${entry.name}.md by hand`);
+    const file = join(DIR, `${entry.name}.md`);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/\r?\n---\r?\n/, (end) => `\npr: ${number}${end}`));
+    publish(`Record upstream pull request ${number} of ${entry.name}`);
+  },
+
+  update(entry, write) {
+    const p = find(entry);
+    if (p?.state !== 'OPEN') fail(`${entry.name} has no open pull request`);
+    const body = description(entry);
+    if (p.title === entry.title && same(p.body, body)) return console.log(`${p.url} is up to date`);
+    if (!write) {
+      console.log(`${p.url}\n\n--- upstream now ---\n${p.title}\n\n${p.body.trim()}\n\n--- from the entry ---\n${entry.title}\n\n${body}\nRun again with --write to replace what is upstream.`);
+      return;
+    }
+    exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);
+    console.log(`Updated ${p.url}`);
+  },
+
+  prune(_, write) {
+    if (write) prepare();
+    const merged = entries().map((e) => ({ e, p: find(e) })).filter(({ p }) => p?.state === 'MERGED');
+    if (!merged.length) return console.log('No merged pull requests to remove.');
+    for (const { e, p } of merged) {
+      console.log(`${write ? 'Removed' : 'Would remove'} ${e.name}, merged as ${p.url}`);
+      const now = tip(e.head);
+      if (now && now !== p.headRefOid) console.log(`  ${e.head} has moved since: check it for commits that are not upstream`);
+      if (write) rmSync(join(DIR, `${e.name}.md`));
+    }
+    if (write) publish(`Remove merged: ${merged.map(({ e }) => e.name).join(', ')}`);
+  },
+};
+
+const args = process.argv.slice(2);
+const write = args.includes('--write');
+const [command, name, ...rest] = args.filter((a) => a !== '--write');
+const named = ['create', 'update'].includes(command);
+try {
+  if (!Object.hasOwn(commands, command ?? '') || rest.length || named !== Boolean(name) || name?.startsWith('-')) fail(USAGE);
+  const entry = named ? entries().find((e) => e.name === name) ?? fail(`no entry prs/${name}.md`) : undefined;
+  commands[command](entry, write);
+} catch (e) {
+  if (!(e instanceof Failure)) throw e;
+  console.error(e.message);
+  process.exitCode = 1;
+}
