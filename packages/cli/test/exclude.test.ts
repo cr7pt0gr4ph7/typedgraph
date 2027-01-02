@@ -3,9 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { Project } from '../src/project.mjs';
+import { tg } from './support/tg.js';
 
 const annotation = `// ${'@' + 'tg:'} implements:: [[lat]]\nexport function f() {}\n`;
 const NOTE = '# T\n\nText.\n';
@@ -53,11 +53,6 @@ const code = (config: unknown) => {
   return files;
 };
 const notes = (config: unknown) => new Project(project({ notes: config })).noteFiles().sort();
-async function tg(cwd: string, ...args: string[]) {
-  let out = '';
-  const exit = await run(args, { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: false });
-  return { exit, out };
-}
 
 const SRC = ['src/a.ts', 'src/generated/b.ts', 'src/generated/keep.ts'];
 const IGNORED = ['dist/out.js', 'dist/types/t.ts'];
@@ -98,7 +93,7 @@ it('replaces the default list with one of its own', () => {
 // @lat: [[tests/exclude#Annotations in Markdown]]
 it('reads annotations in Markdown that code includes', async () => {
   const page = `# T\n\n<!-- ${'@' + 'tg:'} implements:: [[lat]] -->\n\nText.\n`;
-  const r = await tg(project({ code: { include: ['guide'], exclude: [] } }, { 'guide/a.md': page }), 'edges');
+  const r = await tg({ cwd: project({ code: { include: ['guide'], exclude: [] } }, { 'guide/a.md': page }), args: ['edges'], merged: 'stdout+stderr' });
   expect(r.out).toContain('guide/a.md');
 });
 
@@ -132,7 +127,7 @@ it('reports no lost coverage for an excluded file that was deleted', async () =>
     git('add', '-A');
     git('commit', '-qm', 'base');
     rmSync(join(dir, 'src/generated'), { recursive: true });
-    const impact = JSON.parse((await tg(dir, 'impact', '--since', 'HEAD', '--json')).out) as { lost: { file: string }[] };
+    const impact = JSON.parse((await tg({ cwd: dir, args: ['impact', '--since', 'HEAD', '--json'], merged: 'stdout+stderr' })).out) as { lost: { file: string }[] };
     expect(impact.lost.map((l) => l.file)).toEqual(lost);
   }
 });
@@ -147,9 +142,9 @@ it('reports unusable excludes and lists that they empty', async () => {
     [{ code: { useGitignore: 'no' } }, '"code.useGitignore" must be true or false'],
     [{ notes: 'docs' }, `"notes" ${list}, or an object with "include", "exclude" and "useGitignore"`],
   ] as const) {
-    const r = await tg(project(config), 'check');
-    expect(r.exit).toBe(1);
+    const r = await tg({ cwd: project(config), args: ['check'], merged: 'stdout+stderr' });
+    expect(r.code).toBe(1);
     expect(r.out).toContain(message);
   }
-  expect((await tg(project({ code: { include: ['src'], exclude: ['src'] } }), 'check')).out).toContain('"code" matches no code file that "exclude" leaves in: src');
+  expect((await tg({ cwd: project({ code: { include: ['src'], exclude: ['src'] } }), args: ['check'], merged: 'stdout+stderr' })).out).toContain('"code" matches no code file that "exclude" leaves in: src');
 });

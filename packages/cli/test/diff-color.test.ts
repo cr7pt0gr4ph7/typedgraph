@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { run } from '../src/cli.mjs';
 import { createFormatter } from '../src/colors.mjs';
 import { unifiedDiff } from '../src/diff.mjs';
 import '../src/commands/index.mjs';
 import { TEST_STYLE_OPTIONS, useTestTheme } from './support/test-theme.js';
+import { tg } from './support/tg.js';
 
 // The fixed test palette, also the default theme of the commands run here, so a change to a shipped theme does not
 // break these tests. It leaves context lines (diffUnchanged) plain.
@@ -25,12 +25,8 @@ function folder(files: Record<string, string>): string {
   return dir;
 }
 
-/** Runs tg with output that is not a terminal and FORCE_COLOR set, so color is on unless `--no-color` is passed. */
-async function tg(cwd: string, ...args: string[]) {
-  let out = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (out += t), env: { FORCE_COLOR: '1' }, interactive: false });
-  return { code, out };
-}
+/** Color is on with this, though the output is not a terminal, unless `--no-color` is passed. */
+const FORCED = { FORCE_COLOR: '1' };
 
 // node:util styleText checks vitest's own stdout, which is not a terminal, so it needs FORCE_COLOR in the process too.
 beforeEach(() => {
@@ -66,8 +62,8 @@ it('colors headers, added and removed lines and hunk breaks, and strips to the p
 // @tg: verifies:: [[openspec:tg-cli#Colored diffs#Dry runs]] {level: unit}
 it('colors the diffs of init --dry-run and migrate --dry-run, and strips to the --no-color text', async () => {
   const fresh = folder({ 'CLAUDE.md': '# Notes\n' });
-  const init = await tg(fresh, 'init', '--agent', 'claude', '--dry-run');
-  const initPlain = await tg(fresh, 'init', '--agent', 'claude', '--dry-run', '--no-color');
+  const init = await tg({ cwd: fresh, args: ['init', '--agent', 'claude', '--dry-run'], merged: 'stdout+stderr' }, { env: FORCED });
+  const initPlain = await tg({ cwd: fresh, args: ['init', '--agent', 'claude', '--dry-run', '--no-color'], merged: 'stdout+stderr' }, { env: FORCED });
   expect(init.code).toBe(0);
   expect(initPlain.out).not.toMatch(/\x1b\[/);
   expect(stripVTControlCharacters(init.out)).toBe(initPlain.out);
@@ -78,8 +74,8 @@ it('colors the diffs of init --dry-run and migrate --dry-run, and strips to the 
     'lat.md/lat.md': '# Project\n\nIndex.\n\n- [[decisions]] — decisions\n',
     'lat.md/decisions.md': '# Decisions\n\nChoices.\n\n## Tokens\n\nShort-lived, see [[decisions#Gateway]].\n\n## Gateway\n\nStateless.\n',
   });
-  const migrate = await tg(lat, 'migrate', '--dry-run');
-  const migratePlain = await tg(lat, 'migrate', '--dry-run', '--no-color');
+  const migrate = await tg({ cwd: lat, args: ['migrate', '--dry-run'], merged: 'stdout+stderr' }, { env: FORCED });
+  const migratePlain = await tg({ cwd: lat, args: ['migrate', '--dry-run', '--no-color'], merged: 'stdout+stderr' }, { env: FORCED });
   expect(migrate.code).toBe(migratePlain.code);
   expect(stripVTControlCharacters(migrate.out)).toBe(migratePlain.out);
   expect(migrate.out).toContain(header('+++ b/lat.md/decisions.md'));

@@ -4,6 +4,8 @@ type TgOptions = {
   cwd: string;
   args: string[];
   stdin?: string;
+  /** Put what it wrote to stderr in `out` too, in the order written, and leave `err` empty. */
+  merged?: 'stdout+stderr' | null;
 };
 
 /** What a run may change from the defaults: an empty environment, no terminal, no role. */
@@ -16,9 +18,9 @@ type TgResult = {
 };
 
 /** Run `tg` in this process, in `cwd`. Returns the exit code and what it wrote. */
-export async function tg({ cwd, args, stdin }: TgOptions, ctx?: TgContext): Promise<TgResult> {
+export async function tg({ cwd, args, stdin, merged }: TgOptions, ctx?: TgContext): Promise<TgResult> {
   let out = '';
   let err = '';
-  const code = await run(args, { env: {}, interactive: false, ...ctx, ...(stdin !== undefined && { stdin: () => stdin }), cwd, out: (t) => (out += t), err: (t) => (err += t) });
+  const code = await run(args, { env: {}, interactive: false, ...ctx, ...(stdin !== undefined && { stdin: () => stdin }), cwd, out: (t) => (out += t), err: (t) => (merged ? (out += t) : (err += t)) });
   return { code, out, err };
 }

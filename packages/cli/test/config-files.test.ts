@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { expandBraces } from '../src/globs.mjs';
 import { Project } from '../src/project.mjs';
+import { tg } from './support/tg.js';
 
 function write(dir: string, files: Record<string, string>): void {
   for (const [rel, text] of Object.entries(files)) {
@@ -19,12 +19,6 @@ function project(config: object, files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-config-files-'));
   write(dir, { 'lat.md/lat.md': '# Project\n\nDocs.\n', '.tg/config.json': JSON.stringify(config), ...files });
   return dir;
-}
-
-async function tg(cwd: string, ...args: string[]) {
-  let out = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: false });
-  return { code, out };
 }
 
 const TEXT = '# T\n\nText.\n';
@@ -58,10 +52,10 @@ const CODE = { 'src/a.ts': annotation('lat'), 'src/generated/b.ts': annotation('
 // @lat: [[tests/config-files#Code setting]]
 it('scans only the files that code lists', async () => {
   const dir = project({ code: ['src', '!src/generated'] }, CODE);
-  const edges = (await tg(dir, 'edges')).out;
+  const edges = (await tg({ cwd: dir, args: ['edges'], merged: 'stdout+stderr' })).out;
   expect(edges).toContain('src/a.ts');
   expect(edges).not.toMatch(/generated|setup/);
-  expect((await tg(dir, 'check')).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' })).code).toBe(0);
   const files = (config: object) => new Project(project(config, CODE)).sourceFiles().filter((f) => f in CODE).sort();
   expect(files({})).toEqual(['docs/setup.mdx', 'src/a.ts', 'src/generated/b.ts']);
   expect(files({ code: ['**/*.{ts,mdx,md}', 'docs/plain.md'] })).toEqual(['docs/setup.mdx', 'src/a.ts', 'src/generated/b.ts']);
@@ -72,10 +66,10 @@ it('scans only the files that code lists', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Code files setting#Code entries that match nothing]] {level: integration}
 // @lat: [[tests/config-files#Code findings]]
 it('reports code entries that match nothing or are no list', async () => {
-  const none = await tg(project({ code: ['source'] }, CODE), 'check');
+  const none = await tg({ cwd: project({ code: ['source'] }, CODE), args: ['check'], merged: 'stdout+stderr' });
   expect(none.code).toBe(0);
   expect(none.out).toContain('"code" matches no code file: source');
-  const broken = await tg(project({ code: 'src' }, { 'src/a.ts': annotation('lat') }), 'check');
+  const broken = await tg({ cwd: project({ code: 'src' }, { 'src/a.ts': annotation('lat') }), args: ['check'], merged: 'stdout+stderr' });
   expect(broken.code).toBe(1);
   expect(broken.out).toContain('"code" must be a list of glob strings');
 });
@@ -90,7 +84,7 @@ it('reports lost coverage only for code files', async () => {
     git('add', '-A');
     git('commit', '-qm', 'base');
     write(dir, { 'docs/setup.mdx': 'export function f() {}\n' });
-    const impact = JSON.parse((await tg(dir, 'impact', '--since', 'HEAD', '--json')).out) as { lost: { file: string }[] };
+    const impact = JSON.parse((await tg({ cwd: dir, args: ['impact', '--since', 'HEAD', '--json'], merged: 'stdout+stderr' })).out) as { lost: { file: string }[] };
     expect(impact.lost.map((l) => l.file)).toEqual(lost ? ['docs/setup.mdx'] : []);
   }
 });

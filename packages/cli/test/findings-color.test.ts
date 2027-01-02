@@ -7,6 +7,7 @@ import { run } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
+import { tg } from './support/tg.js';
 
 const SGR = /\x1b\[[0-9;]*m/;
 
@@ -46,17 +47,13 @@ function folder(files: Record<string, string>): string {
   return dir;
 }
 
-/** Runs tg with output that is not a terminal and FORCE_COLOR set, so color is on unless `--no-color` is passed. */
-async function tg(cwd: string, ...args: string[]) {
-  let out = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (out += t), env: { FORCE_COLOR: '1' }, interactive: false });
-  return { code, out };
-}
+/** Color is on with this, though the output is not a terminal, unless `--no-color` is passed. */
+const FORCED = { FORCE_COLOR: '1' };
 
 /** The colored and the plain output of the same command, checking that stripping the colors gives the plain text. */
 async function both(cwd: string, ...args: string[]) {
-  const colored = await tg(cwd, ...args);
-  const plain = await tg(cwd, ...args, '--no-color');
+  const colored = await tg({ cwd, args, merged: 'stdout+stderr' }, { env: FORCED });
+  const plain = await tg({ cwd, args: [...args, '--no-color'], merged: 'stdout+stderr' }, { env: FORCED });
   expect(plain.out).not.toMatch(SGR);
   expect(colored.out).toMatch(SGR);
   expect(stripVTControlCharacters(colored.out)).toBe(plain.out);
@@ -94,7 +91,7 @@ it('colors locations, edge, type and property names, values and the count of ont
   expect(r.out).toContain(`'${F.edgeTypeRef('constrains')}' property '${F.propertyName('strength')}' is ${F.propertyValue('medium')}; allowed: ${F.propertyValue('must')}, ${F.propertyValue('should')}`);
   expect(r.out).toContain(`${F.error('4 findings.')} ${F.instructions('Run tg ontology to see the declared types and edges.')}`);
   // JSON keeps its shape: plain messages, no styled parts.
-  const json = JSON.parse((await tg(dir, 'ontology', 'check', '--json')).out) as { findings: Record<string, unknown>[] };
+  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' }, { env: FORCED })).out) as { findings: Record<string, unknown>[] };
   expect(json.findings.every((f) => !('messageParts' in f) && typeof f.message === 'string')).toBe(true);
 });
 
@@ -131,7 +128,7 @@ it('colors severities, codes, the names in messages and the summary of validate'
   expect(r.out).toContain(`Type '${F.nodeTypeRef('Robot')}': \`is\` names '${F.nodeTypeRef('Machine')}', which is not a declared type; ignored`);
   expect(r.out).toContain(F.error('2 errors and 4 warnings in 5 notes.'));
   // JSON keeps its shape: plain messages, no styled parts.
-  const json = JSON.parse((await tg(dir, 'validate', '--json')).out) as { findings: Record<string, unknown>[] };
+  const json = JSON.parse((await tg({ cwd: dir, args: ['validate', '--json'], merged: 'stdout+stderr' }, { env: FORCED })).out) as { findings: Record<string, unknown>[] };
   expect(json.findings.every((f) => !('messageParts' in f) && typeof f.message === 'string')).toBe(true);
 });
 

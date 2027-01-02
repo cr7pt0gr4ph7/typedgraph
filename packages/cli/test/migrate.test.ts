@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 // Split so tg check on this repository does not read fixtures as annotations.
 const LAT = '@' + 'lat:';
@@ -32,16 +32,9 @@ function latProject(files: Record<string, string>, commit = true): string {
   return dir;
 }
 
-async function tg(cwd: string, args: string[]) {
-  let out = '';
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: false, stdin: () => '' };
-  const code = await run(args, io);
-  return { code, out };
-}
-
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 const plan = async (dir: string, ...extra: string[]) =>
-  JSON.parse((await tg(dir, ['migrate', '--dry-run', '--json', '--no-setup', ...extra])).out) as {
+  JSON.parse((await tg({ cwd: dir, args: ['migrate', '--dry-run', '--json', '--no-setup', ...extra], merged: 'stdout+stderr' })).out) as {
     typed: { file: string; type: string }[];
     edges: { type: string; target: string; props: Record<string, string> }[];
     upgraded: { file: string; type: string }[];
@@ -61,7 +54,7 @@ const withDecisions = (body: string) => ({ ...BASE, 'lat.md/decisions.md': `# De
 it('prints a diff and changes nothing with --dry-run', async () => {
   const dir = latProject(withDecisions('Tokens are short because of [[constraints#Session limit]].'));
   const before = read(dir, 'lat.md/decisions.md');
-  const r = await tg(dir, ['migrate', '--dry-run']);
+  const r = await tg({ cwd: dir, args: ['migrate', '--dry-run'], merged: 'stdout+stderr' });
   expect(r.out).toContain('+++ b/lat.md/decisions.md');
   expect(r.out).toContain('Dry run:');
   expect(read(dir, 'lat.md/decisions.md')).toBe(before);
@@ -73,12 +66,12 @@ it('prints a diff and changes nothing with --dry-run', async () => {
 // @tg: verifies:: [[openspec:tg-migrate#Migrate command#Idempotent]]
 it('changes nothing on a second run, and the migrated project checks clean', async () => {
   const dir = latProject(withDecisions('Tokens are short because of [[constraints#Session limit]].'));
-  expect((await tg(dir, ['migrate'])).code).toBe(0);
-  expect((await tg(dir, ['check'])).out).toContain('All checks passed');
-  expect((await tg(dir, ['ontology', 'check'])).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['migrate'], merged: 'stdout+stderr' })).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' })).out).toContain('All checks passed');
+  expect((await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' })).code).toBe(0);
   git(dir, 'add', '-A');
   git(dir, 'commit', '-qm', 'migrated');
-  expect((await tg(dir, ['migrate'])).out).toContain('Nothing to migrate');
+  expect((await tg({ cwd: dir, args: ['migrate'], merged: 'stdout+stderr' })).out).toContain('Nothing to migrate');
 });
 
 // @tg: verifies:: [[tests/tg-migrate#Migrate command#Project named with --dir]] {level: unit}
@@ -88,10 +81,10 @@ it('migrates the project --dir names, not the one in the current directory', asy
   const here = latProject(BASE);
   const other = latProject(BASE);
   const third = latProject(BASE);
-  expect((await tg(here, ['migrate', '--no-setup', '--dir', other])).code).toBe(0);
+  expect((await tg({ cwd: here, args: ['migrate', '--no-setup', '--dir', other], merged: 'stdout+stderr' })).code).toBe(0);
   expect(read(other, 'lat.md/glossary.md')).toContain('type: Concept');
   expect(read(here, 'lat.md/glossary.md')).toBe(BASE['lat.md/glossary.md']);
-  expect((await tg(here, ['migrate', third, '--no-setup', '--dir', here])).code).toBe(0);
+  expect((await tg({ cwd: here, args: ['migrate', third, '--no-setup', '--dir', here], merged: 'stdout+stderr' })).code).toBe(0);
   expect(read(third, 'lat.md/glossary.md')).toContain('type: Concept');
   expect(read(here, 'lat.md/glossary.md')).toBe(BASE['lat.md/glossary.md']);
 });
@@ -115,7 +108,7 @@ it('types files by their path and requirement content, never index files', async
     'lat.md/requirements.md': 'Requirement',
     'lat.md/tests/auth.md': 'Scenario',
   });
-  await tg(dir, ['migrate', '--no-setup']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup'], merged: 'stdout+stderr' });
   expect(read(dir, 'lat.md/decisions.md').startsWith('---\ntype: Decision\n---\n# Decisions\n')).toBe(true);
   expect(read(dir, 'lat.md/lat.md').startsWith('# Lat')).toBe(true);
 });
@@ -133,7 +126,7 @@ it('keeps an existing type', async () => {
 // @tg: verifies:: [[openspec:tg-migrate#Link typing#Cued relation]]
 it('writes a cued relation as a typed edge line and keeps the prose link', async () => {
   const dir = latProject(withDecisions('Tokens are short because of [[constraints#Session limit]].'));
-  await tg(dir, ['migrate', '--no-setup', '--no-since']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup', '--no-since'], merged: 'stdout+stderr' });
   const text = read(dir, 'lat.md/decisions.md');
   expect(text).toContain('Tokens are short because of [[constraints#Session limit]].\n\n- motivated_by:: [[constraints#Session limit]]\n\n## Long sessions');
 });
@@ -182,7 +175,7 @@ it('adds strength from the sentence and since from git', async () => {
   // The bundled constrains edge declares strength but not since; motivated_by declares since.
   expect(p.edges.find((e) => e.type === 'constrains')!.props).toEqual({ strength: 'must' });
   expect(p.edges.find((e) => e.type === 'motivated_by')!.props.since).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  await tg(dir, ['migrate', '--no-setup', '--no-since']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup', '--no-since'], merged: 'stdout+stderr' });
   expect(read(dir, 'lat.md/constraints.md')).toContain('- constrains:: [[requirements#Token expiry]] {strength: must}');
 });
 
@@ -209,12 +202,12 @@ it('upgrades @lat comments to implements and verifies by the target type', async
     'src/token.ts': `// ${LAT} [[requirements#Token expiry]]\nexport function refresh() {}\n\n  # ${LAT} [[glossary#Session]]\nexport function session() {}\n`,
     'test/e2e/token.test.ts': `// ${LAT} [[tests/auth#Expired]]\nit('rejects', () => {});\n`,
   });
-  await tg(dir, ['migrate', '--no-setup']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup'], merged: 'stdout+stderr' });
   const src = read(dir, 'src/token.ts');
   expect(src).toMatch(new RegExp(`^// ${TG} implements:: \\[\\[requirements#Token expiry\\]\\] \\{since: "\\d{4}-\\d{2}-\\d{2}"\\}\n`));
   expect(src).toContain(`  # ${LAT} [[glossary#Session]]`);
   expect(read(dir, 'test/e2e/token.test.ts')).toMatch(new RegExp(`^// ${TG} verifies:: \\[\\[tests/auth#Expired\\]\\] \\{since: "[\\d-]+", level: e2e\\}`));
-  expect((await tg(dir, ['check'])).out).toContain('All checks passed');
+  expect((await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' })).out).toContain('All checks passed');
 });
 
 // @tg: verifies:: [[tests/tg-migrate#Code reference upgrade#Keep lat]] {since: "2026-10-14", level: unit}
@@ -222,11 +215,11 @@ it('upgrades @lat comments to implements and verifies by the target type', async
 // @tg: verifies:: [[openspec:tg-migrate#Code reference upgrade#Keep lat]]
 it('keeps the @lat line with --keep-lat', async () => {
   const dir = latProject({ ...BASE, 'src/token.ts': `// ${LAT} [[requirements#Token expiry]]\nexport function refresh() {}\n` });
-  await tg(dir, ['migrate', '--no-setup', '--no-since', '--keep-lat']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup', '--no-since', '--keep-lat'], merged: 'stdout+stderr' });
   git(dir, 'add', '-A');
   git(dir, 'commit', '-qm', 'migrated');
   // A second run must not add the typed line again.
-  await tg(dir, ['migrate', '--no-setup', '--no-since', '--keep-lat']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup', '--no-since', '--keep-lat'], merged: 'stdout+stderr' });
   expect(read(dir, 'src/token.ts')).toBe(`// ${TG} implements:: [[requirements#Token expiry]]\n// ${LAT} [[requirements#Token expiry]]\nexport function refresh() {}\n`);
 });
 
@@ -235,7 +228,7 @@ it('keeps the @lat line with --keep-lat', async () => {
 // @tg: verifies:: [[openspec:tg-migrate#Setup swap#lat block replaced]]
 it('replaces the lat agent block and adds the tg setup', async () => {
   const dir = latProject({ ...BASE, 'CLAUDE.md': '# Notes\n\nKeep me.\n\n%% lat:begin %%\nold\n%% lat:end %%\n' });
-  await tg(dir, ['migrate']);
+  await tg({ cwd: dir, args: ['migrate'], merged: 'stdout+stderr' });
   const claude = read(dir, 'CLAUDE.md');
   expect(claude).toContain('%% tg:begin %%');
   expect(claude).not.toContain('%% lat:begin %%');
@@ -250,11 +243,11 @@ it('replaces the lat agent block and adds the tg setup', async () => {
 it('refuses files with uncommitted changes unless --force', async () => {
   const dir = latProject(withDecisions('Tokens are short because of [[constraints#Session limit]].'));
   writeFileSync(join(dir, 'lat.md/decisions.md'), `${read(dir, 'lat.md/decisions.md')}\nMore.\n`);
-  const r = await tg(dir, ['migrate', '--no-setup']);
+  const r = await tg({ cwd: dir, args: ['migrate', '--no-setup'], merged: 'stdout+stderr' });
   expect(r.code).toBe(2);
   expect(r.out).toContain('lat.md/decisions.md');
   expect(read(dir, 'lat.md/decisions.md')).not.toContain('type: Decision');
-  expect((await tg(dir, ['migrate', '--no-setup', '--force'])).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['migrate', '--no-setup', '--force'], merged: 'stdout+stderr' })).code).toBe(0);
   expect(read(dir, 'lat.md/decisions.md')).toContain('type: Decision');
 });
 
@@ -266,7 +259,7 @@ it('reports typed files, edges, upgrades and unresolved links as JSON', async ()
   const p = await plan(dir);
   expect(Object.keys(p)).toEqual(expect.arrayContaining(['typed', 'edges', 'upgraded', 'unresolved']));
   expect(Object.keys(p.unresolved[0]!).sort()).toEqual(['candidates', 'file', 'line', 'reason', 'section', 'target', 'text']);
-  expect((await tg(dir, ['migrate', '--dry-run'])).out).toContain('Left 1 link plain (no cue 1)');
+  expect((await tg({ cwd: dir, args: ['migrate', '--dry-run'], merged: 'stdout+stderr' })).out).toContain('Left 1 link plain (no cue 1)');
 });
 
 // @tg: verifies:: [[tests/tg-migrate#Link typing#Words, not substrings]] {since: "2026-10-14", level: unit}
@@ -287,7 +280,7 @@ it('matches cue words as words and keeps link targets whole', async () => {
 
 it('adds a type to CRLF frontmatter without a second block', async () => {
   const dir = latProject({ ...BASE, 'lat.md/decisions.md': '---\r\nowner: ops\r\n---\r\n# Decisions\r\n\r\nChoices.\r\n' });
-  await tg(dir, ['migrate', '--no-setup']);
+  await tg({ cwd: dir, args: ['migrate', '--no-setup'], merged: 'stdout+stderr' });
   expect(read(dir, 'lat.md/decisions.md')).toBe('---\r\ntype: Decision\r\nowner: ops\r\n---\r\n# Decisions\r\n\r\nChoices.\r\n');
 });
 
@@ -300,7 +293,7 @@ it('refuses to write through a symlink that leads outside the project, even with
   const dir = latProject(BASE, false);
   symlinkSync(outside, join(dir, 'lat.md/shared'));
   const before = read(outside, 'decisions.md');
-  const r = await tg(dir, ['migrate', '--no-setup', '--force']);
+  const r = await tg({ cwd: dir, args: ['migrate', '--no-setup', '--force'], merged: 'stdout+stderr' });
   expect(r.code).toBe(2);
   expect(r.out).toContain('refuses to write through symlinks');
   expect(r.out).toContain('lat.md/shared/decisions.md');

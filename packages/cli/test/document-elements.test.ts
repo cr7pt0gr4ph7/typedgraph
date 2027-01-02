@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 function project(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-elements-'));
@@ -12,13 +12,6 @@ function project(files: Record<string, string>): string {
     writeFileSync(join(dir, rel), text);
   }
   return dir;
-}
-
-async function tg(cwd: string, args: string[]) {
-  let out = '';
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: false, stdin: () => '' };
-  const code = await run(args, io);
-  return { code, out };
 }
 
 // Split so the repository's own scan does not read the fixtures as annotations.
@@ -70,12 +63,12 @@ const FILES = {
 // @tg: verifies:: [[openspec:document-elements#Ontology listing explains documents#Listing shows elements]] {level: integration}
 it('lists descriptions, elements and sections, and includes them in JSON', async () => {
   const dir = project(FILES);
-  const r = await tg(dir, ['ontology']);
+  const r = await tg({ cwd: dir, args: ['ontology'], merged: 'stdout+stderr' });
   expect(r.out).toContain('  Decision  (Types/types.md)\n    A choice that was made.');
   expect(r.out).toContain('      <option> — An option that was considered.\n        attributes:\n          outcome (text, chosen|rejected)');
   expect(r.out).toContain('      <when_to_use>  (required) — When an agent should load the skill.\n        elements:\n          <trigger>  (at most one) — The words that load it.');
   expect(r.out).toContain('motivated_by: Decision → Constraint  (Types/types.md)\n    The reason behind a decision.');
-  const json = JSON.parse((await tg(dir, ['ontology', '--json'])).out) as { types: { type: string; description: string | null; elements: { tag: string }[] }[] };
+  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { types: { type: string; description: string | null; elements: { tag: string }[] }[] };
   const decision = json.types.find((t) => t.type === 'Decision')!;
   expect(decision.description).toBe('A choice that was made.');
   expect(decision.elements.map((e) => e.tag)).toEqual(['option']);
@@ -85,15 +78,15 @@ it('lists descriptions, elements and sections, and includes them in JSON', async
 // @tg: verifies:: [[openspec:document-elements#Addressing by id#Element in an ADR]] {level: integration}
 it('checks element links from code and reaches element nodes in cypher', async () => {
   const dir = project(FILES);
-  const c = await tg(dir, ['check']);
+  const c = await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' });
   expect(c.out).toContain('All checks passed');
-  const q = await tg(dir, ['cypher', '--json', 'MATCH (c:CodeSymbol)-[:implements]->(e:Element) RETURN c.symbol, e.element ORDER BY c.symbol']);
+  const q = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (c:CodeSymbol)-[:implements]->(e:Element) RETURN c.symbol, e.element ORDER BY c.symbol'], merged: 'stdout+stderr' });
   expect((JSON.parse(q.out) as { rows: unknown[][] }).rows).toEqual([
     ['cache', 'lat.md/decisions#^redis'],
     ['store', 'adr:0003#^mysql'],
   ]);
   const broken = project({ ...FILES, 'src/store.ts': `// ${TG} implements:: [[adr:3#^mysq]]\nexport function store() {}\n` });
-  const b = await tg(broken, ['check']);
+  const b = await tg({ cwd: broken, args: ['check'], merged: 'stdout+stderr' });
   expect(b.code).toBe(1);
   expect(b.out).toContain('no element "mysq" in adr:3');
 });
@@ -101,7 +94,7 @@ it('checks element links from code and reaches element nodes in cypher', async (
 // @lat: [[tests/document-elements#CLI#Ontology check reports documents]]
 it('reports document findings in tg ontology check', async () => {
   const dir = project(FILES);
-  const r = await tg(dir, ['ontology', 'check']);
+  const r = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(r.code).toBe(1);
   expect(r.out).toContain("lat.md/decisions.md:12: <option> attribute 'outcome' is 'maybe'; allowed: chosen, rejected");
   expect(r.out).toContain("lat.md/skills.md:8: 'Review' (Skill) has no <when_to_use>: When an agent should load the skill.");
@@ -112,7 +105,7 @@ it('reports document findings in tg ontology check', async () => {
 // @lat: [[tests/document-elements#CLI#Validate checks typed notes]]
 it('checks typed vault notes in tg validate', async () => {
   const dir = project({ 'Types/types.md': TYPES, 'Skills/Review.md': '---\ntype: Skill\n---\n# Review\n\nNo trigger.\n' });
-  const r = await tg(dir, ['validate', '--json']);
+  const r = await tg({ cwd: dir, args: ['validate', '--json'], merged: 'stdout+stderr' });
   const findings = (JSON.parse(r.out) as { findings: { code: string; path: string }[] }).findings;
   expect(findings.map((f) => [f.code, f.path])).toEqual([['missing-element', 'Skills/Review.md']]);
 });
@@ -121,8 +114,8 @@ it('checks typed vault notes in tg validate', async () => {
 // @tg: verifies:: [[openspec:document-elements#Code ontology describes itself#Descriptions installed]] {level: integration}
 it('installs a code ontology that describes every type and edge type', async () => {
   const dir = project({ 'lat.md/lat.md': '# Docs\n\nIndex.\n' });
-  await tg(dir, ['init', '--write', '--spec', 'adr']);
-  const json = JSON.parse((await tg(dir, ['ontology', '--json'])).out) as {
+  await tg({ cwd: dir, args: ['init', '--write', '--spec', 'adr'], merged: 'stdout+stderr' });
+  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as {
     types: { type: string; description: string | null; elements: { tag: string }[]; sections: { heading: string }[] }[];
     edgeTypes: { type: string; description: string | null }[];
     diagnostics: unknown[];
@@ -132,7 +125,7 @@ it('installs a code ontology that describes every type and edge type', async () 
   expect(json.edgeTypes.filter((e) => !e.description).map((e) => e.type)).toEqual([]);
   expect(json.types.find((t) => t.type === 'Decision')!.elements.map((e) => e.tag)).toEqual(['option', 'consequence']);
   expect(json.types.find((t) => t.type === 'ADR')!.sections.map((s) => s.heading)).toContain('Considered Options');
-  const check = await tg(dir, ['ontology', 'check']);
+  const check = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(check.code).toBe(0);
 });
 
@@ -140,7 +133,7 @@ it('installs a code ontology that describes every type and edge type', async () 
 // @tg: verifies:: [[openspec:document-elements#Addressing by id#Look up an element]] {level: integration}
 it('finds an element by its id in locate, section, refs and expand', async () => {
   const dir = project({ ...FILES, 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']}\n## Storage\n\nSee [[decisions#^redis]].\n` });
-  const json = async (...args: string[]) => JSON.parse((await tg(dir, [...args, '--json'])).out);
+  const json = async (...args: string[]) => JSON.parse((await tg({ cwd: dir, args: [...args, '--json'], merged: 'stdout+stderr' })).out);
   const holder = 'lat.md/decisions#Decisions#Tokens';
   expect(await json('locate', 'decisions#^redis')).toMatchObject([{ id: holder, reason: 'holds <option id="redis"> at line 12' }]);
   const shown = { id: holder, referencedBy: ['* [[lat.md/constraints#Constraints#Storage]] — See [[decisions#^redis]].'], referencedByCode: [{ file: 'src/store.ts', line: 3 }] };
@@ -152,5 +145,5 @@ it('finds an element by its id in locate, section, refs and expand', async () =>
     expect(await json('refs', query)).toMatchObject({ id, sections: ['lat.md/constraints#Constraints#Storage'], code: [{ file: 'src/store.ts', line: 3 }] });
   }
   expect(await json('expand', 'see [[decisions#^redis]]')).toMatchObject({ text: 'see [[lat.md/decisions#^redis]]', refs: [{ location: 'lat.md/decisions.md:12-18' }] });
-  for (const cmd of ['locate', 'section', 'refs']) expect((await tg(dir, [cmd, 'decisions#^nope'])).code, cmd).toBe(1);
+  for (const cmd of ['locate', 'section', 'refs']) expect((await tg({ cwd: dir, args: [cmd, 'decisions#^nope'], merged: 'stdout+stderr' })).code, cmd).toBe(1);
 });
