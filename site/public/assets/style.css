@@ -414,7 +414,7 @@ h2 {
 /* ---- docs ---- */
 .docs {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   gap: 40px;
   padding-top: 36px;
   padding-bottom: 70px;
