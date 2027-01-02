@@ -7,10 +7,8 @@ import { teamAgent, withMcp } from '../src/commands/init.mjs';
 import { writeSchema, type WriteResult } from '../src/write.mjs';
 import { folder, read, write } from './support/folder.js';
 import { mcpClient } from './support/mcp.js';
+import { bundled } from './support/repo.js';
 import { tg } from './support/tg.js';
-
-const ONTOLOGY = join(__dirname, '../templates/ontology');
-const bundled = (name: string) => read(ONTOLOGY, name).replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
 
 async function json(cwd: string, ...args: string[]): Promise<{ code: number; r: WriteResult }> {
   const x = await tg({ cwd, args: [...args, '--json'] });

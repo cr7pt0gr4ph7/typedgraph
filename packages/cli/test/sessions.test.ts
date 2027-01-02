@@ -10,6 +10,7 @@ import { AGENTS } from '../src/commands/agents.mjs';
 import { folder, read } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
+import { REPO } from './support/repo.js';
 import { tg, tgJson } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
@@ -526,7 +527,7 @@ describe('tg sessions', () => {
     const { root, env } = setup();
     mkdirSync(join(root, 'Types'), { recursive: true });
     writeFileSync(join(root, 'Types/session-types.md'), (await tg({ cwd: root, args: ['gen', 'session-types.md'] }, { env })).out);
-    cpSync(join(import.meta.dirname, '../../../Types/spec-types.md'), join(root, 'Types/spec-types.md'));
+    cpSync(join(REPO, 'Types/spec-types.md'), join(root, 'Types/spec-types.md'));
     const r = await tg({ cwd: root, args: ['validate', '--schema-only', '--format', 'json'] }, { env });
     const errors = (JSON.parse(r.out) as { findings: { code: string; severity: string; message: string }[] }).findings.filter((f) => f.severity === 'error');
     expect(errors).toEqual([]);

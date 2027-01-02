@@ -1,16 +1,10 @@
-import { join } from 'node:path';
 import { parseEdges } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
+import { bundled } from './support/repo.js';
 import { tg, tgJson } from './support/tg.js';
-
-const ONTOLOGY = join(__dirname, '../templates/ontology');
-const bundled = (name: string) => read(ONTOLOGY, name).replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
-
-
-
 
 const SERVER = `export class App {
   /** Start listening. */

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runAction } from '../../../action/check/action.mjs';
 import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchName, MARKER, planComment, pullRequestOf, upsertComment, verdict } from '../../../action/check/lib.mjs';
@@ -8,13 +8,13 @@ import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read, write } from './support/folder.js';
 import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
+import { REPO } from './support/repo.js';
 import { tg } from './support/tg.js';
 
-const ROOT = join(import.meta.dirname, '..', '..', '..');
-const ACTION_YML = read(ROOT, 'action/check/action.yml');
-const TEMPLATE = read(ROOT, 'packages/cli/templates/integrations/github-action.md');
-const DOGFOOD = read(ROOT, '.github/workflows/typed-graph.yml');
-const VERSION = JSON.parse(read(ROOT, 'packages/cli/package.json')).version as string;
+const ACTION_YML = read(REPO, 'action/check/action.yml');
+const TEMPLATE = read(REPO, 'packages/cli/templates/integrations/github-action.md');
+const DOGFOOD = read(REPO, '.github/workflows/typed-graph.yml');
+const VERSION = JSON.parse(read(REPO, 'packages/cli/package.json')).version as string;
 
 const DECISIONS = `---
 type: Decision

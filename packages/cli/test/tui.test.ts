@@ -7,6 +7,7 @@ import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { checklist, select } from '../src/tui.mjs';
 import { folder } from './support/folder.js';
+import { REPO } from './support/repo.js';
 
 /** SGR sequences: colors and text styles, as opposed to cursor movement. */
 const SGR = /\x1b\[[0-9;]*m/;
@@ -164,8 +165,7 @@ it('turns color off when NO_COLOR is empty', async () => {
 
 // @lat: [[tests/cli-core#Color opt-out#Picker frame in the color preview]]
 it.skipIf(!process.allowedNodeEnvironmentFlags.has('--experimental-strip-types'))('draws the checklist frame of the color preview page', () => {
-  const root = join(import.meta.dirname, '..', '..', '..');
-  const args = ['--experimental-strip-types', '--no-warnings', join(root, 'scripts/color-preview/picker.mjs'), join(root, 'packages/cli/src/tui.mts')];
+  const args = ['--experimental-strip-types', '--no-warnings', join(REPO, 'scripts/color-preview/picker.mjs'), join(REPO, 'packages/cli/src/tui.mts')];
   const r = spawnSync(process.execPath, args, { encoding: 'utf8' });
   expect(r.stderr).toBe('');
   expect(r.status).toBe(0);

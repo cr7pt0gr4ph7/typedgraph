@@ -6,11 +6,12 @@ import '../src/commands/index.mjs';
 import { enrichOntology } from '../src/commands/upgrade.mjs';
 import { isNewer } from '../src/update.mjs';
 import { folder, read } from './support/folder.js';
+import { bundled } from './support/repo.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 /** The bundled ontology as an older tg wrote it: TGS 0.1, with no descriptions, elements or sections. */
 function olderOntology(): string {
-  const text = read(__dirname, '../templates/ontology/code-types.md').replaceAll('{{schema-folder}}', 'Types/').replaceAll('{{templates-folder}}', 'Templates/');
+  const text = bundled('code-types.md');
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text)!;
   const doc = parseDocument(m[1]!);
   visit(doc, {

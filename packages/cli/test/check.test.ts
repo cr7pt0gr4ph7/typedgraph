@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { latCheck } from './support/lat.js';
+import { REPO } from './support/repo.js';
 import { FORCED, useForcedColor, useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
@@ -19,7 +20,6 @@ vi.mock('node:fs', async (original) => {
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const SEEDED = join(FIXTURES, 'seeded');
 const UPSTREAM = join(FIXTURES, 'upstream-lat-md');
-const REPO = join(import.meta.dirname, '..', '..', '..');
 
 // @tg: verifies:: [[tests/tg-check#Locate and section#Fuzzy locate]] {since: "2026-10-04", level: unit}
 // @lat: [[tests/tg-check#Locate and section#Fuzzy locate]]
