@@ -67,8 +67,14 @@ The tests run the copy `npm install` puts in `node_modules` (`packages/cli/test/
 CLI tests use the helpers in `packages/cli/test/support/`. When none fits, extend one or add a new one there; a test file never rolls its own version of what they do.
 
 - [[packages/cli/test/support/tg.ts#tg]] runs a command in-process and returns its exit code and output. Its second argument sets the environment, terminal or role of the run.
-- [[packages/cli/test/support/folder.ts#folder]] makes a temporary folder with the given files, and [[packages/cli/test/support/folder.ts#write]] adds files to an existing one.
+- [[packages/cli/test/support/tg.ts#tgJson]] runs a command with `--json` and returns the parsed result, and [[packages/cli/test/support/tg.ts#rows]] the rows of a Cypher query. Both fail on an unexpected exit code or anything on stderr; a command meant to exit with findings passes `code: 1`.
+- [[packages/cli/test/support/mcp.ts#mcpClient]] connects a client to the MCP server of a project in memory, and [[packages/cli/test/support/mcp.ts#connectClient]] to a server the test made itself.
+- [[packages/cli/test/support/folder.ts#folder]] makes a temporary folder with the given files and removes it after the tests of the file; [[packages/cli/test/support/folder.ts#removeAfterTests]] does that for a folder made another way.
+- [[packages/cli/test/support/folder.ts#write]], [[packages/cli/test/support/folder.ts#read]] and [[packages/cli/test/support/folder.ts#edit]] add, read and change files in a folder. `edit` throws when the text to replace is missing, so it cannot silently do nothing.
 - [[packages/cli/test/support/git.ts#git]] and [[packages/cli/test/support/git.ts#gitOut]] run git; [[packages/cli/test/support/git.ts#initRepo]], [[packages/cli/test/support/git.ts#commit]] and [[packages/cli/test/support/git.ts#shallowClone]] set up repositories.
+- [[packages/cli/test/support/annotations.ts#TG]] and [[packages/cli/test/support/annotations.ts#LAT]] are the annotation markers for code in fixtures, spelled so that `tg check` does not read them as annotations of the test itself.
+- [[packages/cli/test/support/test-theme.ts#useTestTheme]] sets a fixed theme; [[packages/cli/test/support/test-theme.ts#useForcedColor]] turns color on for a file or block, [[packages/cli/test/support/test-theme.ts#forceColor]] for one test, and [[packages/cli/test/support/test-theme.ts#FORCED]] for a command.
+- [[packages/cli/test/support/repo.ts#REPO]] is the root of this repository, and [[packages/cli/test/support/repo.ts#bundled]] reads a schema note of the bundled ontology as `tg init` writes it.
 
 A new case becomes an optional parameter of the helper, as `merged` of `tg` and `date` of `commit` did, or a new helper beside it. A local function is fine when it only wraps a shared one with what its file needs, such as a `project` that passes its starting files to `folder`. Before this, dozens of test files carried their own copies, which had drifted apart in small ways such as the identity they commit with.
 
