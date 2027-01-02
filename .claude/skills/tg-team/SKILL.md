@@ -17,7 +17,7 @@ If they are missing and the person wants a team map, ask first, then:
 
 1. `tg gen team-types.md > Types/team-types.md`: the team ontology. The project owns it from then on, so adapt the edges to how this team works.
 2. Create `lat.md/people.md` (`type: Member`), `lat.md/teams.md` (`type: Team`) and `lat.md/agents.md` (`type: TeamAgent`), each with a leading paragraph, and list them in the `lat.md` index.
-3. Add a section for each person, titled with the name people use. Its first sentence gives their handle and role: `@alice, tech lead for payments; owns the retry policy.`
+3. Add a section for each person, titled with the name people use. Its first sentence gives their handle and role: `@alice, tech lead for payments; owns the retry policy.` The handle is their login on the code host: `tg review` checks that a `decided_by` added in a pull request names someone who approved it, by the first `@login` of that sentence.
 4. Let people write their own `knows_about` edges. Don't guess what someone knows from `git blame`. Suggest it and let them confirm.
 5. `tg check`, `lat check` and `tg ontology check` until all three pass.
 
@@ -71,8 +71,9 @@ Tell the person who owns each decision or requirement the change touches.
 
 When you draft a decision:
 
-- Write it with `proposed_by:: [[agents#<your agent section>]] {session: "<pull request or session link>"}`.
-- Never write `decided_by` pointing at an agent. The ontology only allows a `Member`, and `tg ontology check` reports anything else.
+- Write it with `proposed_by:: [[agents#<your agent section>]] {session: "<pull request or session link>"}`. Through MCP, `tg_record` adds the `proposed_by` line itself when `tg mcp` runs with `--proposed-by` (which `tg init` sets when there is one `TeamAgent`); dry run first, then call again with `apply: true` and the base hash.
+- When the decision came out of an agent session, put the session anchor on the edge, `proposed_by:: [[agents#Claude]] {session: "session:claude/5f1c2a9e#e3"}`, and cite the turn itself in the section's evidence block (`evidenced_by:: [[session:…#t42]] {quote: "…"}`), so a reviewer can read what was said.
+- Never write `decided_by` pointing at an agent. The ontology only allows a `Member`, and `tg ontology check` reports anything else. The `tg_record` and `tg_link` tools refuse `decided_by` outright.
 - Leave `decided_by` for the person you act for. When they accept, they add `decided_by:: [[people#<name>]] {role: driver, date: <date>, assisted_by: "<agent>"}`. `assisted_by` is disclosure as data: routine, not a confession. Add `role: consulted` lines for the colleagues they asked.
 
 Decisions an agent proposed that no person has decided yet:
