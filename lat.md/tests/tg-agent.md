@@ -81,6 +81,10 @@ A prompt that starts with `-`, `--watch` or `--help` has its `[[refs]]` expanded
 
 A hook event followed by a word it does not declare is handled as without it and exits 0, where other commands exit 2.
 
+### Stop hook in a monorepo
+
+In a project that is a subfolder of a git repository the stop hook counts docs changes as docs and ignores code changed in a sibling folder, but still asks for docs when only the project's code changed.
+
 ### Cursor init
 
 `tg init --agent cursor --write` writes `.cursor/rules/tg.mdc` and the tg skills under `.cursor/skills/`, and no Cursor hook configuration; `tg hook cursor stop` is for manual hook setup.

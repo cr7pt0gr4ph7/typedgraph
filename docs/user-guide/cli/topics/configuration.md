@@ -13,6 +13,7 @@ tg help config-file
 {
   "schemaFolder": "Ontology",
   "notes": ["manuscript", "!manuscript/drafts"],
+  "code": ["src", "test"],
   "sync": { "inverseEdges": { "placement": "end" } },
   "roles": {
     "reviewer": { "purpose": "Review designs", "select": ["MATCH (d:Decision) RETURN d"] }

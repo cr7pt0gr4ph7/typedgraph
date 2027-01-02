@@ -435,7 +435,7 @@ A path with `..` or a URL scheme stays plain text. `@` is escaped as well, in th
 
 `tg impact` maps named code or a git diff to the intent that depends on it: requirements, decisions, constraints, scenarios with their tests, and docs. It also lists the coverage a diff removes.
 
-`computeImpact` in `packages/cli/src/impact.mts` takes targets (`path`, `path#symbol`, or a lat.md or spec file meaning its sections or requirements), `--since <ref>` or `--staged`. A diff splits into code units (the innermost declaration around each changed line, or the file) and changed intent (the innermost lat.md section and the spec requirement around each changed line). For a unit it lists what it `implements` or `verifies` with their scenarios, tests and explaining sections, the `constrains` edges reaching it or those targets, and `contradicts` edges both ways. For changed intent it lists the code implementing and verifying it. Lost coverage compares the annotations of the changed files at the base with the working tree; `nowUncovered` marks a target with no implementer or test left. `--tests` prints the verifying test files only. The JSON (`impactSchema`, `version: 1`) is also the `outputSchema` of the `tg_impact` MCP tool, whose `structuredContent` is that JSON. The walk runs on `intentGraph` in `packages/cli/src/intent.mts`, the graph `tg cypher --code annotated` queries, which `tg context` and `tg drift` reuse.
+`computeImpact` in `packages/cli/src/impact.mts` takes targets (`path`, a folder meaning the annotated files and docs below it, `path#symbol`, a lat.md section or spec requirement, or a lat.md or spec file meaning its sections or requirements), `--since <ref>` or `--staged`. A diff splits into code units (the innermost declaration around each changed line, or the file) and changed intent (the innermost lat.md section and the spec requirement around each changed line). For a unit it lists what it `implements` or `verifies` with their scenarios, tests and explaining sections, the `constrains` edges reaching it or those targets, and `contradicts` edges both ways. For changed intent it lists the code implementing and verifying it. Lost coverage compares the annotations of the changed files at the base with the working tree; `nowUncovered` marks a target with no implementer or test left. `--tests` prints the verifying test files only. The JSON (`impactSchema`, `version: 1`) is also the `outputSchema` of the `tg_impact` MCP tool, whose `structuredContent` is that JSON. The walk runs on `intentGraph` in `packages/cli/src/intent.mts`, the graph `tg cypher --code annotated` queries, which `tg context` and `tg drift` reuse.
 
 
 ### Merge base
@@ -444,15 +444,41 @@ A path with `..` or a URL scheme stays plain text. `@` is escaped as well, in th
 
 - motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.36", note: "the Phase B Action must not comment on commits merged to main after the branch point"}
 
+### Removed docs still have dependents
+
+A section or requirement the diff removes is listed as removed when code still points at it, found by resolving today's annotations against the docs as they were at the base.
+
+`removedIntents` in `packages/cli/src/impact.mts` lays the base text over a second `Project`; one that nothing points at is left out, so a moved file stays quiet once its links follow. A spec file deleted whole is not found, because spec files are listed from disk. `tg review` keeps removed sections out of its touched list; its doc edges show the edges they wrote.
+
+- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.48"}
+
+### Staged means the index
+
+`--staged` reads every file whose working text differs from the index as the index has it, so unstaged edits and untracked files never change what a commit is said to touch.
+
+`stagedProject` in `packages/cli/src/impact.mts` lays the index text over a second `Project` and builds its own graph. A code file staged and then deleted from the working tree is not listed by the walk, so its annotations are still missed.
+
+- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.48", note: "a pre-commit hook must judge the commit, not the working tree"}
+
 ### Annotations carry the edges
 
 A unit's outgoing edges are read from its `@tg:` annotations, not from code nodes, so files in languages the symbol provider does not read, files whose scan is unreliable and removed declarations still report their intent.
 
 - motivated_by:: [[cli#Symbols]] {weight: primary, since: "0.36", note: "the code layer makes nodes only for languages the provider reads"}
 
+### Targets are paths, not strings
+
+`tg impact` and `tg context` read a target path through `Project.relativePath`, so `./src/a.ts`, `src/../src/a.ts`, an absolute path and a path typed in a subfolder name the same file as `src/a.ts`.
+
+Annotations carry project-relative paths, and comparing them with the typed text answered "no typed intent" for bound code. A plain path means the project root's before the current folder's, as it always did; `./` and `../` mean the current folder's first, as in a shell. A section id wins over a path that exists only below the current folder.
+
+- motivated_by:: [[cli#Change impact]] {weight: primary, since: "0.48", note: "an unbound answer must never come from spelling"}
+
 ### One git helper
 
 Every git call of Phase A goes through `packages/cli/src/git.mts` with an argument array, never a shell string, so a ref cannot inject shell syntax.
+
+Diffs are taken with `--relative` and files read as `<commit>:./<path>`, so paths are relative to the project also when it is a subfolder of the repository, and sibling folders are left out. The stop hook counts changed lines through the same module.
 
 - motivated_by:: [[cli#Change impact#Merge base]] {weight: secondary, since: "0.36"}
 
@@ -462,7 +488,7 @@ Every git call of Phase A goes through `packages/cli/src/git.mts` with an argume
 
 `computeContext` in `packages/cli/src/context.mts` starts from files, folders, `path#symbol`, lat.md sections, spec requirements or `--since <ref>` (the changed units of [[cli#Change impact]]), and walks a fixed set of named relations on `intentGraph`: `implements` and `verifies` out of the code; `constrains` and `contradicts` into the code and the intents; `motivated_by`, `supersedes` and `contradicts` out of what the code implements; scenarios with their verifying tests; and, when the ontology declares them, `decided_by`, `owns` and `knows_about`. Items rank by kind (a `must` constraint, implemented decisions, requirements, contradictions, other constraints, further decisions, superseded decisions, owners, scenarios and tests), then trust, hop count and id, and whole items fill the budget at four characters a token. JSON (`contextSchema`, `version: 1`) is the `outputSchema` of `tg_context`. `tg hook claude PreToolUse` (installed by `tg init` and `tg upgrade` for `Edit|Write|MultiEdit`) returns a file's context with budget 600 once per file and session, keyed in `.tg/cache/hook-context.json` by the hash of the text. `npm run eval:context` measures recall of labelled items in `eval/context/targets.json` against `baseline.json`.
 
-With sessions enabled, cached episodes that edited a target file in the last 90 days follow the intent items: at most 3 (`--episodes <n>`, `0` turns them off), newest first, each with its anchor, agent, date, quoted opening prompt and files, never tool output. They are read from the manifest through `.tg/cache/episodes.json`, rebuilt when the manifest changes. The edit hook adds at most one, only in room the intent left. Behind a role there are none, and hidden items are replaced after the walk: see [[cli#Roles#Server for one role]].
+With sessions enabled, cached episodes that edited a target file in the last 90 days follow the intent items: at most 3 (`--episodes <n>`, `0` turns them off), newest first, each with its anchor, agent, date, quoted opening prompt and files, never tool output. They are read from the manifest through `.tg/cache/episodes.json`, rebuilt when the manifest changes. `writeTgCache` in `packages/cli/src/config.mts` writes that folder with a `.gitignore` of its own, so it stays out of git in every project. The edit hook adds at most one, only in room the intent left. Behind a role there are none, and hidden items are replaced after the walk: see [[cli#Roles#Server for one role]].
 
 ### Fixed walk over named relations
 
@@ -669,6 +695,8 @@ A review is recorded as the declaration's fingerprint, not a date, so it needs n
 ### Shallow history degrades per edge
 
 In a shallow clone an edge whose newest line comes from the cut commit is skipped and counted in one `fetch-depth: 0` hint; outside git only the checks without history run.
+
+The text summary then says how many of the edges were checked (`0 of 4 edges`) instead of the full counts, so a skipped edge never reads as a clean one; `checked` in the JSON still counts every edge, beside `skipped`.
 
 - motivated_by:: [[cli#Change drift]] {weight: primary, since: "0.36", note: "CI checkouts are shallow by default"}
 
@@ -880,6 +908,8 @@ The review calls `computeImpact`, `computeDrift` and the trace engine on one gra
 
 Doc edges are the parse difference of the base and the working text of each changed markdown file, `edgeDifference` in `packages/cli/src/write.mts`, the same one `tg record` and `tg link` use, so a hand-written edge is judged like a tool-written one.
 
+Edges [[cli#Change drift#Shallow history degrades per edge]] skips are counted above the verdict in text and below it in Markdown, so "Nothing blocks" from a shallow clone never reads as a full check.
+
 - motivated_by:: [[cli#Agent writes#Validate the edited project]] {weight: primary, since: "0.39", note: "one edge differ for writes and review"}
 
 <option id="shell-out" outcome="rejected">
@@ -980,12 +1010,38 @@ Installers run before planning, so the skills they write are patched in the same
 
 ## Markdown notes
 
-The `notes` entries of `.tg/config.json` name folders or globs of Markdown and AsciiDoc files outside the docs folder that the CLI reads as notes, one typed node each with its properties.
+The `notes` entries of `.tg/config.json` name files, folders or globs of Markdown, MDX and AsciiDoc files outside the docs folder that the CLI reads as notes, one typed node each with its properties.
 
-Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty graph and a passing check. `Project.noteFiles` in `packages/cli/src/project.mts` matches the entries (a folder, a glob, or `!` to take files out; the last match wins) and leaves out the docs, schema and templates folders. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the nodes, resolves links between notes as a vault does through [[packages/core/src/graph/resolve.ts#pathResolver]], then tries docs sections; a link to a section of a note ends at the note. [[packages/core/src/latmd/index.ts#LatIndex#setNotes]] makes their sections findable and gives a name used in the docs folder to the docs folder, so `tg check` and `lat check` still agree on it. `checkNotes` reports a link to nothing as a warning, because a note may be planned before it is written, and warns when the entries match no file. Specs are in [[tests/markdown-notes]].
+Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty graph and a passing check. `Project.noteFiles` in `packages/cli/src/project.mts` matches the entries ([[cli#File lists in the config]]) and leaves out the docs, schema and templates folders. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the nodes, resolves links between notes as a vault does through [[packages/core/src/graph/resolve.ts#pathResolver]], then tries docs sections; a link to a section of a note ends at the note. [[packages/core/src/latmd/index.ts#LatIndex#setNotes]] makes their sections findable and gives a name used in the docs folder to the docs folder, so `tg check` and `lat check` still agree on it. `checkNotes` reports a link to nothing as a warning, because a note may be planned before it is written, and warns when the entries match no file. What tg reads of an `.mdx` file is in [[mdx]]. Specs are in [[tests/markdown-notes]].
 
 - motivated_by:: [[architecture#Source of truth]] {since: "0.41"}
 - motivated_by:: [[cli#Compatibility contract]] {since: "0.41", note: "docs names win over notes"}
+
+## File lists in the config
+
+`notes` and `code` in `.tg/config.json` are lists of files, folders or globs of either, with `{a,b}` groups; `!` takes files back out and the last match wins. A list is short for `{include: […]}`.
+
+`globMatcher` in `packages/cli/src/globs.mts` expands the braces and hands the rest to [[packages/core/src/code/ignore.ts#compileIgnore]], so a pattern means what it means in a `.gitignore`. A folder in `notes` stands for its `.md` and `.adoc` files. An `.mdx` file needs an entry that ends in `.mdx`, so a config written before MDX was read keeps its files, while a `!` entry of any form takes MDX out too. The object form adds what to leave out ([[cli#Excluded files]]); [[packages/core/src/config.ts#fileSelection]] gives readers one shape for both. Specs are in [[tests/config-files]].
+
+- motivated_by:: [[architecture#Shared project config]] {since: "0.48"}
+
+## Code files
+
+`code` in `.tg/config.json` lists the files scanned for annotations and symbols. Without it tg scans every file, `.mdx` included, except what [[cli#Excluded files]] leaves out.
+
+A project whose docs show annotations as examples lists its source folders, so `tg check` does not take the examples for links. `Project.isCodePath` in `packages/cli/src/project.mts` judges a path alone, so `tg impact` can ask it about a deleted file, and `Project.sourceFiles` leaves out nested projects, whose links belong to their own docs. `lat check` does not know the setting and scans every file, so the two can differ when a listed test spec is mentioned only outside `code`. The VS Code extension reads neither list and indexes the workspace itself.
+
+- motivated_by:: [[cli#Annotations]] {since: "0.48"}
+- motivated_by:: [[cli#Compatibility contract]] {since: "0.48", note: "the default scans what lat check scans"}
+
+## Excluded files
+
+`exclude` and `useGitignore` in the object form of `notes` and `code` say what each leaves out. A list of its own replaces the default one, so `[]` reads everything git does not ignore.
+
+By default both leave out dot files and folders at any depth, because `lat check` reads none, and `code` also `lat.md/`, `tg.md/`, Markdown and AsciiDoc, whose annotations are mostly examples. `Exclusion` in `packages/cli/src/exclude.mts` judges each step down a path, so the walk and `tg impact`, which asks about deleted files, agree. Unlike in git, a `!` entry can bring back part of an ignored folder. `.git`, `node_modules` and the root's `.tg`, whose transcripts can look like annotations, stay out unless an entry is exactly `!` and that name. Each setting has its own list, because a file to leave out of the code is often one to read as a note. Specs are in [[tests/exclude]].
+
+- motivated_by:: [[cli#File lists in the config]] {since: "0.48"}
+- motivated_by:: [[cli#Compatibility contract]] {since: "0.48", note: "the default scans what lat check scans"}
 
 ## Vault integration
 
