@@ -2,6 +2,7 @@
 title: "fix(site): make the primary buttons readable in dark mode"
 head: claude/fix-dark-button-contrast
 base: main
+pr: 121
 ---
 In dark mode, the filled purple button on pages such as [Obsidian](https://typedgraph.org/obsidian.html) had a white label on a light purple, which was hard to read. The label is now nearly black there, which raises the contrast from 3.0:1 to 6.3:1. WCAG AA asks for at least 4.5:1.
 
