@@ -106,3 +106,7 @@ A folder without markdown files, or whose markdown files are all ignored by git,
 ### Export command verifies
 
 `tg export --format okf` writes the bundle at the target root, copies embedded attachments, prints the change report and passes its own check.
+
+### AsciiDoc notes read for the export only
+
+`tg export --format okf` counts an `.adoc` note as `skipped-asciidoc` and links to it as `asciidoc-link`, written as text, while `tg okf check` reads only `.md` files.

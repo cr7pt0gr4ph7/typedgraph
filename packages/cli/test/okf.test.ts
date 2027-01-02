@@ -103,3 +103,23 @@ it('does not pass a folder in which it reads no markdown file', async () => {
     expect(r.err).toContain(`no markdown files to check in ${cwd}`);
   }
 });
+
+// @tg: verifies:: [[tests/okf-compat#Check#AsciiDoc notes read for the export only]] {level: unit}
+// @lat: [[tests/okf-compat#Check#AsciiDoc notes read for the export only]]
+// @tg: verifies:: [[openspec:okf-compat#AsciiDoc notes skipped in OKF export#Link to a chapter]]
+it('reports AsciiDoc notes and links to them in the export, and leaves them out of the check', async () => {
+  const v = folder({ 'a.md': '---\ntype: Note\n---\nx [[b]]\n\nappears_in:: [[b]]\n', 'b.adoc': '= B\n' });
+  const out = mkdtempSync(join(tmpdir(), 'tg-okf-out-'));
+  const r = await tg(v, 'export', out, '--format', 'okf', '--json');
+  expect([r.code, r.err]).toEqual([0, '']);
+  const { report } = JSON.parse(r.out) as { report: { kind: string; count: number; examples: string[] }[] };
+  expect(report).toContainEqual({ kind: 'skipped-asciidoc', count: 1, examples: ['b.adoc'] });
+  expect(report).toContainEqual(expect.objectContaining({ kind: 'asciidoc-link', count: 2 }));
+  expect(report.map((e) => e.kind)).not.toContain('broken-link');
+  const a = readFileSync(join(out, 'a.md'), 'utf8');
+  expect(a).toContain('\nx b\n\nappears_in:: b\n');
+  expect(existsSync(join(out, 'b.adoc'))).toBe(false);
+  const check = await tg(v, 'okf', 'check');
+  expect(check.code).toBe(0);
+  expect(check.out).toContain('Checked 1 markdown file ');
+});
