@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import { expect, it, onTestFinished, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { getRules } from '../src/commands/openspec-config.mjs';
 import { LAT } from './support/annotations.js';
 import { folder } from './support/folder.js';
+import { forceColor } from './support/test-theme.js';
 import { rows, tg, tgJson } from './support/tg.js';
 
 const NO_ONTOLOGY = 'No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.';
@@ -133,9 +134,7 @@ it('prints only the schema files with tg ontology files', async () => {
 it('prints bare paths with --plain, never colored', async () => {
   const dir = folder({ ...ONTOLOGY, 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
   // styleText checks the process environment as well as Ctx.color, so color is forced in both.
-  vi.stubEnv('FORCE_COLOR', '3');
-  vi.stubEnv('NO_COLOR', undefined);
-  onTestFinished(() => void vi.unstubAllEnvs());
+  forceColor('3');
   let out = '';
   const io: Io = { cwd: dir, out: (t) => (out += t), err: (t) => (out += t), env: { FORCE_COLOR: '3' }, isTTY: true, interactive: false, stdin: () => '' };
   // Colored without --plain, so the check below shows --plain turns the color off.

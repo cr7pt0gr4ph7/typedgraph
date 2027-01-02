@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { scanAnnotations, SpecIndex } from '@typedgraph/core';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
-import { useTestTheme } from './support/test-theme.js';
+import { forceColor, FORCED, useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
 
@@ -217,8 +217,7 @@ describe('Trace command', () => {
   it('colors marks with their titles, states, locations, headers and totals, and strips to the plain text', async () => {
     // Output is not a terminal here: FORCE_COLOR in the tg environment turns Ctx.color on, and in the process
     // environment makes node:util styleText color too.
-    vi.stubEnv('FORCE_COLOR', '1');
-    vi.stubEnv('NO_COLOR', undefined);
+    forceColor();
     const adr = (title: string, status: string) => `---\nstatus: ${status}\ndate: 2026-01-01\n---\n# ${title}\n\n## Decision Outcome\n\nWe do it.\n`;
     const root = withSpecs({
       'src/auth.ts': `// ${TG} implements:: [[openspec:auth#Login]]\nexport function login() {}\n`,
@@ -231,11 +230,10 @@ describe('Trace command', () => {
       let out = '';
       return { io: { cwd: root, out: (t: string) => (out += t), err: (t: string) => (out += t), env, interactive: false }, out: () => out };
     };
-    const colored = io({ FORCE_COLOR: '1' });
-    const plain = io({ FORCE_COLOR: '1' });
+    const colored = io(FORCED);
+    const plain = io(FORCED);
     expect(await run(['trace'], colored.io)).toBe(0);
     expect(await run(['trace', '--no-color'], plain.io)).toBe(0);
-    vi.unstubAllEnvs();
     const out = colored.out();
     const color = (code: number, close: number) => (text: string) => `\x1b[${code}m${text}\x1b[${close}m`;
     const [green, red, yellow, gray, bold] = [color(32, 39), color(31, 39), color(33, 39), color(90, 39), color(1, 22)];

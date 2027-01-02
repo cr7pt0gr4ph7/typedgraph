@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { createFormatter, EMPTY_STYLE_OPTIONS, formatMessage, shouldColorize } from '../src/colors.mjs';
 import { plain, st, type StyledPart } from '../src/cli/styling.mjs';
+import { forceColor } from './support/test-theme.js';
 
 const TERMINAL = { TERM: 'xterm-256color' };
 
@@ -70,8 +71,7 @@ it('lets --color win over NO_COLOR and a FORCE_COLOR that turns color off', () =
 // @lat: [[tests/cli-core#Colored findings#Styled message pieces]]
 // @tg: verifies:: [[openspec:tg-cli#Styled text#Styled messages]] {level: unit}
 it('styles the styled pieces of a message and falls back to the plain message when the parts do not spell it', () => {
-  vi.stubEnv('FORCE_COLOR', '1');
-  vi.stubEnv('NO_COLOR', undefined);
+  forceColor();
   const fmt = createFormatter({ ...EMPTY_STYLE_OPTIONS, edgeTypeRef: ['bold'], propertyName: ['italic'], wikiLink: ['underline'] }, true);
   const message = "edge 'owns' has no property 'since' in [[x]]";
   const parts = st`edge '${st.edge('owns')}' has no property '${st.prop('since')}' in [[x]]` as readonly StyledPart[];
@@ -82,5 +82,4 @@ it('styles the styled pieces of a message and falls back to the plain message wh
   expect(out).toContain('\x1b[4m[[x]]\x1b[24m');
   expect(formatMessage(fmt, 'something else [[x]]', parts)).toBe('something else \x1b[4m[[x]]\x1b[24m');
   expect(formatMessage(createFormatter(EMPTY_STYLE_OPTIONS, false), message, parts)).toBe(message);
-  vi.unstubAllEnvs();
 });

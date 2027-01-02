@@ -1,11 +1,11 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
-import { useTestTheme } from './support/test-theme.js';
+import { FORCED, useForcedColor, useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
 
@@ -38,9 +38,6 @@ const TESTED = {
 const PALETTE: StyleOptions = { ...EMPTY_STYLE_OPTIONS, ...TESTED };
 const F = createFormatter(PALETTE, true);
 
-/** Color is on with this, though the output is not a terminal, unless `--no-color` is passed. */
-const FORCED = { FORCE_COLOR: '1' };
-
 /** The colored and the plain output of the same command, checking that stripping the colors gives the plain text. */
 async function both(cwd: string, ...args: string[]) {
   const colored = await tg({ cwd, args, merged: 'stdout+stderr' }, { env: FORCED });
@@ -54,12 +51,7 @@ async function both(cwd: string, ...args: string[]) {
 
 // Commands take their styles from the default theme: the palette stands in for it during each test.
 useTestTheme(PALETTE);
-beforeEach(() => {
-  // node:util styleText checks vitest's own stdout, which is not a terminal, so it needs FORCE_COLOR in the process too.
-  vi.stubEnv('FORCE_COLOR', '1');
-  vi.stubEnv('NO_COLOR', undefined);
-});
-afterEach(() => void vi.unstubAllEnvs());
+useForcedColor();
 
 it('uses a palette in which every tested key looks different', () => {
   const styles = Object.keys(TESTED).map((k) => resolveStyleOption(PALETTE, k as StyleKey).join(' '));

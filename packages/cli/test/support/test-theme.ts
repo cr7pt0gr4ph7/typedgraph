@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 import { BASE_STYLE_OPTIONS, setMockTheme, type StyleOptions } from '../../src/colors.mjs';
 
 /**
@@ -46,4 +46,27 @@ export function useTestTheme(styles: StyleOptions = TEST_STYLE_OPTIONS): void {
   let restore: () => void = () => {};
   beforeEach(() => void (restore = setMockTheme(styles)));
   afterEach(() => restore());
+}
+
+/** The environment that makes `tg` color its output, though the output of the tests is not a terminal. */
+export const FORCED = { FORCE_COLOR: '1' };
+
+function stubColor(level: string): void {
+  vi.stubEnv('FORCE_COLOR', level);
+  vi.stubEnv('NO_COLOR', undefined);
+}
+
+/**
+ * Lets `styleText` of node:util color text until the calling test is done. It checks the environment of this process
+ * and vitest's own stdout, which is not a terminal. Commands need `FORCED` in their environment too.
+ */
+export function forceColor(level = '1'): void {
+  stubColor(level);
+  onTestFinished(() => void vi.unstubAllEnvs());
+}
+
+/** Does what `forceColor` does, for every test of the calling file or block. */
+export function useForcedColor(): void {
+  beforeEach(() => stubColor('1'));
+  afterEach(() => void vi.unstubAllEnvs());
 }

@@ -1,5 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { helpTopics, resolveHelpLink, run, type Command, type FlagInfo, type HelpTopicLink } from '../src/cli.mjs';
 import { aliasLines, argRows, commandHelpText, seeAlsoRows, exitCodeRows, helpText, LINE_WIDTH, topicHelpText, topicText, MAX_LABEL_WIDTH, optionLines, ROW_INDENT, usageLines, usageText, wrap, wrapStyled } from '../src/cli/help.mjs';
 import { CommandRegistry, globalRegistry } from '../src/cli/registry.mjs';
@@ -8,6 +8,7 @@ import { parts, plain, st } from '../src/cli/styling.mjs';
 import { EXIT_ERROR, EXIT_OK, GLOBAL_FLAGS } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, setMockTheme, type StyleOptions } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
+import { FORCED, useForcedColor } from './support/test-theme.js';
 import { tg } from './support/tg.js';
 
 const HELP: FlagInfo = { kind: 'bool', description: 'show help' };
@@ -936,12 +937,7 @@ describe('colored help', () => {
   };
   const fmt = createFormatter(PALETTE, true);
   const as = (key: keyof typeof PALETTE, text: string) => fmt[key](text);
-  beforeEach(() => {
-    // node:util styleText checks vitest's own stdout, which is not a terminal.
-    vi.stubEnv('FORCE_COLOR', '1');
-    vi.stubEnv('NO_COLOR', undefined);
-  });
-  afterEach(() => void vi.unstubAllEnvs());
+  useForcedColor();
 
   // @lat: [[tests/cli-core#Colored help#Topic names]]
   // @tg: verifies:: [[openspec:tg-cli#Colored help#Topic names]] {level: unit}
@@ -1062,7 +1058,7 @@ describe('colored help', () => {
     const restore = setMockTheme(PALETTE);
     try {
       let out = '';
-      const code = await run(['sync', '--help'], { cwd: process.cwd(), out: (t) => (out += t), err: (t) => (out += t), env: { FORCE_COLOR: '1' }, interactive: false });
+      const code = await run(['sync', '--help'], { cwd: process.cwd(), out: (t) => (out += t), err: (t) => (out += t), env: FORCED, interactive: false });
       expect(code).toBe(0);
       expect(out).toContain(`${as('cliFlag', '--heading')} ${as('cliDefault', 'Relations')}`);
     } finally {
@@ -1141,7 +1137,7 @@ describe('colored help', () => {
     const restore = setMockTheme({ ...PALETTE, cliHeading: 'header', header: ['overlined'] });
     try {
       for (const args of [['--help'], ['check', '--help'], ['help', 'ontology']]) {
-        const tgColored = (extra: string[]) => tg({ cwd: process.cwd(), args: [...args, ...extra], merged: 'stdout+stderr' }, { env: { FORCE_COLOR: '1' } });
+        const tgColored = (extra: string[]) => tg({ cwd: process.cwd(), args: [...args, ...extra], merged: 'stdout+stderr' }, { env: FORCED });
         const colored = await tgColored([]);
         const plainHelp = await tgColored(['--no-color']);
         expect(colored.code).toBe(0);

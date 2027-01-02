@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { helpTopics } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, loadThemeFile, STYLE_KEYS, THEME_NAMES } from '../src/colors.mjs';
 import { help } from '../src/commands/help.mjs';
@@ -14,6 +14,7 @@ import { REVIEW_CODES } from '../src/review.mjs';
 import { command, commands } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
+import { forceColor } from './support/test-theme.js';
 import { tg } from './support/tg.js';
 
 /** Runs `tg help <words>` in an empty folder; returns the exit code, stdout and stderr. */
@@ -33,16 +34,12 @@ describe('tg help topics', () => {
   });
 
   it('styles the topic names with cliTopic', () => {
-    vi.stubEnv('FORCE_COLOR', '1');
-    try {
-      const fmt = createFormatter({ ...EMPTY_STYLE_OPTIONS, cliTopic: ['magenta'] }, true);
-      const topic = help.subCommands!.topics!;
-      const colored = topic.help!(fmt);
-      expect(colored).toContain(`   ${fmt.cliTopic('topics')}`);
-      expect(stripVTControlCharacters(colored)).toBe(topic.help!());
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    forceColor();
+    const fmt = createFormatter({ ...EMPTY_STYLE_OPTIONS, cliTopic: ['magenta'] }, true);
+    const topic = help.subCommands!.topics!;
+    const colored = topic.help!(fmt);
+    expect(colored).toContain(`   ${fmt.cliTopic('topics')}`);
+    expect(stripVTControlCharacters(colored)).toBe(topic.help!());
   });
 });
 

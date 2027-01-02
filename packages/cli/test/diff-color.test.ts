@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { createFormatter } from '../src/colors.mjs';
 import { unifiedDiff } from '../src/diff.mjs';
 import '../src/commands/index.mjs';
-import { TEST_STYLE_OPTIONS, useTestTheme } from './support/test-theme.js';
+import { FORCED, TEST_STYLE_OPTIONS, useForcedColor, useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
@@ -15,15 +15,7 @@ useTestTheme();
 const fmt = createFormatter(diffStyles, true);
 const [header, added, removed, hunk] = [fmt.diffHeader, fmt.diffAdded, fmt.diffRemoved, fmt.diffHunk];
 
-/** Color is on with this, though the output is not a terminal, unless `--no-color` is passed. */
-const FORCED = { FORCE_COLOR: '1' };
-
-// node:util styleText checks vitest's own stdout, which is not a terminal, so it needs FORCE_COLOR in the process too.
-beforeEach(() => {
-  vi.stubEnv('FORCE_COLOR', '1');
-  vi.stubEnv('NO_COLOR', undefined);
-});
-afterEach(() => void vi.unstubAllEnvs());
+useForcedColor();
 
 // @lat: [[tests/cli-core#Colored diffs#Diff lines]]
 // @tg: verifies:: [[openspec:tg-cli#Colored diffs#Diff lines]] {level: unit}

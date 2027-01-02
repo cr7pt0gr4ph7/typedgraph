@@ -2,21 +2,17 @@ import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { stripVTControlCharacters, styleText } from 'node:util';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { createFormatter, loadThemeFile, resolveTheme, THEME_NAMES } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
+import { FORCED, useForcedColor } from './support/test-theme.js';
 import { tg } from './support/tg.js';
 
 /** Runs tg in this repository with output that is not a terminal and FORCE_COLOR set, so color is on unless `--no-color` is passed. */
-const tgColored = (args: string[]) => tg({ cwd: process.cwd(), args }, { env: { FORCE_COLOR: '1' } });
+const tgColored = (args: string[]) => tg({ cwd: process.cwd(), args }, { env: FORCED });
 
-// node:util styleText checks vitest's own stdout, which is not a terminal, so it needs FORCE_COLOR in the process too.
-beforeEach(() => {
-  vi.stubEnv('FORCE_COLOR', '1');
-  vi.stubEnv('NO_COLOR', undefined);
-});
-afterEach(() => void vi.unstubAllEnvs());
+useForcedColor();
 
 // @lat: [[tests/cli-core#Color themes#Monochrome theme]]
 // @tg: verifies:: [[openspec:tg-cli#Color themes#Monochrome theme]] {level: unit}

@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { latCheck } from './support/lat.js';
-import { useTestTheme } from './support/test-theme.js';
+import { FORCED, useForcedColor, useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
 
@@ -224,20 +224,12 @@ const SGR = /\x1b\[[0-9;]*m/;
 describe('colored check output', () => {
   // The colors below are those of the fixed test palette, not of the shipped default theme.
   useTestTheme();
-  // Output is not a terminal here, so FORCE_COLOR turns color on: in the tg environment for Ctx.color, and in the
-  // process environment for node:util styleText, which checks vitest's own stdout.
-  afterEach(() => void vi.unstubAllEnvs());
-  const colorOn = () => {
-    vi.stubEnv('FORCE_COLOR', '1');
-    vi.stubEnv('NO_COLOR', undefined);
-  };
-  const FORCED = { FORCE_COLOR: '1' };
+  useForcedColor();
 
   // @tg: verifies:: [[tests/tg-check#Colored output#Colored findings]] {level: unit}
   // @lat: [[tests/tg-check#Colored output#Colored findings]]
   // @tg: verifies:: [[openspec:tg-check#Colored check output#Colored findings]]
   it('colors locations, links and the error count, and strips to the plain findings', async () => {
-    colorOn();
     const colored = await tg({ cwd: SEEDED, args: ['check'] }, { env: FORCED });
     const plain = await tg({ cwd: SEEDED, args: ['check', '--no-color'] }, { env: FORCED });
     expect(colored.code).toBe(1);
@@ -254,7 +246,6 @@ describe('colored check output', () => {
   // @lat: [[tests/tg-check#Colored output#Colored success]]
   // @tg: verifies:: [[openspec:tg-check#Colored check output#Colored success]]
   it('prints the success line in green', async () => {
-    colorOn();
     const r = await tg({ cwd: REPO, args: ['check'] }, { env: FORCED });
     expect(r.code).toBe(0);
     expect(r.out).toContain('\x1b[32mAll checks passed\x1b[39m');
