@@ -2,6 +2,7 @@
 title: feat(cli): resolve links to code in tg expand with --include-code
 head: claude/fix-expand-code
 base: main
+pr: 101
 ---
 `tg check` accepts a link to code such as `[[src/auth.ts#login]]`, but `tg expand` failed on it with "No section found".
 
