@@ -8,7 +8,7 @@ How typedgraph.org is built from `site/`. What its pages say and where their exa
 
 ## Astro keeps every address
 
-`site/` is an Astro project. `npm run site:build` writes the website to `site/dist/`, `npm run site:preview` serves that folder, and `npm run site` serves the pages while editing. Pages keep the file names they had before Astro.
+`site/` is an Astro project. `npm run build:site` writes the website to `site/dist/`, `npm run site:preview` serves that folder, and `npm run site` serves the pages while editing. Pages keep the file names they had before Astro.
 
 - motivated_by:: [[website-constraints#Published links cannot change]] {weight: primary}
 
@@ -142,13 +142,13 @@ Astro pages use `site/src/layouts/Code.astro`, for example `<Code lang="bash">tg
 
 - motivated_by:: [[website-build#Astro keeps every address]] {weight: secondary}
 
-In `site/` the scripts are `dev`, `generate`, `build` and `preview`. From the root they are `site`, `site:generate`, `site:build` and `site:preview`, which pass options on: `npm run site -- --port 3000`. npm runs package scripts in `site/`, so `site/build.mjs` switches to the repository root first. Everything is a dev dependency, because nobody installs the package.
+In `site/` the scripts are `dev`, `generate`, `build` and `preview`. From the root they are `site`, `site:generate`, `build:site` and `site:preview`, which pass options on: `npm run site -- --port 3000`. npm runs package scripts in `site/`, so `site/build.mjs` switches to the repository root first. Everything is a dev dependency, because nobody installs the package.
 
 ## Generated files stay out of Git
 
 `site/public/` holds what Astro copies unchanged. Images and styles are committed there; the demo bundles, the specification and the namespace page are generated into it and ignored.
 
-`npm run site` and `npm run site:build` both start with `npm run site:generate`, which makes these files, so the pages have their scripts in a fresh checkout too. The dev server does not scan for packages to pre-bundle: Vite would look for the scripts next to the page sources and report them as missing.
+`npm run site` and `npm run build:site` both start with `npm run site:generate`, which makes these files, so the pages have their scripts in a fresh checkout too. The dev server does not scan for packages to pre-bundle: Vite would look for the scripts next to the page sources and report them as missing.
 
 - motivated_by:: [[website-build#Astro keeps every address]] {weight: secondary}
 

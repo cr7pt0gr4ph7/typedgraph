@@ -1,4 +1,4 @@
-// The website, https://typedgraph.org. `npm run site:build` writes it to site/dist/.
+// The website, https://typedgraph.org. `npm run build:site` writes it to site/dist/.
 import { defineConfig } from 'astro/config';
 import { markdown } from './markdown.mjs';
 
