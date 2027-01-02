@@ -2,6 +2,7 @@
 title: fix(cli): accept paths and folders in tg harvest --file
 head: claude/fix-harvest-file
 base: main
+pr: 103
 ---
 `tg harvest --file` only matched a path written exactly as from the project root. Any other spelling silently gave no candidates.
 
