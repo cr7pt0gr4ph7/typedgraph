@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileS
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } from '../src/commands/gen.mjs';
 import { asksForLatCheck, forIntegrations } from '../src/integrations.mjs';
 import { renderConditions } from '../src/template-conditions.mjs';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 const OPENSPEC_SKILL = '---\nname: openspec-apply-change\n---\n\nImplement the tasks.\n';
 const OPENSPEC_CONFIG = 'schema: spec-driven\n';
@@ -28,19 +28,17 @@ function project(): string {
 
 /** Run tg; with `toggle`, as a person at a terminal who flips those checklist items. */
 async function tg(cwd: string, args: string[], o: { toggle?: string[]; stdin?: string } = {}) {
-  let out = '';
   const shown: Record<string, { id: string; checked: boolean }[]> = {};
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: !!o.toggle, stdin: () => o.stdin ?? '' };
+  const ctx: TgContext = { interactive: !!o.toggle };
   if (o.toggle) {
-    io.choose = async (title, items) => {
+    ctx.choose = async (title, items) => {
       shown[title] = items.map(({ id, checked }) => ({ id, checked }));
       return items.filter((i) => i.checked !== o.toggle!.includes(i.id)).map((i) => i.id);
     };
-    io.select = async (_, items) => items.find((i) => i.id === 'none' || i.id === 'skip')?.id ?? items[0]!.id;
-    io.ask = async () => '';
+    ctx.select = async (_, items) => items.find((i) => i.id === 'none' || i.id === 'skip')?.id ?? items[0]!.id;
+    ctx.ask = async () => '';
   }
-  const code = await run(args, io);
-  return { code, out, shown };
+  return { ...(await runTg({ cwd, args, stdin: o.stdin ?? '', merged: 'stdout+stderr' }, ctx)), shown };
 }
 
 /** Every file below `dir`, relative to it. */

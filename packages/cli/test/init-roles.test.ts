@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 const CONFIG = '.tg/config.json';
 const AGENT = (name: string) => `.claude/agents/tg-${name}.md`;
@@ -22,18 +22,17 @@ const roles = (dir: string) => (JSON.parse(read(dir, CONFIG)) as { roles?: Recor
 
 /** Run tg; with `pick`, as a person at a terminal who ticks these ids per checklist title and keeps the rest. */
 async function tg(cwd: string, args: string[], pick?: Record<string, string[]>) {
-  let out = '';
   const shown: Record<string, { id: string; checked: boolean }[]> = {};
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: !!pick, stdin: () => '' };
+  const ctx: TgContext = { interactive: !!pick };
   if (pick) {
-    io.choose = async (title, items) => {
+    ctx.choose = async (title, items) => {
       shown[title] = items.map(({ id, checked }) => ({ id, checked }));
       return pick[title] ?? items.filter((i) => i.checked).map((i) => i.id);
     };
-    io.select = async (_, items) => items[0]!.id;
-    io.ask = async () => '';
+    ctx.select = async (_, items) => items[0]!.id;
+    ctx.ask = async () => '';
   }
-  return { code: await run(args, io), out, shown };
+  return { ...(await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, ctx)), shown };
 }
 
 // @lat: [[tests/tg-agent#Default roles#New project]]

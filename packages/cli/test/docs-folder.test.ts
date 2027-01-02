@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 function project(files: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-docs-'));
@@ -16,19 +16,17 @@ function project(files: Record<string, string> = {}): string {
 
 /** Run tg; with `picked`, as a person at a terminal who keeps the default checklists and picks the given docs folder. */
 async function tg(cwd: string, args: string[], picked?: string, stdin = '') {
-  let out = '';
   const asked: string[] = [];
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: !!picked, stdin: () => stdin };
+  const ctx: TgContext = { interactive: !!picked };
   if (picked) {
-    io.choose = async (_, items) => items.filter((i) => i.checked).map((i) => i.id);
-    io.ask = async () => '';
-    io.select = async (title) => {
+    ctx.choose = async (_, items) => items.filter((i) => i.checked).map((i) => i.id);
+    ctx.ask = async () => '';
+    ctx.select = async (title) => {
       asked.push(title);
       return picked;
     };
   }
-  const code = await run(args, io);
-  return { code, out, asked };
+  return { ...(await runTg({ cwd, args, stdin, merged: 'stdout+stderr' }, ctx)), asked };
 }
 
 // Split so `tg check` on this repository does not read the fixture as an annotation.

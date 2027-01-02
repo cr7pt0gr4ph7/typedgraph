@@ -9,7 +9,7 @@ type TgOptions = {
 };
 
 /** What a run may change from the defaults: an empty environment, no terminal, no role. */
-type TgContext = Partial<Omit<Io, 'cwd' | 'out' | 'err'>>;
+export type TgContext = Partial<Omit<Io, 'cwd' | 'out' | 'err'>>;
 
 type TgResult = {
   code: number;

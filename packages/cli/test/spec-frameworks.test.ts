@@ -2,8 +2,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 
@@ -33,14 +33,9 @@ interface Script {
 
 /** Run tg with an optional terminal script and a recording fake `exec` that can write files as an installer would. */
 async function tg(cwd: string, args: string[], opts: { script?: Script; path?: string; onExec?: (argv: string[], cwd: string) => void } = {}) {
-  let out = '';
-  let err = '';
   const ran: string[][] = [];
   const shown: Record<string, { id: string; label: string; checked: boolean }[]> = {};
-  const io: Io = {
-    cwd,
-    out: (t) => (out += t),
-    err: (t) => (err += t),
+  const ctx: TgContext = {
     env: { PATH: opts.path ?? '' },
     interactive: !!opts.script,
     exec: async (argv, dir) => {
@@ -51,18 +46,17 @@ async function tg(cwd: string, args: string[], opts: { script?: Script; path?: s
   };
   if (opts.script) {
     const s = opts.script;
-    io.choose = async (title, items) => {
+    ctx.choose = async (title, items) => {
       shown[title] = items.map((i) => ({ ...i }));
       return s.pick?.[title] ?? items.filter((i) => i.checked).map((i) => i.id);
     };
-    io.select = async (title, items) => {
+    ctx.select = async (title, items) => {
       shown[title] = items.map((i) => ({ ...i, checked: false }));
       return s.picked?.[title] ?? items[0]!.id;
     };
-    io.ask = async () => '';
+    ctx.ask = async () => '';
   }
-  const code = await run(args, io);
-  return { code, out, err, ran, shown };
+  return { ...(await runTg({ cwd, args }, ctx)), ran, shown };
 }
 
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');

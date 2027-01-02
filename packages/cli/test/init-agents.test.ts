@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { withOpenspecRules } from '../src/commands/openspec-config.mjs';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 function project(files: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-init-'));
@@ -27,23 +27,21 @@ interface Script {
 
 /** Run tg; with a script, as a person at a terminal who ticks and answers as scripted. */
 async function tg(cwd: string, args: string[], script?: Script) {
-  let out = '';
   const shown: Record<string, { id: string; checked: boolean }[]> = {};
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (out += t), env: {}, interactive: script?.interactive ?? !!script, stdin: () => '' };
+  const ctx: TgContext = { interactive: script?.interactive ?? !!script };
   if (script) {
     const answers = [...(script.answers ?? [])];
-    io.choose = async (title, items) => {
+    ctx.choose = async (title, items) => {
       shown[title] = items.map(({ id, checked }) => ({ id, checked }));
       return script.pick?.[title] ?? items.filter((i) => i.checked).map((i) => i.id);
     };
-    io.ask = async () => answers.shift() ?? '';
-    io.select = async (title, items) => {
+    ctx.ask = async () => answers.shift() ?? '';
+    ctx.select = async (title, items) => {
       shown[title] = items.map(({ id }) => ({ id, checked: false }));
       return script.picked?.[title] ?? items[0]!.id;
     };
   }
-  const code = await run(args, io);
-  return { code, out, shown };
+  return { ...(await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, ctx)), shown };
 }
 
 const planned = (out: string) => (JSON.parse(out) as { changes: { path: string }[] }).changes.map((c) => c.path);

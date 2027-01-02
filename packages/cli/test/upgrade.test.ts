@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isScalar, parseDocument, visit } from 'yaml';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { enrichOntology } from '../src/commands/upgrade.mjs';
 import { isNewer } from '../src/update.mjs';
+import { tg as runTg, type TgContext } from './support/tg.js';
 
 /** The bundled ontology as an older tg wrote it: TGS 0.1, with no descriptions, elements or sections. */
 function olderOntology(): string {
@@ -39,18 +39,13 @@ interface Opts {
 
 /** Run tg with a fake registry, version and installer; never touches the network or runs a program. */
 async function tg(cwd: string, args: string[], o: Opts = {}) {
-  let out = '';
   const execs: string[][] = [];
   const asked: string[] = [];
   let looked = 0;
   const terminal = o.terminal ?? true;
-  const io: Io = {
-    cwd,
-    out: (t) => (out += t),
-    err: (t) => (out += t),
+  const ctx: TgContext = {
     env: o.env ?? {},
     interactive: !!terminal,
-    stdin: () => '',
     version: o.version ?? '0.25.0',
     latestVersion: async () => {
       looked++;
@@ -71,8 +66,8 @@ async function tg(cwd: string, args: string[], o: Opts = {}) {
         }
       : {}),
   };
-  const code = await run(args, io);
-  return { code, out, execs, asked, looked };
+  const r = await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, ctx);
+  return { ...r, execs, asked, looked };
 }
 
 describe('update check', () => {
