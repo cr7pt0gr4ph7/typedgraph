@@ -2,6 +2,7 @@
 title: feat: read .markdown and .asciidoc files as notes
 head: claude/note-extensions-upstream
 base: main
+pr: 107
 ---
 Files that end in `.markdown` are now read like `.md` notes, and files that end in `.asciidoc` like `.adoc` notes. This works in the CLI, Obsidian, VS Code and the sidecar.
 
