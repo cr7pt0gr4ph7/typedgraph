@@ -183,8 +183,8 @@ export function buildCodeLayer(
 /** Add one derived node to a graph; node `path` is the code file (the graph key is the node id) and `title` the symbol or file name. */
 // @tg: implements:: [[openspec:code-layer#Derived code nodes]]
 // @tg: implements:: [[openspec:code-layer#Queryable code nodes]]
-export function upsertCodeNode(graph: Graph, n: CodeNode): void {
-  graph.upsertNote({ path: n.path, text: '', frontmatter: n.frontmatter, edges: n.edges });
+export function upsertCodeNode(graph: Graph, n: CodeNode, extraLabels: string[] = []): void {
+  graph.upsertNote({ path: n.path, text: '', frontmatter: n.frontmatter, edges: n.edges, extraLabels });
   const node = graph.node(n.path);
   if (!node) return;
   node.props.path = typeof n.frontmatter.path === 'string' ? n.frontmatter.path : n.path;

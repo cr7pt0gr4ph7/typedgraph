@@ -62,7 +62,7 @@ An `.mdx` file is scanned for code annotations whether or not it is a note, as `
 
 With the code layer on, [[packages/core/src/latmd/graph.ts#buildLatGraph]] takes it from the annotation. It stays an edge of the note when the layer is off, when `code` leaves the page out, when the comment spans lines the scan does not read, or when it links a whole note, which no annotation reaches; so no comment loses its edge. `tg check` reports the link of such a comment once, and accepts one that ends at a whole note.
 
-[[packages/core/src/code/annotations.ts#scanAnnotations]] passes over `@tg: {…}` in MDX, which holds properties for readers of the note and is no edge. The `code` setting ([[cli#Code files]]) leaves pages out of the scan.
+[[packages/core/src/code/annotations.ts#scanAnnotations]] passes over `@tg: {…}` in MDX. Such a comment sets properties on the note or its section ([[section-properties#MDX notes]]), and in a page that is no note nothing reads it. The `code` setting ([[cli#Code files]]) leaves pages out of the scan.
 
 - motivated_by:: [[cli#Code files]] {since: "0.49"}
 

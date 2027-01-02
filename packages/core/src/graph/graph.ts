@@ -331,7 +331,7 @@ export class Graph implements GraphView {
     const types = writtenTypesOf(frontmatter);
     if (types) this.writtenTypes.set(note.path, types);
     else this.writtenTypes.delete(note.path);
-    const own = adoc ? adoc.props : commentProps(note.text);
+    const own = adoc ? adoc.props : commentProps(text);
     this.nodeMap.set(note.path, {
       id: note.path,
       labels: this.expandLabels(this.canonicalLabels(written)),

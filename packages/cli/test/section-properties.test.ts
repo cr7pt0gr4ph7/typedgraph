@@ -472,3 +472,29 @@ it('reports AsciiDoc property comments it cannot read', async () => {
   expect(r.out).toMatch(/book\.adoc:27: malformed property comment/);
   expect(parseAsciidoc(ADOC, 'docs/book.adoc').sections.map((s) => s.props?.values)).toEqual([{ audience: 'admins', owner: 'docs', tags: ['a', 'b'] }, undefined]);
 });
+
+/** A comment in the MDX form, put together here so that tg reads none in this file. */
+const mdx = (body: string) => `{${['/', '* @tg:'].join('')} ${body} */}`;
+const MDX_NOTE = ['---', 'type: Guide', '---', mdx('{owner: docs-team}'), '', '# Login', '', 'Intro.', '', '## Sign in', '', mdx('{audience: admins}'), '', 'Text.', ''];
+const MDX_CONFIG = { '.tg/config.json': '{"notes": ["docs/*.mdx"]}' };
+
+// @tg: verifies:: [[openspec:section-properties#Properties in MDX notes#Comments of an MDX note]] {level: integration}
+// @lat: [[tests/property-comments#Comments of an MDX note]]
+it('reads property comments of an MDX note', async () => {
+  const dir = project({ ...MDX_CONFIG, 'docs/login.mdx': MDX_NOTE.join('\n') });
+  expect(await rows(dir, "MATCH (g:Guide)-[:contains]->(s:Section {audience: 'admins'}) RETURN g.owner, s.title, s.startLine")).toEqual([['docs-team', 'Sign in', 10]]);
+  expect((await tg(dir, 'check')).code).toBe(0);
+  const broken = await tg(project({ ...MDX_CONFIG, 'docs/login.mdx': [...MDX_NOTE, mdx('{audience: '), ''].join('\n') }), 'check');
+  expect(broken.code).toBe(1);
+  expect(broken.out).toMatch(/login\.mdx:16: malformed property comment/);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties in MDX notes#Section with properties and an annotation]] {level: integration}
+// @lat: [[tests/property-comments#Annotated section of an MDX note]]
+it('joins the properties and the annotation of an MDX section in one node', async () => {
+  const dir = project({ ...MDX_CONFIG, 'docs/login.mdx': [...MDX_NOTE, mdx('implements:: [[decisions#Plain]]'), ''].join('\n') });
+  const query = async (q: string) => (JSON.parse((await tg(dir, 'cypher', '--json', '--code', 'annotated', q)).out) as { rows: unknown[][] }).rows;
+  expect(await query("MATCH (s:Section {audience: 'admins'})-[:implements]->(d) RETURN labels(s), s.kind, s.file, d.title")).toEqual([[['CodeSymbol', 'Section'], 'section', 'docs/login.mdx', 'Plain']]);
+  expect(await query("MATCH (s {title: 'Sign in'}) RETURN count(s)")).toEqual([[1]]);
+  expect(await query("MATCH (p)-[:contains]->(s {title: 'Sign in'}) RETURN p.title")).toEqual([['Login']]);
+});

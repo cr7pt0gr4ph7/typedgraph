@@ -296,7 +296,16 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
 
   // A page that is a note too is one node, joined below.
   const pageNodes = new Map(code.nodes.filter((n) => mdxNotes.has(n.path)).map((n) => [n.path, n]));
-  for (const n of code.nodes) if (!pageNodes.has(n.path)) upsertCodeNode(graph, n);
+  // @tg: implements:: [[openspec:section-properties#Properties in MDX notes]] {confidence: partial}
+  // A section of such a page with properties and annotations is one node too, a `CodeSymbol` that is also a `Section`.
+  const ownSections = index.noteSectionsWithProps(options.specs).filter((s) => notePaths.has(s.filePath));
+  const ownById = new Map(ownSections.map((s) => [s.id, s]));
+  for (const n of code.nodes) {
+    if (pageNodes.has(n.path)) continue;
+    const s = ownById.get(n.path);
+    if (s) upsertCodeNode(graph, { ...n, frontmatter: { ...sectionFrontmatter(s, s.props, []), ...n.frontmatter } }, ['Section']);
+    else upsertCodeNode(graph, n);
+  }
   for (const s of sessions ?? []) {
     const id = sessionId(s);
     graph.upsertNote({ path: id, text: '', edges: [], frontmatter: { type: ['Session'], agent: s.agent, id: s.id, started: s.started, ended: s.ended, model: s.model ?? null, branch: s.branch ?? null, title: s.title ?? null } });
@@ -315,8 +324,8 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
   // A note stays one node with the results it had; only its sections that carry properties are nodes besides it, and
   // without the note's type, so a query for notes of that type does not find them.
   const noteSections = new Map<string, ParsedEdge[]>();
-  for (const s of index.noteSectionsWithProps(options.specs)) {
-    if (!notePaths.has(s.filePath) || graph.node(s.id)) continue;
+  for (const s of ownSections) {
+    if (graph.node(s.id)) continue;
     graph.upsertNote({ path: s.id, text: '', edges: [], frontmatter: sectionFrontmatter(s, s.props, []) });
     graph.node(s.id)!.props.title = s.heading;
     // Edges of a note count lines from 0.

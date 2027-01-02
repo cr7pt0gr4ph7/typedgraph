@@ -140,6 +140,14 @@ Comments give properties to the section they belong to, and to the note before t
 
 `tg check` reports a malformed block and a property the leading block already sets; listings are not read.
 
+## Comments of an MDX note
+
+Comments in the MDX form give properties to the note and its sections, and `tg check` reports a malformed one.
+
+## Annotated section of an MDX note
+
+A section with properties and an annotation is one node with both labels, below the same parent.
+
 ## Merged Section type
 
 Properties from several `Types/` files add up, and a name given twice is reported.

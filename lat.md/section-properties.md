@@ -50,6 +50,15 @@ A node for every section was rejected, because existing queries on whole notes w
 - motivated_by:: [[section-properties#Comment below the heading]]
 - motivated_by:: [[cli#Markdown notes]]
 
+## MDX notes
+
+`{/* @tg: {audience: admins} */}` in an MDX note sets the properties `<!-- @tg: … -->` sets in a Markdown note, since both are read after the page is converted.
+
+A section that also holds an annotation already has a node, a `CodeSymbol` with the same id. [[packages/core/src/latmd/graph.ts#buildLatGraph]] joins the two into one node that is also a `Section`, because two nodes for one section would split its properties from its edges. Components and exports take no properties: the comment belongs to the section around them, as an edge does for readers of the note.
+
+- motivated_by:: [[mdx#Comments in the MDX form]]
+- motivated_by:: [[section-properties#Note sections as nodes]]
+
 ## Merged Section type
 
 What the ontology says about the built-in type `Section` holds for every section, requirement and scenario, and each `Types/` file may add to it.
