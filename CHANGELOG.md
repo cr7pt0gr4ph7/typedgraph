@@ -15,6 +15,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
   - VS Code: the graph panel has an Ontology scope and the command "Typed Graph: Open Ontology Graph".
 - **Built-in ontology.** `ontologies/builtin/Types/builtin-types.md` declares `Section`, `CodeFile`, `CodeSymbol` and `Element` with the properties tg sets on them (required where tg always sets them), and the derived `contains` and `references` edge types. Copy it into `Types/` to see them in `tg ontology`, export them to SHACL or check notes typed with them by hand. Session nodes and edges such as `links_to` are not described. It is not part of the ontology gallery.
 - **Edges in comments.** `<!-- @tg: motivated_by:: [[constraints#Session limit]] -->` in Markdown is an edge that readers of the page do not see. It works for every edge type, starts where a visible edge line in its place would, and `tg check` follows its link. `tg unlink` removes it with its comment.
+- **`tg validate` can skip files.** `--exclude-gitignore` leaves out the notes Git ignores, such as READMEs in `node_modules`. `--include` and `--exclude` take comma-separated globs in `.gitignore` syntax, relative to the vault, and `--include-file` and `--exclude-file` read them from a file. Without these options every note outside dot folders is read, as before. Notes left out are not read at all, so include the schema folder too: `--include 'docs/,/Types/'`.
 
 ### Changed
 

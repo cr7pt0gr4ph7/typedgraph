@@ -1,9 +1,11 @@
-import { BuiltinEngine, buildLatGraph, CypherError, isSpecTarget, joinSchemaGraph, resultToJson, schemaGraph, type CodeMode, type Graph, type GraphSession, type GraphView, type QueryResult, type SchemaSet, type Value } from '@typedgraph/core';
+import { relative, resolve, sep } from 'node:path';
+import { BuiltinEngine, buildLatGraph, CypherError, joinSchemaGraph, NodeRef, PathRef, RelRef, resultToJson, schemaGraph, type CodeMode, type Graph, type GraphSession, type GraphView, type QueryResult, type SchemaSet, type Value } from '@typedgraph/core';
 import { anchorSessions, mayRead, NOT_ENABLED, readManifest, sessionsSettings } from '../sessions-cache.mjs';
 import { parseYaml } from '@typedgraph/node-vault';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, QUERY_GROUP, register, toJson, jsonFlag, type Ctx } from '../cli.mjs';
 import type { RoleLens } from '../roles.mjs';
 import { usageText } from '../cli/help.mjs';
+import { resolveAnnotationTarget } from '../intent.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { resolveSchemaFolder, SCHEMA_FOLDER_FLAG } from '../config.mjs';
 import { st } from '../cli/styling.mjs';
@@ -18,13 +20,19 @@ function codeMode(flag: string | true | undefined, env: string | undefined): Cod
   return 'annotated';
 }
 
+/** A value in the table: a node by its id, an edge as `tg edges` prints one, a path by both; the whole objects are in `--json`. */
 function cell(v: Value): string {
   if (v === null || v === undefined) return 'null';
-  if (typeof v === 'object' && 'props' in (v as object)) {
-    const n = v as { id?: string; props?: Record<string, unknown> };
-    return String(n.props?.section ?? n.props?.requirement ?? n.props?.scenario ?? n.props?.element ?? n.props?.title ?? n.id ?? '?');
+  if (v instanceof NodeRef) return v.id;
+  if (v instanceof RelRef) return `${v.edge.sign < 0 ? '-' : ''}${v.edge.type}${Object.keys(v.edge.props).length ? ` ${JSON.stringify(v.edge.props)}` : ''}`;
+  if (v instanceof PathRef) {
+    return v.nodes.map((n, i) => {
+      const r = v.rels[i];
+      return r ? `${cell(n)} ${r.edge.source === n.id ? `-[${cell(r)}]->` : `<-[${cell(r)}]-`} ` : cell(n);
+    }).join('');
   }
-  return typeof v === 'string' ? v : JSON.stringify(v);
+  // Nodes and edges inside a list or map print the same way.
+  return typeof v === 'string' ? v : JSON.stringify(v, (_key, x: Value) => (x instanceof NodeRef || x instanceof RelRef || x instanceof PathRef ? cell(x) : x));
 }
 
 export const cypher = command({
@@ -182,28 +190,23 @@ export const edges = command({
       }
       throw e;
     }
-    const index = project.index();
-    const specs = project.specIndex();
-    const resolveTarget = (t: string): string => {
-      if (!isSpecTarget(t)) return index.resolveRef(t).resolved;
-      const r = specs?.resolve(t);
-      return r?.kind === 'requirement' ? r.requirement.id : r?.kind === 'scenario' ? r.scenario.id : t;
-    };
     const type = flags.get('type');
     const to = flags.get('to');
     const file = flags.get('file');
+    // A file or folder from the project root, also given as `./path` or absolute; `file#symbol` narrows to a declaration.
+    const under = typeof file === 'string' ? relative(ctx.root, resolve(ctx.root, file)).split(sep).join('/') : '';
     const rows = project.annotations().annotations.flatMap((a) =>
       a.edges.map((e) => ({
         type: e.type,
         sign: e.sign,
         source: `${a.file}${a.source.kind === 'symbol' ? `#${a.source.symbolPath}` : ''}`,
         line: a.line,
-        target: resolveTarget(e.target),
+        target: resolveAnnotationTarget(project, e.target),
         props: e.props,
         kind: a.kind,
       })),
     );
-    const out = rows.filter((r) => (typeof type !== 'string' || r.type === type) && (typeof to !== 'string' || r.target.toLowerCase().includes(to.toLowerCase())) && (typeof file !== 'string' || r.source.startsWith(file)));
+    const out = rows.filter((r) => (typeof type !== 'string' || r.type === type) && (typeof to !== 'string' || r.target.toLowerCase().includes(to.toLowerCase())) && (!under || r.source === under || r.source.startsWith(`${under}/`) || r.source.startsWith(`${under}#`)));
     if (ctx.json) {
       ctx.out(`${toJson(out, ctx.jsonFormat)}\n`);
       return out.length ? EXIT_OK : EXIT_FINDINGS;
