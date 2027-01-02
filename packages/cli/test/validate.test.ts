@@ -1,8 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, snapshot } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 interface Json {
@@ -22,15 +21,13 @@ const people = () =>
     '.obsidian/Ignored.md': '---\ntype: Person\n---\n',
   });
 
-const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
-
 describe('tg validate', () => {
   // @tg: verifies:: [[tests/tg-validate#Findings reported]] {since: "2026-10-09", level: unit}
   // @lat: [[tests/tg-validate#Findings reported]]
   // @tg: verifies:: [[openspec:tg-validate#Validate a vault#Findings reported]]
   it('lists schema findings per note without changing the vault', async () => {
     const v = people();
-    const before = new Map(files(v).map((f) => [f, readFileSync(f, 'utf8')]));
+    const before = snapshot(v);
     const r = await tg({ cwd: v, args: ['validate'] });
     expect(r.code).toBe(0);
     expect(r.out).toBe(
@@ -42,7 +39,7 @@ describe('tg validate', () => {
         '',
       ].join('\n'),
     );
-    for (const [f, t] of before) expect(readFileSync(f, 'utf8')).toBe(t);
+    expect(snapshot(v)).toEqual(before);
   });
 
   // @tg: verifies:: [[tests/tg-validate#Clean vault]] {since: "2026-10-09", level: unit}

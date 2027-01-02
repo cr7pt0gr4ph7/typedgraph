@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { afterAll } from 'vitest';
@@ -32,6 +32,20 @@ export function files(dir: string): string[] {
     .filter((e) => !e.isDirectory())
     .map((e) => relative(dir, join(e.parentPath, e.name)))
     .sort();
+}
+
+/**
+ * Everything below `dir`: its folders, and its files with their content and time of change. Two of them are equal when
+ * nothing was written in between, not even the same content again. `except` names a folder or file to leave out.
+ */
+export function snapshot(dir: string, { except }: { except?: string } = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    const path = relative(dir, join(e.parentPath, e.name));
+    if (path === except || path.startsWith(`${except}/`)) continue;
+    out[path] = e.isDirectory() ? 'folder' : `${statSync(join(dir, path)).mtimeMs}:${readFileSync(join(dir, path), 'latin1')}`;
+  }
+  return out;
 }
 
 /** Replace the first `from` in a file of `dir` with `to`. Throws when the file does not have it, so an edit cannot silently do nothing. */

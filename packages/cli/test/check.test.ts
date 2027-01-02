@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +7,7 @@ import { TG } from './support/annotations.js';
 import { latCheck } from './support/lat.js';
 import { REPO } from './support/repo.js';
 import { FORCED, useForcedColor, useTestTheme } from './support/test-theme.js';
-import { folder } from './support/folder.js';
+import { folder, snapshot } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
 
 // Standard input is file descriptor 0; here it is always empty.
@@ -317,12 +316,9 @@ describe('parity with lat check', () => {
 // @lat: [[tests/code-layer#Derived code nodes#Vault untouched]]
 // @tg: verifies:: [[openspec:code-layer#Derived code nodes#Vault untouched]]
 it('tg cypher --code all reads the project without creating or changing any file', async () => {
-  const { cpSync, mkdtempSync, readdirSync, statSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
+  const { cpSync } = await import('node:fs');
   const dir = folder();
   cpSync(SEEDED, dir, { recursive: true });
-  const snapshot = (d: string): string[] =>
-    readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? snapshot(join(d, e.name)) : [`${join(d, e.name)}:${statSync(join(d, e.name)).mtimeMs}:${statSync(join(d, e.name)).size}`]));
   const before = snapshot(dir);
   const r = await tg({ cwd: dir, args: ['cypher', '--code', 'all', 'MATCH (c:CodeSymbol) RETURN c.name ORDER BY c.name'] });
   expect(r.code).toBe(0);

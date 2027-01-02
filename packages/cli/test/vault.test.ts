@@ -1,9 +1,9 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
-import { folder, read } from './support/folder.js';
+import { folder, read, snapshot } from './support/folder.js';
 import { tg, tgJson } from './support/tg.js';
 
 function vault(): string {
@@ -104,7 +104,6 @@ it('copies an existing lat.md folder into a vault and leaves the source unchange
   mkdirSync(join(src, 'lat.md'));
   writeFileSync(join(src, 'lat.md/lat.md'), '# Lat\n\nIndex.\n\n- [[a]] — a\n');
   writeFileSync(join(src, 'lat.md/a.md'), '# A\n\nText.\n');
-  const snapshot = (d: string): string[] => readdirSync(d, { withFileTypes: true, recursive: true }).map((e) => `${e.parentPath}/${e.name}:${e.isDirectory() ? 0 : statSync(join(e.parentPath, e.name)).mtimeMs}`).sort();
   const before = snapshot(src);
   const dest = folder();
   const r = await tg({ cwd: dest, args: ['import', join(src, 'lat.md')] });

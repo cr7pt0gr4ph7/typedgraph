@@ -1,11 +1,11 @@
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import '../src/commands/index.mjs';
 import type { Harvest } from '../src/harvest.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
-import { read, removeAfterTests } from './support/folder.js';
+import { read, removeAfterTests, snapshot } from './support/folder.js';
 import { mcpClient } from './support/mcp.js';
 import { tg, tgJson } from './support/tg.js';
 
@@ -18,18 +18,6 @@ async function setup(config: object = {}) {
 const harvestJson = (root: string, env: Record<string, string>, ...args: string[]) => tgJson<Harvest>({ cwd: root, args: ['harvest', '--since', '2026-01-01', ...args] }, { env });
 
 const bySession = (h: Harvest, prefix: string) => h.candidates.filter((c) => c.anchor.includes(`/${prefix}`));
-
-/** Every file of the project outside the ignored session cache, with its contents. */
-function snapshot(root: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const e of readdirSync(root, { recursive: true, withFileTypes: true })) {
-    const full = join(e.parentPath, e.name);
-    const rel = relative(root, full);
-    if (!e.isFile() || rel.startsWith('.tg/sessions')) continue;
-    out[rel] = `${statSync(full).mtimeMs}:${readFileSync(full, 'utf8')}`;
-  }
-  return out;
-}
 
 describe('tg harvest', () => {
   // @tg: verifies:: [[openspec:tg-harvest#Harvest command#Candidates listed]]
@@ -226,10 +214,10 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Read-only on docs]]
   it('changes no file outside the session cache', async () => {
     const { root, env } = await setup();
-    const before = snapshot(root);
+    const before = snapshot(root, { except: '.tg/sessions' });
     await tg({ cwd: root, args: ['harvest', '--since', '2026-01-01'] }, { env });
     await tg({ cwd: root, args: ['harvest', '--format', 'json', '--since', '2026-01-01'] }, { env });
-    expect(snapshot(root)).toEqual(before);
+    expect(snapshot(root, { except: '.tg/sessions' })).toEqual(before);
   }, 30_000);
 
   // @tg: verifies:: [[openspec:tg-harvest#Code outcome#Approach survived]]
