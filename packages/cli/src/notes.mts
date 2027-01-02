@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileSelection, Graph, isSessionTarget, isSourceTarget, isSpecTarget, noteFormat, noteFrontmatter, noteMarkdown, parseAsciidoc, parseEdges, pathResolver, type Diagnostic, type Finding, type LinkResolver } from '@typedgraph/core';
 import { parseYaml } from '@typedgraph/node-vault';
-import { configFindingMessage } from './config.mjs';
 import type { Project } from './project.mjs';
 
 /** Diagnostic codes of notes that fail `tg check`; every other code is a warning. */
@@ -36,8 +35,7 @@ export interface NoteCheck {
 export function checkNotes(project: Project): NoteCheck {
   const findings: Finding[] = [];
   const warnings: Diagnostic[] = [];
-  const { config, error } = project.config();
-  if (error) findings.push({ kind: 'link', file: '.tg/config.json', line: 0, message: configFindingMessage(error) });
+  const { config } = project.config();
   for (const file of project.latAdocFiles()) {
     warnings.push({ path: file, line: 0, column: 0, code: 'adoc-in-lat', message: `${project.latDirName}/ holds only Markdown; ${file} is not read as lat.md sections` });
   }

@@ -1,7 +1,8 @@
-import { checkLattice, noteFormat, pathResolver, type CheckScope } from '@typedgraph/core';
+import { checkLattice, noteFormat, pathResolver, type CheckScope, type Finding } from '@typedgraph/core';
 import { evidenceNotes } from '../sessions-cache.mjs';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VALIDATION_GROUP, jsonFlag } from '../cli.mjs';
 import { formatFinding, formatLocation, highlightLinks } from '../colors.mjs';
+import { CONFIG_FILE, configFindingMessage } from '../config.mjs';
 import { checkNotes } from '../notes.mjs';
 import { countByExt, NoLatDir, Project } from '../project.mjs';
 import { st } from '../cli/styling.mjs';
@@ -28,7 +29,7 @@ export const check = command({
   flags: { json: jsonFlag('pretty') },
   exitCodes: {
     [EXIT_OK]: 'no errors found; warnings may be listed',
-    [EXIT_FINDINGS]: 'errors found in links, code refs, indexes or sections',
+    [EXIT_FINDINGS]: st`errors found in links, code refs, indexes or sections, or a broken ${st.loc('.tg/config.json')}, which every check reports`,
     [EXIT_ERROR]: 'usage error, unknown check or no docs folder',
   },
   run(ctx, args) {
@@ -69,7 +70,10 @@ export const check = command({
     );
     // Notes and `.adoc` files in the docs folder are checked with the links.
     const notes = !scope || scope === 'md' ? checkNotes(project) : { findings: [], warnings: [] };
-    const findings = [...lattice, ...notes.findings];
+    // A broken config falls back to the defaults, so no check, whatever its scope, may have read what the project asks for.
+    const { error: configError } = project.config();
+    const broken: Finding[] = configError ? [{ kind: 'link', file: CONFIG_FILE, line: 0, message: configFindingMessage(configError) }] : [];
+    const findings = [...lattice, ...broken, ...notes.findings];
     const files = countByExt([...new Set([...project.mdFiles(), ...project.noteFiles(), ...(needsCode ? project.sourceFiles() : [])])]);
     const elapsed = Date.now() - started;
     const evidence = !scope || scope === 'md' ? evidenceNotes(project.root, project.index().files, ctx.env) : [];

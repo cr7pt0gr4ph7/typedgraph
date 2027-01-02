@@ -90,6 +90,24 @@ it('locate does not claim to have searched inside names and points to tg search'
   expect(none.out).toBe('No sections matching "token" (no exact or fuzzy matches; to find a word inside names and text, use tg search)\n');
 });
 
+// @lat: [[tests/tg-check#Check#Broken config in every scope]]
+// @tg: verifies:: [[openspec:tg-check#Check#Broken config in every scope]] {level: integration}
+it('reports a broken .tg/config.json once in every scope', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tg-check-config-'));
+  for (const [path, text] of Object.entries({ 'lat.md/lat.md': '# Index\n\nEverything.\n\n- [[notes]]\n', 'lat.md/notes.md': '# Notes\n\nNotes.\n', '.tg/config.json': '{"schemaFolder": 3}' })) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  for (const scope of [[], ['md'], ['code-refs'], ['index'], ['sections']]) {
+    const r = await tg(dir, 'check', ...scope, '--json');
+    expect(r.code, scope.join()).toBe(1);
+    expect(JSON.parse(r.out).findings, scope.join()).toEqual([{ kind: 'link', file: '.tg/config.json', line: 0, message: '"schemaFolder" must be a folder path' }]);
+  }
+  writeFileSync(join(dir, '.tg/config.json'), '{}');
+  for (const scope of ['code-refs', 'index', 'sections']) expect((await tg(dir, 'check', scope)).code, scope).toBe(0);
+  rmSync(dir, { recursive: true });
+});
+
 // @tg: verifies:: [[tests/tg-check#Refs and expand#Code reference listed]] {since: "2026-10-04", level: unit}
 // @lat: [[tests/tg-check#Refs and expand#Code reference listed]]
 // @tg: verifies:: [[openspec:tg-check#Refs and expand#Code reference listed]]
