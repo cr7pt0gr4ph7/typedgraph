@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flag } from './cli/args.mjs';
-import { TG_CONFIG_PATH, configFolder, DEFAULT_SCHEMA_FOLDER, DEFAULT_INVERSE_HEADING, DEFAULT_TEMPLATES_FOLDER, frontmatterEdgesOf, inverseEdgesOf, normalizeFolder, parseConfig, schemaFolderOf, schemaFolderProblem, templatesFolderOf, type DeletionPolicy, type InversePlacement, type SourceOfTruth, type CheckedConfig, type TgConfig } from '@typedgraph/core';
+import { TG_CONFIG_PATH, configFolder, DEFAULT_SCHEMA_FOLDER, DEFAULT_INVERSE_HEADING, DEFAULT_TEMPLATES_FOLDER, frontmatterEdgesOf, inverseEdgesOf, normalizeFolder, parseConfig, schemaFolderOf, schemaFolderProblem, templatesFolderOf, type CodeMode, type DeletionPolicy, type InversePlacement, type SourceOfTruth, type CheckedConfig, type TgConfig } from '@typedgraph/core';
 import { st, type StyledText } from './cli/styling.mjs';
 
 export { configFolder, schemaFolderProblem };
@@ -10,7 +10,7 @@ export { configFolder, schemaFolderProblem };
 export const VAULT_FLAG = flag({
   kind: 'string',
   placeholder: 'dir',
-  description: st`vault folder to read (default: the current directory)`,
+  description: st`vault folder to read (default: ${st.flag('--dir')}, else the current directory)`,
 });
 
 /** `--schema-folder`, shared by every command that reads or writes the ontology. */
@@ -26,6 +26,22 @@ export const TEMPLATES_FOLDER_FLAG = flag({
   placeholderRaw: [['cliDefault', 'Templates']],
   description: st`folder of the type template notes (else ${st.value('templatesFolder')} in ${st.loc('.tg/config.json')}, else ${st.loc('Templates/')})`,
 });
+
+/** `--code`, shared by the commands that query the graph (`cypher`, `dashboard`). */
+export const CODE_FLAG = flag({
+  kind: 'choice',
+  choices: ['off', 'annotated', 'all'],
+  description: st`code nodes to add to the graph (default: ${st.value('TG_CODE')}, else ${st.default('annotated')})`,
+});
+
+/** The code mode of a run: `--code`, else `TG_CODE`, else `annotated`. */
+// @tg: implements:: [[openspec:code-layer#Code mode setting]]
+export function codeMode(flag: string | true | undefined, env: string | undefined): CodeMode {
+  const v = typeof flag === 'string' ? flag : env;
+  if (v === 'off' || v === 'all' || v === 'annotated') return v;
+  if (v) throw new Error(`unknown code mode "${v}"; expected off, annotated or all`);
+  return 'annotated';
+}
 
 /** `--[no-]frontmatter-edges`, shared by every command that can read frontmatter links as edges (`validate`, `sync`). */
 export const FRONTMATTER_EDGES_FLAG = flag({
@@ -53,6 +69,11 @@ export const CONFIG_FILE = TG_CONFIG_PATH;
 /** Contents of the `.tg/.gitignore` that keeps derived files out of git but `config.json` in. */
 export const TG_GITIGNORE = 'vectors.json\nvectors.f32\nsessions/\n';
 
+/** What is wrong with the config as the message of a finding on that file, which names it already. */
+export function configFindingMessage(error: string): string {
+  return error.replaceAll(`${TG_CONFIG_PATH}: `, '');
+}
+
 /** Read `.tg/config.json` under `root` and check it ({@link parseConfig}); a missing file is the empty config. */
 // @tg: implements:: [[openspec:tg-cli#Schema folder]]
 export function readConfig(root: string): CheckedConfig {
@@ -65,6 +86,14 @@ export function readConfig(root: string): CheckedConfig {
     if (code !== 'ENOENT' && code !== 'ENOTDIR') return { ...parseConfig(null), rolesError: `${TG_CONFIG_PATH}: cannot be read (${code ?? String(e)})` };
   }
   return parseConfig(text);
+}
+
+/** Tell the person what is wrong with the config of `root`; the command carries on, with the default for each broken key. */
+// @tg: implements:: [[openspec:tg-cli#Parser options from the project config]]
+// @tg: implements:: [[openspec:tg-cli#Sync options from the project config]]
+export function reportConfigError(root: string, err: (text: string) => void): void {
+  const { error } = readConfig(root);
+  if (error) err(`${error}; the default is used instead\n`);
 }
 
 /**

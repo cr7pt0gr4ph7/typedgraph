@@ -10,6 +10,7 @@ This directory defines the high-level concepts, business logic, and architecture
 - [[sidecar]] — headless Docker service exposing REST and MCP for RAG
 - [[embedded-search]] — planned: embedded Ladybug graph store, bundled local model and hybrid ranking on every host
 - [[cli]] — `tg` CLI: lat.md replacement, annotations, code layer, OpenSpec trace, vault integration
+- [[explorer]] — `@typedgraph/explorer`: local web page for requirements with their code, tests and design docs
 - [[asciidoc]] — AsciiDoc notes: properties in comments, typed edges, sections, links and host support
 - [[mdx]] — MDX notes: conversion to Markdown, edge properties, comments and links
 - [[okf]] — Open Knowledge Format: reading bundles, OKF export and conformance check
