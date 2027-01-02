@@ -24,7 +24,7 @@ Existing tools cover parts of this, checked on 2026-12-31:
 - **Search** over the names of requirements, sections, files and symbols, and over the text of requirements and documents. `--full-text-search off` leaves the text out; searching code is planned. A help lists the operators that limit a search, and `?` searches it.
 - Pages follow the files on disk without a restart.
 
-Out of scope: other spec frameworks (Spec Kit, Kiro, BMAD, GSD, OpenFlow, ADRs), editing, test results, a graph drawing, hosting the explorer, and where the list of linked words comes from.
+Out of scope: other spec frameworks (added by the change `add-explorer-frameworks`), editing, test results, a graph drawing, hosting the explorer, and where the list of linked words comes from.
 
 Planned for later: running the explorer in a VS Code dev container and opening it from VS Code, and showing the user documentation of a requirement next to its design docs once `tg` can link the two.
 

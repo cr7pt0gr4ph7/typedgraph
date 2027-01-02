@@ -10,7 +10,7 @@ import { Model } from '../src/model.mjs';
 import { explorerServer } from '../src/server.mjs';
 import { AREAS, areasOf, SHOW_ALL } from '../src/show.js';
 import type { Area, Index, Requirement, Show } from '../src/types.js';
-import { ask, makeProject, portOf, PROJECT, removeProjects, TG, write } from './support/project.js';
+import { ask, FRAMEWORK_FILES, makeProject, portOf, PROJECT, removeProjects, TG, write } from './support/project.js';
 
 const open: Server[] = [];
 afterEach(async () => {
@@ -74,6 +74,22 @@ describe('areas left out', () => {
     const site = all(built(root, at(area, level)));
     expect(site).not.toMatch(SECRET[area]);
     for (const other of AREAS.filter((a) => a !== area)) expect(site).toMatch(SECRET[other]);
+  });
+
+  // @tg: verifies:: [[openspec:explorer-frameworks#Spec files always shown#Requirements kept]]
+  // @tg: verifies:: [[openspec:explorer-frameworks#Spec files always shown#Decisions left out]]
+  // @lat: [[tests/tg-explorer#Areas left out#Specs of other frameworks kept]]
+  it('keeps the requirements of every framework without the docs, and no decision record', async () => {
+    const root = makeProject(FRAMEWORK_FILES);
+    const record = /0001-use-tokens|Use tokens|We use tokens|Cookies\./;
+    const specs = ['hash <code>passwords</code>', 'so that I see my data', 'Users sign in.', 'User signs in', 'Send invoices', 'the audit log'];
+    const before = await explore(root, 'build');
+    expect(before).toMatchObject({ exit: 0, err: '' });
+    expect(written(join(root, '.tg/dist/explorer'))).toMatch(record);
+    expect(await explore(root, 'build', '--include-design', 'off')).toMatchObject({ exit: 0, err: '' });
+    const site = written(join(root, '.tg/dist/explorer'));
+    expect(site).not.toMatch(record);
+    for (const text of specs) expect(site).toContain(text);
   });
 
   // @tg: verifies:: [[openspec:explorer-static-site#Areas left out#Absent from the server]]
@@ -196,7 +212,7 @@ describe('areas left out', () => {
   // @tg: verifies:: [[openspec:explorer-static-site#Areas left out#Area of a file]]
   // @lat: [[tests/tg-explorer#Areas left out#Area of a file]]
   it('tells the areas of a file by its path, and by tests written into it', () => {
-    const known = { openspec: new Set(['openspec/specs/a/spec.md']), docs: new Set(['lat.md/a.md', 'specs/001/spec.md']) };
+    const known = { specs: new Set(['openspec/specs/a/spec.md']), docs: new Set(['lat.md/a.md', 'specs/001/spec.md']) };
     const of = (file: string, text = ''): string => areasOf(file, known, () => text).join(' ');
     expect(of('openspec/specs/a/spec.md')).toBe('');
     for (const f of ['lat.md/a.md', 'specs/001/spec.md', 'README.md', 'openspec/changes/a/design.md']) expect(of(f), f).toBe('docs');

@@ -75,9 +75,17 @@ What the answers behind the pages hold for a small project.
 
 Totals and figures per capability equal those of `tg trace --json`, and a pending change counts apart.
 
-### Other framework
+### Every framework
 
-An ADR that `tg trace` knows is not among the requirements.
+Requirements of all six frameworks are shown with their kind, facts, text and number of scenarios, none without a text, and can be searched.
+
+### Figures of two frameworks
+
+With OpenSpec and Kiro, each has figures equal to those of `tg trace --json` for it.
+
+### Decision records among the docs
+
+A decision record is in the list of docs with its status and text, is no requirement, and changes no figure.
 
 ### Modified by a change
 
@@ -262,6 +270,10 @@ What is left out of a build and of the server at each level of code, tests and d
 ### Absent from the site
 
 With an area at `off` or `stats`, no data file of a build holds the marked paths, names and texts of that area, while those of the other areas are there.
+
+### Specs of other frameworks kept
+
+With the docs at `off`, a build holds the text of every framework's requirements and nothing of a decision record.
 
 ### Absent from the server
 
@@ -494,6 +506,10 @@ An id that does not exist leads to a page with a link to the closest one, for a 
 ### No OpenSpec requirements
 
 Without requirements the page says so and links to the design docs, which work.
+
+### Several frameworks
+
+The overview and the list name each of several frameworks, their pages open, and with one framework no name is shown.
 
 ### Narrow screens
 

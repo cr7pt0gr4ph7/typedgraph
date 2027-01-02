@@ -1,3 +1,4 @@
+import { frameworkOf } from '../frameworks.js';
 import { capabilityOf, kindOfPath, parseAt } from '../links.js';
 import type { Doc, Index, QuotePart, Requirement, RequirementItem, SectionLink, Source, WordUse } from '../types.js';
 import { get } from './api.svelte.js';
@@ -69,7 +70,7 @@ async function requirement(id: string, change: string | null): Promise<Preview |
     return { kind: `Scenario in ${q.name}`, text: cut(steps ?? words(s.html)), facts: s.testCount === null ? '' : s.testCount ? plural(s.testCount, 'test') : 'No test' };
   }
   const tested = q.testCount === null ? null : q.scenarios.filter((x) => x.testCount).length;
-  return { kind: `Requirement in ${q.capability}${q.change ? `, pending in ${q.change}` : ''}`, text: cut(words(q.html)), facts: linkedFacts({ places: q.codeCount, scenarios: q.scenarios.length, testedScenarios: tested }) };
+  return { kind: `${q.kind} in ${q.capability}${q.change ? `, pending in ${q.change}` : ''}`, text: cut(words(q.html)), facts: linkedFacts({ places: q.codeCount, scenarios: q.scenarios.length, testedScenarios: tested, tested: !!q.testCount }) };
 }
 
 const kindOfSection = (s: Pick<SectionLink, 'types' | 'file'>): string => `${s.types[0] ?? 'Section'} in ${s.file}`;
@@ -78,7 +79,7 @@ async function section(id: string, index: Index): Promise<Preview | null> {
   const d = await ask<Doc>(`/api/doc?id=${encodeURIComponent(id)}`);
   if (!d) return null;
   const s = d.section;
-  const title = index.docs.some((f) => f.id === s.id);
+  const title = !s.types.length && index.docs.some((f) => f.id === s.id);
   return { kind: title ? `Design doc · ${s.file}` : kindOfSection(s), text: cut(words(d.html)), facts: '' };
 }
 
@@ -101,14 +102,15 @@ async function word(name: string): Promise<Preview | null> {
   return w && { kind: 'Word in this project', text: plain(w.explained?.summary ?? ''), facts: `Used in ${plural(w.requirements.length, 'requirement')}` };
 }
 
-function capability(name: string, index: Index): Preview | null {
-  const c = index.capabilities.find((x) => x.name.toLowerCase() === name.toLowerCase());
+function capability(id: string, index: Index): Preview | null {
+  const c = index.capabilities.find((x) => x.id.toLowerCase() === id.toLowerCase());
   if (!c) return null;
+  const { group } = frameworkOf(c.id);
   const known = index.show.code !== 'off' || index.show.test !== 'off';
   const { requirements: n } = c.totals;
   const text = plain(c.purpose);
-  if (!n) return { kind: `Pending capability · ${c.name}`, text, facts: plural(c.items.length, 'pending requirement') };
-  return { kind: `Capability · ${c.name}`, text, facts: known ? `${c.totals.complete} of ${plural(n, 'requirement')} ${c.totals.complete === 1 ? 'is' : 'are'} complete` : plural(n, 'requirement') };
+  if (!n) return { kind: `Pending ${group.toLowerCase()} · ${c.name}`, text, facts: plural(c.items.length, 'pending requirement') };
+  return { kind: `${group} · ${c.name}`, text, facts: known ? `${c.totals.complete} of ${plural(n, 'requirement')} ${c.totals.complete === 1 ? 'is' : 'are'} complete` : plural(n, 'requirement') };
 }
 
 function change(name: string, index: Index): Preview | null {

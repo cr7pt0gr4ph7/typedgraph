@@ -1,8 +1,9 @@
 <!-- One requirement: its text, each scenario with its tests, its code and its design intent. -->
 <script lang="ts">
-  // @tg: implements:: [[openspec:explorer#Requirement page]] {reviewed: "fp:8f251f9d5b84"}
-  // @tg: implements:: [[openspec:explorer#Links are not results]] {reviewed: "fp:8f251f9d5b84"}
+  // @tg: implements:: [[openspec:explorer#Requirement page]] {reviewed: "fp:05f5f81bf5f1"}
+  // @tg: implements:: [[openspec:explorer#Links are not results]] {reviewed: "fp:05f5f81bf5f1"}
   import type { Snippet } from 'svelte';
+  import { frameworkOf, groupOf } from '../frameworks.js';
   import { typeIcon } from '../icons.js';
   import type { CapabilityView, Index, Requirement } from '../types.js';
   import { answerOf } from './api.svelte.js';
@@ -19,7 +20,7 @@
   import PlaceCard from './PlaceCard.svelte';
   import Places from './Places.svelte';
   import { here, withParams } from './router.svelte.js';
-  import { capabilityHref, docHref, requirementHref } from './site.js';
+  import { docHref, requirementHref } from './site.js';
   import SourceView from './SourceView.svelte';
   import { plural } from './text.js';
   import Trouble from './Trouble.svelte';
@@ -70,6 +71,10 @@
     void id;
     show(null);
   });
+  const framework = $derived(frameworkOf(id ?? ''));
+  /** Tested by itself, as its framework asks for no scenarios and it has none. */
+  const alone = $derived(!!q && !q.scenarios.length && !framework.scenarios);
+  const gap = $derived(q?.status === 'retired' ? 'muted' : 'gap-text');
   const tested = $derived(q ? q.scenarios.filter((s) => s.testCount).length : 0);
   /** Whether there is anything to read beside the requirement. */
   const readable = $derived(index.show.code === 'full' || index.show.test === 'full' || index.show.docs === 'full');
@@ -112,15 +117,16 @@
     <CapabilityPage {spec} {markdown} docs={index.show.docs === 'full'} />
   {:else if q}
     <article class={{ filled: markdown }} bind:this={article} style:min-height={least && !markdown ? `${least}px` : undefined}>
-      <p class="crumbs"><Icon of={typeIcon('Capability')} /><a href={capabilityHref(q.capability)}>{q.capability}</a> &nbsp;/&nbsp; <FilePath file={q.file} line={q.line} /></p>
+      <p class="crumbs"><Icon of={{ ...typeIcon('Capability'), label: framework.group }} /><a href={requirementHref(groupOf(q.id))}>{q.capability}</a> &nbsp;/&nbsp; <FilePath file={q.file} line={q.line} /></p>
       <div class="heading"><h1 tabindex="-1">{q.name}</h1><ViewSwitch /></div>
-      <ul class="types"><li><Icon of={typeIcon('Requirement')} quiet />Requirement</li></ul>
+      <ul class="types"><li><Icon of={typeIcon('Requirement')} quiet />{q.kind}</li>{#each q.facts as f (f)}<li class="fact">{f}</li>{/each}</ul>
       <ul class="state">
-        {#if q.codeCount !== null}<li class={q.codeCount ? 'ok' : 'gap-text'}>{@render jump(q.codeCount ? `Code linked in ${plural(q.codeCount, 'place')}` : 'No code linked', 'code', !!(q.code.length || q.annotation))}</li>{/if}
-        {#if q.testCount !== null}<li class={tested === q.scenarios.length ? 'ok' : 'gap-text'}>{@render jump(`${tested} of ${plural(q.scenarios.length, 'scenario')} ${q.scenarios.length === 1 ? 'has' : 'have'} a test`, 'scenarios', true)}</li>{/if}
+        {#if q.codeCount !== null}<li class={q.codeCount ? 'ok' : gap}>{@render jump(q.codeCount ? `Code linked in ${plural(q.codeCount, 'place')}` : 'No code linked', 'code', !!(q.code.length || q.annotation))}</li>{/if}
+        {#if q.testCount !== null && alone}<li class={q.testCount ? 'ok' : gap}>{@render jump(q.testCount ? `Tested in ${plural(q.testCount, 'place')}` : 'No test', 'scenarios', true)}</li>
+        {:else if q.testCount !== null}<li class={tested === q.scenarios.length ? 'ok' : 'gap-text'}>{@render jump(`${tested} of ${plural(q.scenarios.length, 'scenario')} ${q.scenarios.length === 1 ? 'has' : 'have'} a test`, 'scenarios', true)}</li>{/if}
         {#if q.explained !== null}<li class={q.explained ? 'ok' : 'muted'}>{@render jump(q.explained ? `Explained in ${plural(q.explained, 'section')}` : 'No design intent linked', 'intent', index.show.docs === 'full')}</li>{/if}
       </ul>
-      {#if q.change}<p class="note">Pending in the change <strong>{q.change}</strong>{#if q.replacesActive}. It would replace <a href={version(q.id, null)}>the current version</a>{/if}.</p>{/if}
+      {#if q.change}<p class="note">Pending in the change <strong>{q.change}</strong>{#if q.replacesActive}. It would replace <a href={version(q.id, null)}>the current version</a>{/if}.</p>{:else if q.status === 'pending'}<p class="note">Pending, and not counted in the figures.</p>{/if}
       {#each q.changedBy as c (c.change + c.kind)}
         <p class="note">The pending change <strong>{c.change}</strong> {#if c.kind === 'modifies'}modifies this requirement. <a href={version(q.id, c.change)}>See the pending version</a>{:else}removes or renames this requirement{/if}.</p>
       {/each}
@@ -129,6 +135,9 @@
       {:else}
         <Html class="text statement" html={q.html} />
         {#if !q.codeCount}{@render code(q)}{/if}
+        {#if alone}
+        {#if q.testCount !== null}<h2 id="scenarios" tabindex="-1">Tests</h2>{#if q.testCount}<Places places={q.tests} count={q.testCount} selected={src} cards what="test" />{:else}<p class={gap}>No test</p>{/if}{/if}
+        {:else}
         <div class="filtered">
           <h2 id="scenarios" tabindex="-1">{q.testCount === null ? 'Scenarios' : 'Scenarios and their tests'}</h2>
           {#if q.testCount !== null && q.scenarios.length}
@@ -147,7 +156,8 @@
             {#if s.testCount}<Places places={s.tests} count={s.testCount} selected={src} what="test" />{:else if s.testCount === 0}<p class="gap-text">No test</p>{/if}
           </section>
         {/each}
-        {#if q.testCount}<h2>Tests of the whole requirement</h2><Places places={q.tests} count={q.testCount} selected={src} cards what="test" />{/if}
+        {/if}
+        {#if q.testCount && !alone}<h2>Tests of the whole requirement</h2><Places places={q.tests} count={q.testCount} selected={src} cards what="test" />{/if}
         {#if q.codeCount}{@render code(q)}{/if}
         {#if q.other.length}<h2>Other links from code</h2><div class="cards">{#each q.other as o (`${o.type}${o.place.file}:${o.place.line}`)}<div><span class="muted">{o.type}</span><PlaceCard place={o.place} selected={src} /></div>{/each}</div>{/if}
         {#if index.show.docs === 'full'}
@@ -159,7 +169,7 @@
             </IntentCard>
           {/each}
           {#each q.files as s (s.id)}<IntentCard {s} selected={src}>Names this requirement in its frontmatter</IntentCard>{/each}
-          {#if q.capabilityFiles.length}<p class="muted">The whole capability {q.capability} is explained in {#each q.capabilityFiles as s, i (s.id)}{i > 0 ? ', ' : ''}<a href={docHref(s.id)}>{s.file}</a>{/each}.</p>{/if}
+          {#if q.capabilityFiles.length}<p class="muted">The whole {framework.group.toLowerCase()} {q.capability} is explained in {#each q.capabilityFiles as s, i (s.id)}{i > 0 ? ', ' : ''}<a href={docHref(s.id)}>{s.file}</a>{/each}.</p>{/if}
         {/if}
       {/if}
     </article>

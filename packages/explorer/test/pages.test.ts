@@ -11,7 +11,7 @@ import { explorerServer, folderServer, type Assets } from '../src/server.mjs';
 import { SHOW_ALL } from '../src/show.js';
 import type { Show } from '../src/types.js';
 import type { Word } from '../src/words.js';
-import { makeProject, portOf, PROJECT, removeProjects, TG, write } from './support/project.js';
+import { FRAMEWORK_FILES, makeProject, portOf, PROJECT, removeProjects, TG, write } from './support/project.js';
 
 const INSTALLED = '/opt/pw-browsers/chromium';
 const launch = (options: LaunchOptions = {}): Promise<Browser> => chromium.launch({ ...options, ...(existsSync(INSTALLED) ? { executablePath: INSTALLED } : { channel: 'chrome' }) });
@@ -1040,11 +1040,42 @@ describe.skipIf(!browser)('the pages in a browser', () => {
     const none = Object.fromEntries(Object.keys(PROJECT).filter((k) => /^(openspec|docs|src|test)\//.test(k)).map((k) => [k, null]));
     const url = await site(makeProject({ ...none, 'lat.md/auth.md': '# Auth\n\nHow signing in works.\n' }));
     const page = await openPage(`${url}/requirements`);
-    expect(await page.getByRole('main').innerText()).toContain('openspec/specs has no requirements');
+    expect(await page.getByRole('main').innerText()).toContain('tg finds no specs with requirements in this project.');
     await page.getByRole('link', { name: 'read the design docs' }).click();
     await heading(page, 'Docs');
     await page.getByRole('navigation', { name: 'Design docs' }).getByRole('link', { name: 'auth' }).click();
     await heading(page, 'Auth');
+  });
+
+  // @tg: verifies:: [[openspec:explorer-frameworks#Figures per framework#Two frameworks]]
+  // @tg: verifies:: [[openspec:explorer-frameworks#Figures per framework#One framework]]
+  // @lat: [[tests/tg-explorer#Pages#Several frameworks]]
+  it('names the frameworks where there are several, and leaves their names out for one', async () => {
+    const names = ['OpenSpec', 'Spec Kit', 'Kiro', 'BMAD', 'GSD', 'OpenFlow'];
+    const url = await site(makeProject(FRAMEWORK_FILES));
+    const page = await openPage(url);
+    const main = page.getByRole('main');
+    await heading(page, 'Requirements by spec framework');
+    expect((await main.getByRole('heading', { level: 2 }).allInnerTexts()).slice(0, 6)).toEqual(names);
+    expect(await main.innerText()).toContain('0 of 3 requirements are linked to code and tests');
+    await main.getByRole('link', { name: '001-auth' }).click();
+    await heading(page, '001-auth');
+    const list = page.getByRole('navigation', { name: 'Requirements' });
+    for (const name of names) await list.getByText(name, { exact: true }).waitFor();
+    await list.getByText('Pending', { exact: true }).click();
+    await list.getByText('Kiro', { exact: true }).waitFor({ state: 'detached' });
+    for (const name of ['OpenSpec', 'BMAD', 'OpenFlow']) await list.getByText(name, { exact: true }).waitFor();
+    await list.getByText('All', { exact: true }).click();
+    await list.getByRole('link', { name: 'US1: Sign in' }).click();
+    await heading(page, 'US1: Sign in');
+    expect(await page.getByRole('main').innerText()).toContain('the password is right');
+    await page.goto(`${url}/docs?id=adr:0001`);
+    await heading(page, '0001: Use tokens');
+    await page.getByRole('complementary').getByRole('link', { name: 'logIn' }).waitFor();
+
+    const one = await openPage(base);
+    await one.getByRole('main').getByText('with code and a test for every scenario').waitFor();
+    expect(await one.getByRole('main').innerText()).not.toMatch(/OpenSpec|by spec framework/);
   });
 
   // @tg: verifies:: [[openspec:explorer#Small screens and assistive use#Phone width]]

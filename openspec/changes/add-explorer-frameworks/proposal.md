@@ -21,7 +21,7 @@ Out of scope: frameworks that `tg` cannot read, files that describe how a framew
 
 ### Modified Capabilities
 
-None yet. Requirement list in the change `add-explorer` says that the explorer lists OpenSpec requirements "and none of other frameworks", with a scenario that the list holds no ADR. Start command and Overview page also name OpenSpec. That change is not archived, so they are adapted together with the code that makes them untrue.
+None. Start command, Served files, Overview page and Requirement list of `explorer` named OpenSpec only. They belong to the change `add-explorer`, which is not archived, so their texts were adapted there.
 
 ## Impact
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the `@typedgraph/explorer` command: a local, read-only web interface for exploring OpenSpec requirements and their links to code, tests and design docs.
+Defines the `@typedgraph/explorer` command: a local, read-only web interface for exploring the requirements of a project and their links to code, tests and design docs.
 
 ## ADDED Requirements
 
@@ -18,8 +18,8 @@ Defines the `@typedgraph/explorer` command: a local, read-only web interface for
 - **THEN** it says to run `tg init`, starts no server and exits 2
 
 #### Scenario: No OpenSpec requirements
-- **WHEN** the project has a docs folder but no OpenSpec requirements
-- **THEN** the server starts, the design docs can be read, and the requirements page says that `openspec/specs` has none
+- **WHEN** the project has a docs folder but no requirements of OpenSpec or another framework
+- **THEN** the server starts, the design docs can be read, and the requirements page says that `tg` finds none
 
 ### Requirement: Port choice
 The command SHALL use a fixed default port, take the next free one when it is in use, and use exactly the port given with `--port`.
@@ -69,7 +69,7 @@ The server SHALL NOT write to the project and SHALL answer only `GET` and `HEAD`
 - **THEN** the answer is 405 and no file in the project changes
 
 ### Requirement: Served files
-The server SHALL serve source only from the files `tg` reads for the project: its docs, OpenSpec specs and scanned source files. Any other path SHALL be answered as not found.
+The server SHALL serve source only from the files `tg` reads for the project: its docs, spec files and scanned source files. Any other path SHALL be answered as not found.
 
 #### Scenario: Ignored file
 - **WHEN** a request asks for the source of `.env`, which `.gitignore` lists
@@ -114,7 +114,7 @@ The overview SHALL show how many active requirements have linked code and a test
 
 #### Scenario: Same figures as tg trace
 - **WHEN** the project has active and pending requirements, some with gaps
-- **THEN** the totals and the figures per capability equal those computed from `tg trace --json` for active OpenSpec requirements
+- **THEN** the totals and the figures per capability equal those computed from `tg trace --json` for the active requirements of that framework
 
 ### Requirement: Requirements behind a figure
 Resting on a figure of the overview that counts requirements by what they have or lack, or on its part of the bar, SHALL list the requirements behind it until the pointer leaves, with the hint "Click to set filter" while no filter is set; choosing it SHALL keep the list until "Clear filter" or another figure is chosen.
@@ -128,7 +128,7 @@ Resting on a figure of the overview that counts requirements by what they have o
 - **THEN** the 58 requirements are listed with a hint that a click keeps them, and afterwards the capabilities are back
 
 ### Requirement: Requirement list
-The requirements view SHALL list OpenSpec requirements, and none of other frameworks, by capability, each marked by shape and color as complete or with a gap, with filters for all, gaps and pending. Each capability SHALL open and close, with an arrow that shows its state. The one of the shown page SHALL be open, its entry in view when the list opens. An open one SHALL start with an "Overview" entry for its page. Each SHALL say on demand what its count means, and each filter what it shows.
+The requirements view SHALL list the requirements of every spec framework that `tg` reads by capability, each marked by shape and color as complete or with a gap, with filters for all, gaps and pending. Each capability SHALL open and close, with an arrow that shows its state. The one of the shown page SHALL be open, its entry in view when the list opens. An open one SHALL start with an "Overview" entry for its page. Each SHALL say on demand what its count means, and each filter what it shows.
 
 #### Scenario: Gaps filter
 - **WHEN** the reader chooses the gaps filter
@@ -147,8 +147,8 @@ The requirements view SHALL list OpenSpec requirements, and none of other framew
 - **THEN** the list shows that entry
 
 #### Scenario: Other framework
-- **WHEN** the project also has ADRs
-- **THEN** the list holds no ADR
+- **WHEN** the project also has Spec Kit requirements
+- **THEN** the list holds them too, under the name of their framework
 
 ### Requirement: Requirement page
 A requirement's page SHALL show its rendered text, file and line, each scenario with the tests that verify it, tests that verify the requirement as a whole, the code that implements it, and its design intent. Its counts of code, tests and sections SHALL lead to these parts of the page, where the page has them. The reader SHALL be able to show only the scenarios with or without a test, and to show all again with "Clear filter". Using this filter SHALL NOT move it.

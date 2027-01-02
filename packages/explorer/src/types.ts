@@ -1,6 +1,8 @@
+import type { FrameworkId } from './frameworks.js';
+
 /** What the server sends to the pages. Every `html` field is rendered by `markdown.mts`, which escapes raw HTML. */
 
-/** What can be left out besides the OpenSpec files. */
+/** What can be left out besides the specs. */
 export type Area = 'code' | 'test' | 'docs';
 /** `off` leaves everything out, `stats` keeps only counts, `full` shows names and text. */
 export type Level = 'off' | 'stats' | 'full';
@@ -19,9 +21,16 @@ export interface Place {
   kind: string | null;
 }
 
+/** `retired` is kept in its file but no longer wanted. */
+export type Status = 'active' | 'pending' | 'retired';
+
 export interface RequirementItem {
   id: string;
+  /** With its title, where the name alone is a number. */
   name: string;
+  /** The start of its text, when its name is a number without a title. */
+  gist?: string;
+  status: Status;
   /** Set for a requirement of an unarchived change, also for its new version of an active requirement. */
   change: string | null;
   /** Has implementing code; null when code is left out. */
@@ -47,13 +56,16 @@ export interface Totals {
   testedScenarios: number | null;
 }
 
+/** What a framework calls a group of requirements: a capability, a feature or an epic. */
 export interface Capability {
+  /** Such as `openspec:auth`. */
+  id: string;
   name: string;
   /** The first paragraph of its purpose, as plain text; empty when its spec has none. */
   purpose: string;
   /** Active requirements only. */
   totals: Totals;
-  /** Active requirements, then pending ones. */
+  /** Active requirements, then pending and retired ones. */
   items: RequirementItem[];
 }
 
@@ -67,11 +79,11 @@ export interface ListedRequirement extends RequirementItem {
 export interface CapabilityView {
   id: string;
   name: string;
-  /** Its spec, or that of a change while it has none of its own. */
-  file: string;
+  /** Its spec files, or those of a change while it has none of its own. */
+  files: string[];
   /** Its purpose. */
   html: string;
-  /** Active requirements, then those that changes add. */
+  /** Active requirements, then pending ones that replace none, then retired ones. */
   requirements: ListedRequirement[];
   /** Docs files that name it and sections that link to one of its requirements, each with how it was found. */
   intent: (SectionLink & { how: string[] })[];
@@ -87,7 +99,10 @@ export interface Change {
   removed: RequirementItem[];
 }
 
+/** A file of the docs folder, or a decision record. */
 export interface DocFile {
+  /** The folder it is listed under. */
+  folder: string;
   file: string;
   /** The first section's id. */
   id: string;
@@ -103,7 +118,8 @@ export interface Index {
   stamp: number;
   /** Why the files could not be read last time; the rest is then the last good content. */
   error: string | null;
-  totals: Totals;
+  /** The spec frameworks that have requirements here, each with its own figures: there are none for all of them. */
+  frameworks: { id: FrameworkId; totals: Totals }[];
   capabilities: Capability[];
   changes: Change[];
   /** Empty unless docs are shown in full. */
@@ -152,7 +168,13 @@ export interface IntentLink extends SectionLink {
 export interface Requirement {
   id: string;
   name: string;
+  /** The name of its capability, with the framework's scheme where the project uses several. */
   capability: string;
+  /** What its framework calls it, such as `User story`. */
+  kind: string;
+  status: Status;
+  /** What its file says about it besides the text, such as `Priority P1`. */
+  facts: string[];
   file: string;
   line: number;
   /** The change this version belongs to; null for an active requirement. */
@@ -182,12 +204,14 @@ export interface Requirement {
 
 export interface Doc {
   section: SectionLink;
+  /** What a decision record says about itself, such as `Accepted`. */
+  facts: string[];
   parents: { id: string; title: string }[];
   html: string;
   children: SectionLink[];
-  /** Capabilities the file's frontmatter names, for its first section. */
+  /** Names of the capabilities the file's frontmatter names, for its first section. */
   capabilities: string[];
-  requirements: { id: string; name: string; capability: string; change: string | null; direct: boolean; through: string[] }[];
+  requirements: { id: string; name: string; gist?: string; capability: string; change: string | null; direct: boolean; through: string[] }[];
   code: { type: string; place: Place }[];
   tests: { type: string; place: Place }[];
   /** All places, also those that cannot be read; null when the area is left out. */

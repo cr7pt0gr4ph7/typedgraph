@@ -62,7 +62,7 @@ describe('a static build', () => {
     const root = makeProject();
     const r = await explore(root, 'build');
     expect(r).toMatchObject({ exit: 0, err: '' });
-    expect(r.out).toMatch(/into \.tg\/dist\/explorer .*4 requirements, 4 doc sections/);
+    expect(r.out).toMatch(/into \.tg\/dist\/explorer .*4 requirements, 5 doc sections/);
     expect(r.out).toContain('npx @typedgraph/explorer preview\n');
     const site = contents(join(root, '.tg/dist/explorer'));
     expect(Object.keys(site)).toEqual(expect.arrayContaining(['index.html', 'requirements/index.html', 'docs/index.html', 'source/index.html', 'app.js', 'app.css', '.nojekyll', 'THIRD-PARTY-LICENSES.txt']));

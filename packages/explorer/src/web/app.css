@@ -251,6 +251,14 @@ aside > .part { padding-right: calc(24px - var(--bar)); }
 .types + .text { margin-top: 18px; }
 .types li { display: flex; align-items: center; }
 .types .icon { width: 16px; height: 16px; }
+.types .fact { font-weight: 400; color: var(--muted); }
+.list .tree + .top { margin-top: 20px; }
+.framework { margin: 12px 0 4px; padding: 0 8px; font-size: 13px; color: var(--muted); }
+.framework:first-child { margin-top: 0; }
+.tree .gist { color: var(--muted); }
+.figures-of { margin-top: 40px; }
+.figures-of > h2 { font-size: 22px; line-height: 32px; }
+.figures-of .columns { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
 .jump { border: 0; padding: 0; background: none; color: inherit; font-weight: inherit; text-align: left; text-underline-offset: 3px; border-radius: 3px; }
 .jump:hover { text-decoration: underline; }
 .note { border-left: 3px solid var(--accent); background: var(--soft); padding: 8px 12px; margin-bottom: 12px; border-radius: 0 6px 6px 0; }

@@ -100,6 +100,119 @@ it('lets a valid token in', () => {});
   '.env': 'SECRET=hunter2\n',
 };
 
+/** What every other framework that `tg` reads adds to the small project, with links to some of it. */
+export const FRAMEWORK_FILES: Record<string, string> = {
+  '.specify/.gitkeep': ``,
+  'specs/001-auth/spec.md': `# Feature Specification: Auth
+
+## User Scenarios & Testing
+
+### User Story 1 - Sign in (Priority: P1)
+
+A user signs in with a password.
+
+**Why this priority**: Nothing works without it.
+
+**Independent Test**: Sign in.
+
+**Acceptance Scenarios**:
+
+1. **Given** an account, **When** the password is right, **Then** the user is in
+2. **Given** an account, **When** the password is wrong, **Then** the user is refused
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001**: System MUST hash \`passwords\`
+- **FR-002**: System MUST lock [NEEDS CLARIFICATION: after how many?]
+
+## Success Criteria
+
+- **SC-001**: Sign-in takes under 2 s
+`,
+  '.kiro/specs/auth/requirements.md': `# Requirements
+
+## Introduction
+
+Auth.
+
+### Requirement 1: Sign in
+
+**User Story:** As a user, I want to sign in, so that I see my data.
+
+#### Acceptance Criteria
+
+1. WHEN the password is right THEN the system SHALL let the user in
+2. IF the password is wrong THEN the system SHALL refuse
+`,
+  '_bmad/.gitkeep': ``,
+  'docs/prd.md': `# PRD
+
+## Requirements
+
+### Functional
+
+- FR1: Users sign in.
+- NFR1: Under 2 s.
+`,
+  'docs/stories/1.2.sign-in.md': `# Story 1.2: Sign in
+
+## Status
+
+Draft
+
+## Story
+
+**As a** user, I want to sign in.
+
+## Acceptance Criteria
+
+1. The right password works.
+2. A wrong one does not.
+`,
+  '.planning/REQUIREMENTS.md': `# Requirements
+
+## v1 Requirements
+
+### Authentication
+
+- [ ] **AUTH-01**: User signs in
+- [x] **AUTH-02**: User signs out
+
+## Out of Scope
+
+- [ ] **SSO-01**: Single sign-on
+`,
+  '.openflow/.gitkeep': ``,
+  'docs/current/billing/requirements.md': `# Requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| R1 | Send invoices | P1 |
+`,
+  'docs/current/billing/spec.md': `---
+{"scenarios":[{"id":"SC-001","name":"Pay","given":"a cart","when":"the user pays","then":"an invoice is sent","criticality":"high"}]}
+---
+# Billing
+`,
+  'docs/changes/refunds/requirements.md': `# Requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| R1 | Refund a payment | P1 |
+`,
+  'src/login.ts': `// ${TG} implements:: [[speckit:001-auth#FR-001]]
+// ${TG} implements:: [[kiro:auth#Requirement 1]]
+// ${TG} implements:: [[adr:0001]]
+export function logIn(): void {}
+`,
+  'test/login.test.ts': `// ${TG} verifies:: [[speckit:001-auth#FR-001]]
+// ${TG} verifies:: [[kiro:auth#Requirement 1#1.1]]
+it('logs in', () => {});
+`,
+};
+
 const made: string[] = [];
 
 /** Write a project into a new folder. Files given as null are left out. */

@@ -15,7 +15,7 @@ import type { CapabilityView, Doc, Index, MarkdownFile, Requirement, SearchGroup
 import { helpFor } from '../src/help.js';
 import { TextSearch, type Passage } from '../src/text.js';
 import { linkWords } from '../src/words.js';
-import { ask, makeProject, portOf, PROJECT, removeProjects, TG, write } from './support/project.js';
+import { ask, FRAMEWORK_FILES, makeProject, portOf, PROJECT, removeProjects, TG, write } from './support/project.js';
 
 const open: { close(): unknown }[] = [];
 afterEach(async () => {
@@ -242,21 +242,67 @@ describe('what the pages show', () => {
         testedScenarios: scenarios.filter((s) => s.verifiedBy.length > 0).length,
       };
     };
-    expect(index.totals).toEqual(count(all));
-    expect(index.totals).toMatchObject({ requirements: 3, codeOnly: 2, neither: 1, scenarios: 5, testedScenarios: 1 });
+    expect(index.frameworks[0]!.totals).toEqual(count(all));
+    expect(index.frameworks[0]!.totals).toMatchObject({ requirements: 3, codeOnly: 2, neither: 1, scenarios: 5, testedScenarios: 1 });
     for (const c of index.capabilities) expect(c.totals, c.name).toEqual(count(all.filter((r) => r.requirement.capability === c.name)));
     expect(index.changes).toMatchObject([{ name: 'add-x', added: [{ name: 'Remember me' }], modified: [{ name: 'Check token' }], removed: [] }]);
   });
 
-  // @tg: verifies:: [[openspec:explorer#Requirement list#Other framework]]
-  // @lat: [[tests/tg-explorer#Content#Other framework]]
-  it('leaves out requirements of other frameworks', async () => {
-    const root = makeProject();
+  // @tg: verifies:: [[openspec:explorer-frameworks#Figures per framework#Two frameworks]]
+  // @lat: [[tests/tg-explorer#Content#Figures of two frameworks]]
+  it('counts each framework by itself, as tg trace does', async () => {
+    const root = makeProject({ '.kiro/specs/auth/requirements.md': FRAMEWORK_FILES['.kiro/specs/auth/requirements.md']!, 'src/login.ts': FRAMEWORK_FILES['src/login.ts']! });
+    const index = await (await serve(root)).get<Index>('/api/index');
     let json = '';
     await run(['trace', '--json'], { cwd: root, out: (t) => (json += t), err: () => {}, env: {}, interactive: false });
-    expect(json).toContain('adr:');
-    const index = await (await serve(root)).get<Index>('/api/index');
+    const rows = (JSON.parse(json) as { requirement: { status: string; framework: string }; implemented: boolean; scenarios: { verifiedBy: unknown[] }[] }[]).filter((r) => r.requirement.status === 'active');
+    const count = (framework: string) => {
+      const own = rows.filter((r) => r.requirement.framework === framework);
+      const scenarios = own.flatMap((r) => r.scenarios);
+      return { requirements: own.length, codeOnly: own.filter((r) => r.implemented && r.scenarios.some((s) => !s.verifiedBy.length)).length, scenarios: scenarios.length, testedScenarios: scenarios.filter((s) => s.verifiedBy.length).length };
+    };
+    expect(index.frameworks.map((f) => f.id)).toEqual(['openspec', 'kiro']);
+    for (const f of index.frameworks) expect(f.totals, f.id).toMatchObject(count(f.id));
+    expect(count('openspec').requirements).toBe(3);
+    expect(count('kiro')).toEqual({ requirements: 1, codeOnly: 1, scenarios: 2, testedScenarios: 0 });
+  });
+
+  // @tg: verifies:: [[openspec:explorer-frameworks#Decisions among the design docs#Record in the list]]
+  // @tg: verifies:: [[openspec:explorer-frameworks#Decisions among the design docs#Record without code]]
+  // @lat: [[tests/tg-explorer#Content#Decision records among the docs]]
+  it('lists decision records with the docs and counts none of them', async () => {
+    const s = await serve(makeProject());
+    const index = await s.get<Index>('/api/index');
+    expect(index.docs.map((d) => d.file)).toContain('docs/adr/0001-use-tokens.md');
     expect(index.capabilities.flatMap((c) => c.items).map((i) => i.id).filter((id) => !id.startsWith('openspec:'))).toEqual([]);
+    const without = await (await serve(makeProject({ 'docs/adr/0001-use-tokens.md': null }))).get<Index>('/api/index');
+    expect(index.frameworks).toEqual(without.frameworks);
+    const record = await s.get<Doc>('/api/doc?id=adr:0001');
+    expect(record.facts).toEqual(['Accepted']);
+    expect(JSON.stringify(record)).toMatch(/0001: Use tokens.*We use tokens\./);
+  });
+
+  // @tg: verifies:: [[openspec:explorer#Requirement list#Other framework]]
+  // @lat: [[tests/tg-explorer#Content#Every framework]]
+  it('shows the requirements of every framework with their text and scenarios', async () => {
+    const s = await serve(makeProject(FRAMEWORK_FILES));
+    const index = await s.get<Index>('/api/index');
+    expect(index.frameworks.map((f) => f.id)).toEqual(['openspec', 'speckit', 'kiro', 'bmad', 'gsd', 'openflow']);
+    const shown = async (id: string) => {
+      const r = await s.get<Requirement>(`/api/requirement?id=${encodeURIComponent(id)}`);
+      return [r.name, r.kind, r.facts.join(', '), r.html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), r.scenarios.length];
+    };
+    expect(await shown('speckit:001-auth#US1')).toEqual(['US1: Sign in', 'User story', 'Priority P1', 'A user signs in with a password. Why this priority: Nothing works without it. Independent Test: Sign in.', 2]);
+    expect(await shown('speckit:001-auth#FR-002')).toEqual(['FR-002', 'Functional requirement', 'Needs clarification', 'System MUST lock [NEEDS CLARIFICATION: after how many?]', 0]);
+    expect(await shown('kiro:auth#Requirement 1')).toEqual(['Requirement 1: Sign in', 'Requirement', '', 'User Story: As a user, I want to sign in, so that I see my data.', 2]);
+    expect(await shown('bmad:prd#FR1')).toEqual(['FR1', 'Functional requirement', '', 'Users sign in.', 0]);
+    expect(await shown('gsd:requirements#AUTH-02')).toMatchObject(['AUTH-02', 'Requirement', expect.stringContaining('Checked off'), 'User signs out', 0]);
+    expect(await shown('openflow:billing#R1')).toEqual(['R1', 'Functional requirement', 'Priority P1', 'Send invoices', 0]);
+    for (const item of index.capabilities.flatMap((c) => c.items)) {
+      const r = await s.get<Requirement>(`/api/requirement?id=${encodeURIComponent(item.id)}&change=${item.change ?? ''}`);
+      expect(r.html.trim(), item.id).not.toBe('');
+    }
+    expect((await s.get<SearchGroup[]>('/api/search?q=AUTH-01'))[0]!.hits[0]).toMatchObject({ title: 'AUTH-01: User signs in' });
   });
 
   // @tg: verifies:: [[openspec:explorer#Pending requirements#Modified by a change]]
@@ -429,8 +475,8 @@ describe('what the pages show', () => {
     expect(text.name).toBe('In the text');
     const hits = text.hits as TextHit[];
     expect(text.found).toBe(hits.length);
-    expect(hits.map((h) => `${h.kind} ${h.title} ${h.context}`)).toEqual(['requirement Check token auth', 'section Sessions lat.md/auth.md', 'file 0002-look-back.md docs/adr/0002-look-back.md:7']);
-    expect(hits[2]!.text).toEqual([{ text: 'An ', found: false }, { text: 'audit', found: true }, { text: ' of signing in.', found: false }]);
+    expect(hits.map((h) => `${h.kind} ${h.title} ${h.context}`)).toEqual(['requirement Check token auth', 'section 0002: Look back docs/adr/0002-look-back.md', 'section Sessions lat.md/auth.md']);
+    expect(hits[1]!.text).toEqual([{ text: 'Accepted An ', found: false }, { text: 'audit', found: true }, { text: ' of signing in.', found: false }]);
     expect(groups.find((g) => g.name === 'Requirements')!.hits.map((h) => h.title)).toContain('Audit kept');
     // A section by its text, a kind, and the version of a change.
     expect((await search('decision: refused log')).at(-1)).toMatchObject({ name: 'In the text', hits: [{ title: 'Audit' }] });

@@ -17,7 +17,7 @@ See proposal.md for the motivation. Facts that shape the approach, measured in t
 
 **Non-Goals:**
 - Replacing `tg trace --html`, which stays the report for CI and publishing.
-- Interfaces that let other spec frameworks plug in. The ids already carry their scheme, so adding them later needs no new addresses.
+- Interfaces that let other spec frameworks plug in. The ids already carry their scheme, so the change `add-explorer-frameworks` needs no new addresses.
 
 ## Interface
 

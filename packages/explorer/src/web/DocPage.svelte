@@ -1,7 +1,7 @@
-<!-- One section of the docs folder, with everything linked to it. -->
+<!-- One section of the docs folder or one decision record, with everything linked to it. -->
 <script lang="ts">
-  // @tg: implements:: [[openspec:explorer#Design doc pages]] {reviewed: "fp:04fa3147afd3"}
-  // @tg: implements:: [[openspec:explorer#Links to elements]] {confidence: partial, reviewed: "fp:04fa3147afd3"}
+  // @tg: implements:: [[openspec:explorer#Design doc pages]] {reviewed: "fp:8433b6cb0eaa"}
+  // @tg: implements:: [[openspec:explorer#Links to elements]] {confidence: partial, reviewed: "fp:8433b6cb0eaa"}
   import type { Snippet } from 'svelte';
   import { escapeHtml } from '../escape.js';
   import { sectionIcon, typeIcon } from '../icons.js';
@@ -42,6 +42,9 @@
   const sharedOnly = $derived(!!d && d.requirements.every((q) => !q.direct));
   const implementsAll = $derived(!!d && d.code.length > 0 && d.code.length === d.codeCount && d.code.every((c) => c.type === 'implements'));
 
+  /** A decision record links to no requirement by itself. */
+  const record = $derived(!!d && /^adr:/i.test(d.section.id));
+
   $effect(() => { title = name; });
 </script>
 
@@ -66,6 +69,7 @@
   {:else if d}
     <div class="pad part">
       {#if d.requirements.length || d.capabilities.length || d.codeCount || d.testCount}
+        {#if !record}
         <h2>Requirements it explains</h2>
         {#if d.capabilities.length}<p class="found muted">The file names {d.capabilities.length === 1 ? 'the capability' : 'the capabilities'} {d.capabilities.join(', ')}</p>{/if}
         {#if d.requirements.length === 0}<p class="none muted">None linked to this section.</p>{:else if sharedOnly}<p class="found muted">Found through code that implements both</p>{/if}
@@ -74,12 +78,14 @@
             <RequirementItem {q}>{#if !sharedOnly}{#if q.direct}, linked directly{:else}, through shared code{/if}{/if}</RequirementItem>
           {/each}
         </ul>
+        {/if}
         {@render places(implementsAll ? 'Code that implements it' : 'Code linked to it', d.code, d.codeCount)}
         {@render places('Tests linked to it', d.tests, d.testCount)}
         {@render backlinks(d)}
       {:else}
         {@render backlinks(d)}
-        <h2>{d.codeCount === null ? 'Requirements' : 'Requirements and code'}</h2><p class="none muted">None linked to this section.</p>
+        {#if record}{#if d.codeCount !== null}<h2>Code</h2><p class="none muted">None linked to this decision.</p>{/if}
+        {:else}<h2>{d.codeCount === null ? 'Requirements' : 'Requirements and code'}</h2><p class="none muted">None linked to this section.</p>{/if}
       {/if}
     </div>
   {/if}
@@ -94,7 +100,7 @@
     <article class={{ filled: markdown }}>
       <p class="crumbs">{#each d.parents as p (p.id)}<a href={docHref(p.id)}>{p.title}</a>{' \u00a0/\u00a0 '}{/each}<FilePath file={d.section.file} line={d.section.line} /></p>
       <div class="heading"><h1 tabindex="-1">{d.section.title}</h1><ViewSwitch /></div>
-      {#if d.section.types.length}<ul class="types">{#each d.section.types as t (t)}<li><Icon of={typeIcon(t)} quiet />{t}</li>{/each}</ul>{/if}
+      {#if d.section.types.length}<ul class="types">{#each d.section.types as t (t)}<li><Icon of={typeIcon(t)} quiet />{t}</li>{/each}{#each d.facts as f (f)}<li class="fact">{f}</li>{/each}</ul>{/if}
       {#if markdown}
         <MarkdownView file={d.section.file} line={d.section.line} />
       {:else}

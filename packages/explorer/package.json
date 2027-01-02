@@ -1,7 +1,7 @@
 {
   "name": "@typedgraph/explorer",
   "version": "0.49.0",
-  "description": "A local web page for exploring a project's OpenSpec requirements with the code, tests and design docs linked to them",
+  "description": "A local web page for exploring a project's requirements (OpenSpec, Spec Kit, Kiro, BMAD, GSD, OpenFlow) with the code, tests and design docs linked to them",
   "type": "module",
   "license": "MIT",
   "homepage": "https://typedgraph.org/",
@@ -15,6 +15,8 @@
   },
   "keywords": [
     "openspec",
+    "spec-kit",
+    "kiro",
     "requirements",
     "traceability",
     "lat.md",

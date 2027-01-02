@@ -1,5 +1,5 @@
-import { dataPath } from './folder.js';
-import { capabilityId, capabilityOf, parseAt } from './links.js';
+import { capabilityPath, dataPath } from './folder.js';
+import { capabilityOf, parseAt } from './links.js';
 import { NameSearch } from './search.js';
 import { closest, docsNotShown, excerpt, markdownAt, noCapability, noMarkdown, noRequirement, noSection, notShown, noWord, requirementPart } from './source.js';
 import type { Answer, CapabilityView, Doc, FileView, Index, Requirement, SearchHit, WordUse } from './types.js';
@@ -10,8 +10,8 @@ const same = (a: string, b: string): boolean => a.replace(/\s+/g, ' ').toLowerCa
  * Answers the requests of the pages from the data files of a static build, as the server answers them from the
  * project. `load` gives the content of a file under `data/`, null when there is none, and throws when it cannot tell.
  */
-// @tg: implements:: [[openspec:explorer-static-site#Same pages as dev]] {confidence: partial, reviewed: "fp:03941b82687c"}
-// @tg: implements:: [[explorer#One set of answers]] {reviewed: "fp:03941b82687c"}
+// @tg: implements:: [[openspec:explorer-static-site#Same pages as dev]] {confidence: partial, reviewed: "fp:2fda08906f06"}
+// @tg: implements:: [[explorer#One set of answers]] {reviewed: "fp:2fda08906f06"}
 // @lat: [[explorer#One set of answers]]
 export function builtAnswers(load: (path: string) => Promise<unknown>): (url: string) => Promise<Answer<unknown>> {
   const kept = new Map<string, Promise<unknown>>();
@@ -33,9 +33,9 @@ export function builtAnswers(load: (path: string) => Promise<unknown>): (url: st
 
   async function requirement(id: string, change: string | null): Promise<Answer<Requirement>> {
     const { capabilities } = await index();
-    const all = capabilities.flatMap((c) => c.items.map((i) => ({ ...i, capability: c.name })));
+    const all = capabilities.flatMap((c) => c.items.map((i) => ({ ...i, capability: c.id })));
     const item = all.find((i) => same(i.id, requirementPart(id)));
-    const versions = item && (await read<Record<string, Requirement[]>>(dataPath('requirements', item.capability)))?.[item.id];
+    const versions = item && (await read<Record<string, Requirement[]>>(dataPath('requirements', capabilityPath(item.capability))))?.[item.id];
     // The first version is the active one, or the only one of a requirement that is not active yet.
     const found = change ? versions?.find((v) => v.change === change) : versions?.[0];
     if (found) return { ok: found };
@@ -44,13 +44,13 @@ export function builtAnswers(load: (path: string) => Promise<unknown>): (url: st
   }
 
   async function capability(id: string): Promise<Answer<CapabilityView>> {
-    const all = (await index()).capabilities.map((c) => ({ id: capabilityId(c.name), name: c.name }));
-    const name = capabilityOf(id) ?? id;
-    const c = all.find((x) => same(x.name, name));
-    const found = c && (await read<CapabilityView>(dataPath('capabilities', c.name)));
+    const all = (await index()).capabilities;
+    const wanted = capabilityOf(id) ?? id;
+    const c = all.find((x) => same(x.id, wanted));
+    const found = c && (await read<CapabilityView>(dataPath('capabilities', capabilityPath(c.id))));
     if (found) return { ok: found };
     const near = closest(all, id);
-    return noCapability(name, near && { id: near.id, title: near.name });
+    return noCapability(wanted, near && { id: near.id, title: near.name });
   }
 
   async function doc(id: string): Promise<Answer<Doc>> {

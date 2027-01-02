@@ -1,12 +1,13 @@
 import { realpathSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join, posix, relative, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import {
-  designIntent, isSpecTarget, parseEdges, scanFile, SpecIndex, specEntries, traceRequirements,
+  designIntent, isSpecTarget, locateSpecFile, parseEdges, scanFile, SpecIndex, specEntries, traceRequirements,
   type Annotation, type ElementSchema, type LinkResult, type ParsedEdge, type RequirementIntent, type RequirementTrace, type Section, type SpecRequirement, type SpecScenario, type TraceLink,
 } from '@typedgraph/core';
 import { Project } from '../../cli/src/project.mjs';
-import { capabilityId, capabilityOf, docHref, requirementHref, sourceHref } from './links.js';
+import { capabilityOf, docHref, requirementHref, sourceHref } from './links.js';
 import { edgeLabel, linkedBy } from './edges.js';
+import { factsOf, FRAMEWORK_IDS, frameworkOf, gistOf, groupOf, kindOf, requirementText, scenarioText, stepsOf, titleOf } from './frameworks.js';
 import { highlightLines, linkComments, markdownLines } from './highlight.mjs';
 import { sectionIcon, symbolIcon, typeIcon } from './icons.js';
 import { renderMarkdown, type LinkTargets } from './markdown.js';
@@ -40,19 +41,22 @@ const add = <K, V>(map: Map<K, V[]>, key: K, value: V): void => {
   else map.set(key, [value]);
 };
 
-const changeOf = (file: string): string | null => /^openspec\/changes\/([^/]+)\//.exec(file)?.[1] ?? null;
+const changeOf = (file: string): string | null => locateSpecFile(file)?.change ?? null;
+const isRecord = (r: SpecRequirement): boolean => r.framework === 'adr';
 
 /**
  * One reading of a project's files, with everything the pages show. It never changes; a new reading replaces it.
  * What `show` leaves out is left out here, so that neither the server nor a static build can give it away.
  */
-// @tg: implements:: [[openspec:explorer-static-site#Areas left out]] {reviewed: "fp:beba9d333b69"}
-// @tg: implements:: [[explorer#Left out in the model]] {reviewed: "fp:beba9d333b69"}
+// @tg: implements:: [[openspec:explorer-static-site#Areas left out]] {reviewed: "fp:dd72660f3a9b"}
+// @tg: implements:: [[explorer#Left out in the model]] {reviewed: "fp:dd72660f3a9b"}
 // @lat: [[explorer#Left out in the model]]
 export class Model {
   private readonly specs: SpecIndex;
-  /** OpenSpec requirements only, by id. */
+  /** The requirements of every spec framework, by id. */
   private readonly rows = new Map<string, RequirementTrace>();
+  /** Decision records, by id. They are design docs, and no requirements. */
+  private readonly records = new Map<string, RequirementTrace>();
   private readonly intent: Map<string, RequirementIntent>;
   /** Requirements of each change's own delta files, by change and id: the new text of a modified requirement is only here. */
   private readonly deltas = new Map<string, Map<string, { specs: SpecIndex; requirement: SpecRequirement }>>();
@@ -68,6 +72,8 @@ export class Model {
   private readonly capabilities: Capability[];
   private readonly changes: Change[];
   private readonly resolved = new Map<string, LinkResult>();
+  /** Whether more than one spec framework has requirements here. */
+  private readonly several: boolean;
   private searchCache: NameSearch | null = null;
   private textCache: TextSearch | null = null;
 
@@ -75,14 +81,14 @@ export class Model {
     this.specs = project.specIndex() ?? new SpecIndex();
     const index = project.index();
     // An unreadable docs or spec file would silently drop its requirements.
-    for (const f of [...project.mdFiles(), ...project.specPaths().filter((p) => p.startsWith('openspec/'))]) {
+    for (const f of [...project.mdFiles(), ...project.specPaths()]) {
       if (project.text(f) === null && isFile(join(project.root, f))) throw new Error(`cannot read ${f}`);
     }
     const listed = [...new Set([...project.mdFiles(), ...project.specPaths(), ...project.sourceFiles()])];
     // A static build in the project is a copy of it, not a part.
     const copies = listed.flatMap((f) => (f.endsWith(`/${MARKER}`) ? [f.slice(0, -MARKER.length)] : []));
-    const isSpec = (f: string): boolean => f.startsWith('openspec/');
-    const known = { openspec: new Set(project.specPaths().filter(isSpec)), docs: new Set([...project.mdFiles(), ...project.specPaths().filter((f) => !isSpec(f))]) };
+    const isSpec = (f: string): boolean => locateSpecFile(f)?.framework !== 'adr';
+    const known = { specs: new Set(project.specPaths().filter(isSpec)), docs: new Set([...project.mdFiles(), ...project.specPaths().filter((f) => !isSpec(f))]) };
     const areas = (this.areas = (f: string): Area[] => areasOf(f, known, () => project.text(f)));
     this.servable = new Set(listed.filter((f) => !copies.some((c) => f.startsWith(c)) && (!limited(show) || areas(f).every((a) => show[a] === 'full'))));
     const annotations = limited(show) ? linksShown(project.annotations().annotations, areas, show) : project.annotations().annotations;
@@ -90,7 +96,7 @@ export class Model {
       const openspec = specEntries(p.frontmatter).map((e) => e.entry);
       return openspec.length ? [{ file, openspec }] : [];
     });
-    for (const r of traceRequirements(this.specs, annotations, docs)) if ((r.requirement.framework ?? 'openspec') === 'openspec') this.rows.set(r.requirement.id, r);
+    for (const r of traceRequirements(this.specs, annotations, docs)) (isRecord(r.requirement) ? this.records : this.rows).set(r.requirement.id, r);
     this.intent = designIntent(this.specs, index, annotations, docs);
 
     for (const path of project.specPaths()) {
@@ -124,6 +130,7 @@ export class Model {
       if (!link) links.set(from, (link = { how: new Set(), line: ref.line, target: ref.target, edge: edges[0] ?? null }));
       for (const e of edges) link.how.add(plain(linkedBy(e)));
     }
+    this.several = new Set([...this.rows.keys()].map((id) => frameworkOf(id).id)).size > 1;
     this.capabilities = this.readCapabilities();
     this.changes = this.readChanges();
   }
@@ -179,34 +186,57 @@ export class Model {
   // @tg: implements:: [[openspec:explorer#Requirement list]] {confidence: partial}
   private readCapabilities(): Capability[] {
     const by = new Map<string, Capability>();
-    const of = (name: string): Capability => {
-      let c = by.get(name);
-      if (!c) by.set(name, (c = { name, purpose: this.purpose(name), totals: emptyTotals(this.show), items: [] }));
+    const of = ({ id: requirement, capability: name }: SpecRequirement): Capability => {
+      const id = groupOf(requirement);
+      let c = by.get(id);
+      if (!c) by.set(id, (c = { id, name, purpose: this.purpose(id), totals: emptyTotals(this.show), items: [] }));
       return c;
     };
     const rows = [...this.rows.values()];
     for (const r of rows.filter((x) => x.requirement.status === 'active')) {
-      const c = of(r.requirement.capability);
+      const c = of(r.requirement);
       c.items.push(this.itemOf(r));
       count(c.totals, r, this.show);
     }
-    for (const r of rows.filter((x) => x.requirement.status === 'pending')) of(r.requirement.capability).items.push(this.itemOf(r));
+    for (const r of rows.filter((x) => x.requirement.status === 'pending')) of(r.requirement).items.push(this.itemOf(r));
     for (const [change, list] of this.deltas) {
       for (const id of list.keys()) {
         const r = this.rows.get(id);
-        if (r?.requirement.status === 'active') of(r.requirement.capability).items.push(this.itemOf(r, change));
+        if (r?.requirement.status === 'active') of(r.requirement).items.push(this.itemOf(r, change));
       }
     }
-    return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const r of rows.filter((x) => x.requirement.status === 'retired')) of(r.requirement).items.push(this.itemOf(r));
+    const order = (c: Capability): number => FRAMEWORK_IDS.indexOf(frameworkOf(c.id).id);
+    return [...by.values()].sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
   }
 
-  /** What a capability is for: the first paragraph below `## Purpose` in its spec, or in the change that adds it. */
-  private purpose(capability: string): string {
-    for (const file of new Set([...this.rows.values()].filter((r) => r.requirement.capability === capability).map((r) => r.requirement.file))) {
-      const text = /^##\s+Purpose\s*\n+((?:(?!#).+\n?)+)/im.exec((this.project.text(file) ?? '').replace(/\r\n/g, '\n'))?.[1];
-      if (text) return inline(text);
+  /** What a capability is for: the first paragraph of its purpose, in its spec or in the change that adds it. */
+  private purpose(id: string): string {
+    for (const file of this.filesOf([...this.rows.values()].map((r) => r.requirement).filter((r) => groupOf(r.id) === id))) {
+      const text = this.purposeIn(file, id).split(/\n\s*\n/)[0]!;
+      if (text && !/^#/.test(text)) return inline(text);
     }
     return '';
+  }
+
+  /** The text below the heading that the framework of `id` has for the purpose; empty without one. */
+  private purposeIn(file: string, id: string): string {
+    const { purpose } = frameworkOf(id);
+    if (!purpose) return '';
+    const lines = (this.project.text(file) ?? '').split(/\r?\n/);
+    const from = lines.findIndex((l) => /^##\s/.test(l) && purpose.test(l.replace(/^##\s+/, '').trim()));
+    if (from < 0) return '';
+    const end = lines.findIndex((l, i) => i > from && /^#{1,2}\s/.test(l));
+    return lines.slice(from + 1, end < 0 ? undefined : end).join('\n').trim();
+  }
+
+  private filesOf(requirements: SpecRequirement[]): string[] {
+    return [...new Set(requirements.map((r) => r.file))];
+  }
+
+  /** The name of a requirement's capability; with the framework's scheme when the project uses several. */
+  private label(r: SpecRequirement): string {
+    return this.several ? groupOf(r.id) : r.capability;
   }
 
   private readChanges(): Change[] {
@@ -223,14 +253,19 @@ export class Model {
     }).filter((c) => c.added.length + c.modified.length + c.removed.length > 0);
   }
 
+  // @tg: implements:: [[openspec:explorer-frameworks#Figures per framework]] {confidence: partial}
   index(stamp: number, error: string | null): Index {
-    const totals = emptyTotals(this.show);
-    for (const c of this.capabilities) for (const k of Object.keys(totals) as (keyof Totals)[]) if (totals[k] !== null) totals[k] += c.totals[k] ?? 0;
+    const frameworks = FRAMEWORK_IDS.flatMap((id) => {
+      const own = this.capabilities.filter((c) => frameworkOf(c.id).id === id);
+      const totals = emptyTotals(this.show);
+      for (const c of own) for (const k of Object.keys(totals) as (keyof Totals)[]) if (totals[k] !== null) totals[k] += c.totals[k] ?? 0;
+      return own.length ? [{ id, totals }] : [];
+    });
     return {
       project: basename(this.project.root), show: this.show, docsDir: this.docsShown ? this.project.latDirName : '', stamp,
       // The reason may name a file that is left out.
       error: error && limited(this.show) ? 'some files cannot be read' : error,
-      totals, capabilities: this.capabilities, changes: this.changes, docs: this.docsShown ? this.docFiles() : [],
+      frameworks, capabilities: this.capabilities, changes: this.changes, docs: this.docsShown ? this.docFiles() : [],
     };
   }
 
@@ -243,34 +278,39 @@ export class Model {
   }
 
   private itemOf(r: RequirementTrace, change: string | null = r.requirement.change): RequirementItem {
-    const { id, name } = r.requirement;
+    const q = r.requirement;
+    const gist = gistOf(q);
     const [code, test] = [this.show.code !== 'off', this.show.test !== 'off'];
     return {
-      id, name, change, code: code ? r.implemented : null, tested: test ? r.verified : null,
+      id: q.id, name: titleOf(q), ...(gist && { gist }), status: change === null ? q.status : 'pending', change, code: code ? r.implemented : null, tested: test ? r.verified : null,
       places: code ? uniquePlaces(r.implementedBy.map((l) => this.place(l))).length : null,
       scenarios: r.scenarios.length, testedScenarios: test ? r.scenarios.filter((s) => s.verifiedBy.length).length : null,
     };
   }
 
+  // @tg: implements:: [[openspec:explorer-frameworks#Decisions among the design docs]]
   private docFiles(): DocFile[] {
     const home = `${this.project.latDirName}/${this.project.latDirName}`;
     const depth = (f: string): number => f.split('/').length;
-    return [...this.project.index().files].flatMap(([file, p]) => {
+    const folder = this.project.latDirName;
+    const docs = [...this.project.index().files].flatMap(([file, p]): DocFile[] => {
       const first = p.flat[0];
-      return first ? [{ file, id: first.id, title: first.heading, sections: p.flat.slice(1).map((s) => ({ id: s.id, title: s.heading, depth: s.depth })) }] : [];
+      return first ? [{ folder, file, id: first.id, title: first.heading, sections: p.flat.slice(1).map((s) => ({ id: s.id, title: s.heading, depth: s.depth })) }] : [];
     }).sort((a, b) => Number(b.file === home) - Number(a.file === home) || depth(a.file) - depth(b.file) || a.file.localeCompare(b.file));
+    const records = [...this.records.values()].map(({ requirement: r }): DocFile => ({ folder: dirname(r.file), file: r.file, id: r.id, title: titleOf(r), sections: [] }));
+    return [...docs, ...records.sort((a, b) => a.file.localeCompare(b.file))];
   }
 
   /** A requirement as it is, or as `change` would make it. */
-  // @tg: implements:: [[openspec:explorer#Requirement page]] {confidence: partial}
-  // @tg: implements:: [[openspec:explorer#Pending requirements]]
+  // @tg: implements:: [[openspec:explorer#Requirement page]] {confidence: partial, reviewed: "fp:4165abf8de72"}
+  // @tg: implements:: [[openspec:explorer#Pending requirements]] {reviewed: "fp:4165abf8de72"}
   requirement(id: string, change: string | null): Answer<Requirement> {
     const hit = this.specs.resolve(id);
     const row = hit.kind === 'missing' ? undefined : this.rows.get(hit.requirement.id);
     const delta = change && row ? this.deltas.get(change)?.get(row.requirement.id) : undefined;
     if (!row || (change && !delta)) {
       const near = row?.requirement ?? closest([...this.rows.values()].map((r) => r.requirement), id);
-      return noRequirement(id, row ? change : null, near && { id: near.id, title: near.name });
+      return noRequirement(id, row ? change : null, near && { id: near.id, title: titleOf(near) });
     }
     const active = row.requirement;
     const shown = delta?.requirement ?? active;
@@ -293,16 +333,20 @@ export class Model {
     return {
       ok: {
         id: active.id,
-        name: shown.name,
-        capability: active.capability,
+        name: titleOf(shown),
+        capability: this.label(active),
+        kind: kindOf(shown),
+        status: shown.status,
+        facts: factsOf(shown),
         file: shown.file,
         line: shown.line,
         change: shown.change,
         replacesActive: shown.status === 'pending' && active.status === 'active',
-        html: this.render(body(specs, shown.id), targets),
+        html: this.render(textOf(specs, shown), targets),
         scenarios: shown.scenarios.map((s): Scenario => {
-          const text = body(this.project.text(s.file) !== null && s.file !== shown.file ? this.deltaSpecs(s.file) ?? specs : specs, s.id, `${active.id}#${s.name}`);
-          return { id: `${active.id}#${s.name}`, name: s.name, file: s.file, line: s.line, steps: steps(text, (t) => this.render(t, targets)), html: this.render(text, targets), ...tests(testsOf(s)), change: shown.status === 'active' ? changeOf(s.file) : null };
+          const from = this.project.text(s.file) !== null && s.file !== shown.file ? this.deltaSpecs(s.file) ?? specs : specs;
+          const text = scenarioText(shown, linesOf(from, s.id, `${active.id}#${s.name}`));
+          return { id: `${active.id}#${s.name}`, name: s.name, file: s.file, line: s.line, steps: stepsOf(text)?.map((x) => ({ word: x.word, html: this.render(x.text, targets) })) ?? null, html: this.render(text, targets), ...tests(testsOf(s)), change: shown.status === 'active' ? changeOf(s.file) : null };
         }),
         ...tests(row.verifiedBy),
         code: this.readable(code),
@@ -320,23 +364,24 @@ export class Model {
   }
 
   /** A capability as a whole: its purpose, its requirements in short, and the docs on it. */
-  // @tg: implements:: [[openspec:explorer#Capability page]] {confidence: partial}
+  // @tg: implements:: [[openspec:explorer#Capability page]] {confidence: partial, reviewed: "fp:ae784d7b765b"}
   capability(id: string): Answer<CapabilityView> {
-    const name = capabilityOf(id) ?? id;
-    const c = this.capabilities.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    const wanted = capabilityOf(id) ?? id;
+    const c = this.capabilities.find((x) => x.id.toLowerCase() === wanted.toLowerCase());
     if (!c) {
-      const near = closest(this.capabilities.map((x) => ({ id: capabilityId(x.name), name: x.name })), id);
-      return noCapability(name, near && { id: near.id, title: near.name });
+      const near = closest(this.capabilities, id);
+      return noCapability(wanted, near && { id: near.id, title: near.name });
     }
     // The new version of an active requirement belongs to the page of that requirement.
     const own = c.items.filter((i) => !i.change || this.rows.get(i.id)!.requirement.status === 'pending');
-    const file = this.rows.get(own[0]!.id)!.requirement.file;
-    const purpose = /^##\s+Purpose\s*\n([\s\S]*?)(?=^#{1,2}\s|$(?![\s\S]))/im.exec((this.project.text(file) ?? '').replace(/\r\n/g, '\n'))?.[1]?.trim() ?? '';
+    const active = own.filter((i) => i.status === 'active');
+    const files = this.filesOf((active.length ? active : own).map((i) => this.rows.get(i.id)!.requirement));
+    const file = files.find((f) => this.purposeIn(f, c.id)) ?? files[0]!;
     const index = this.project.index();
     const how = new Map<string, Set<string>>();
     const found = (section: string, text: string): void => void how.set(section, (how.get(section) ?? new Set()).add(text));
     const first = (f: string): string[] => index.files.get(f)?.flat.slice(0, 1).map((s) => s.id) ?? [];
-    for (const i of own) for (const f of this.intent.get(i.id)?.groupFiles ?? []) for (const s of first(f)) found(s, 'Names this capability in its frontmatter');
+    for (const i of own) for (const f of this.intent.get(i.id)?.groupFiles ?? []) for (const s of first(f)) found(s, `Names this ${frameworkOf(c.id).group.toLowerCase()} in its frontmatter`);
     for (const i of own) {
       const intent = this.intent.get(i.id);
       for (const f of intent?.files ?? []) for (const s of first(f)) found(s, `Names ${i.name} in its frontmatter`);
@@ -348,11 +393,11 @@ export class Model {
     });
     return {
       ok: {
-        id: capabilityId(c.name),
+        id: c.id,
         name: c.name,
-        file,
-        html: this.render(purpose, this.targets(file)),
-        requirements: own.map((i) => ({ ...i, about: inline(body(this.specs, i.id).trim().split(/\n\s*\n/)[0]!) })),
+        files,
+        html: this.render(this.purposeIn(file, c.id), this.targets(file)),
+        requirements: own.map((i) => ({ ...i, about: inline(textOf(this.specs, this.rows.get(i.id)!.requirement).trim().split(/\n\s*\n/).find((p) => !/^#/.test(p)) ?? '') })),
         intent: this.docsShown ? intent : [],
         explained: this.show.docs === 'off' ? null : intent.length,
       },
@@ -364,9 +409,11 @@ export class Model {
     return null;
   }
 
-  // @tg: implements:: [[openspec:explorer#Design doc pages]] {confidence: partial}
+  // @tg: implements:: [[openspec:explorer#Design doc pages]] {confidence: partial, reviewed: "fp:c8f3cc596bfa"}
   doc(id: string): Answer<Doc> {
     if (!this.docsShown) return docsNotShown();
+    const record = this.recordOf(id);
+    if (record) return { ok: this.recordView(record) };
     const index = this.project.index();
     const r = index.resolve(id);
     if (r.kind !== 'section') {
@@ -384,13 +431,15 @@ export class Model {
     return {
       ok: {
         section: this.sectionLink(s),
+        facts: [],
         parents: this.parents(s).map((p) => ({ id: p.id, title: p.heading })),
         html: this.render(text, this.targets(s.filePath, (at) => docHref(s.id, at))),
         children: s.children.map((c) => this.sectionLink(c)),
-        capabilities: first ? [...new Set(specEntries(index.files.get(s.filePath)?.frontmatter).map((e) => e.entry.replace(/^openspec:/, '')).filter((e) => this.capabilities.some((c) => c.name === e)))] : [],
+        capabilities: first ? this.named(s.filePath) : [],
         requirements: (this.explained.get(s.id) ?? []).map(({ id: rid, direct, through }) => {
           const q = this.rows.get(rid)!.requirement;
-          return { id: rid, name: q.name, capability: q.capability, change: q.change, direct, through: [...new Set(through)] };
+          const gist = gistOf(q);
+          return { id: rid, name: titleOf(q), ...(gist && { gist }), capability: this.label(q), change: q.change, direct, through: [...new Set(through)] };
         }).sort((a, b) => Number(b.direct) - Number(a.direct) || a.id.localeCompare(b.id)),
         code: seen(placed.filter((l) => !isTest(l))),
         tests: seen(placed.filter(isTest)),
@@ -401,6 +450,53 @@ export class Model {
           return from ? [{ ...this.sectionLink(from), how: link.how.size ? [...link.how] : ['Mentions it in the text'], quote: this.quote(from, link) }] : [];
         }).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
       },
+    };
+  }
+
+  /** The capabilities that the frontmatter of a docs file names. */
+  private named(file: string): string[] {
+    const entries = new Set(specEntries(this.project.index().files.get(file)?.frontmatter).map((e) => capabilityOf(e.entry)?.toLowerCase()));
+    return this.capabilities.filter((c) => entries.has(c.id.toLowerCase())).map((c) => (this.several ? c.id : c.name));
+  }
+
+  /** The decision record that an address or a link names. */
+  private recordOf(target: string): RequirementTrace | undefined {
+    const r = /^adr:/i.test(target) ? this.specs.resolve(target) : null;
+    return r && r.kind !== 'missing' ? this.records.get(r.requirement.id) : undefined;
+  }
+
+  private recordLink(r: SpecRequirement): SectionLink {
+    return { id: r.id, title: titleOf(r), path: [], file: r.file, line: r.line, summary: plain(r.text), types: ['Decision'] };
+  }
+
+  /** A decision record as a design doc, with the code and the docs that link to it. */
+  private recordView(t: RequirementTrace): Doc {
+    const r = t.requirement;
+    const places = (links: TraceLink[], type: (l: TraceLink) => string): Doc['code'] => links.map((l) => ({ type: type(l), place: this.place(l) }));
+    const isTest = (l: TraceLink): boolean => l.symbol === null && l.test !== null;
+    const code = places([...t.implementedBy, ...t.other.filter((l) => !isTest(l))], (l) => edgeLabel(1, l.type));
+    const tests = places([...t.verifiedBy, ...t.other.filter(isTest)], (l) => edgeLabel(1, l.type));
+    const seen = (list: Doc['code']): Doc['code'] => list.filter((l) => this.servable.has(l.place.file));
+    const index = this.project.index();
+    return {
+      section: this.recordLink(r),
+      facts: factsOf(r),
+      parents: [],
+      html: this.render(linesOf(this.specs, r.id).slice(1).join('\n'), this.targets(r.file)),
+      children: [],
+      capabilities: [],
+      requirements: [],
+      code: seen(code),
+      tests: seen(tests),
+      codeCount: this.show.code === 'off' ? null : code.length,
+      testCount: this.show.test === 'off' ? null : tests.length,
+      backlinks: index.refs().filter((ref) => this.recordOf(ref.target) === t).flatMap((ref) => {
+        const from = index.section(ref.fromSection);
+        return from ? [{ ref, from }] : [];
+      }).filter(({ from }, i, all) => all.findIndex((x) => x.from.id === from.id) === i).map(({ ref, from }) => {
+        const edge = parseEdges(this.project.text(from.filePath) ?? '').edges.find((e) => e.line + 1 === ref.line && `${e.target}${e.subpath ? `#${e.subpath}` : ''}` === ref.target) ?? null;
+        return { ...this.sectionLink(from), how: [edge ? plain(linkedBy(edge)) : 'Mentions it in the text'], quote: this.quote(from, { line: ref.line, target: ref.target, edge }) };
+      }).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
     };
   }
 
@@ -485,7 +581,7 @@ export class Model {
   }
 
   /** Where a word is explained and used. */
-  // @tg: implements:: [[openspec:explorer#Linked words]] {reviewed: "fp:780ad4c79cfd"}
+  // @tg: implements:: [[openspec:explorer#Linked words]] {reviewed: "fp:1f7a7383db74"}
   word(name: string): Answer<WordUse> {
     const word = this.words.find((w) => w.word.toLowerCase() === name.toLowerCase());
     if (!word) return noWord(name);
@@ -501,7 +597,7 @@ export class Model {
         word: word.word,
         explained: main ? this.sectionLink(main) : null,
         titled: titled.map((s) => this.sectionLink(s)),
-        requirements: [...this.rows.values()].filter(({ requirement: r }) => uses(r.name) || uses(body(this.specs, r.id)) || r.scenarios.some((s) => uses(s.name) || uses(body(this.specs, s.id)))).map((r) => ({ ...this.itemOf(r), capability: r.requirement.capability })),
+        requirements: [...this.rows.values()].filter(({ requirement: r }) => uses(titleOf(r)) || uses(textOf(this.specs, r)) || r.scenarios.some((s) => uses(s.name) || uses(scenarioText(r, linesOf(this.specs, s.id))))).map((r) => ({ ...this.itemOf(r), capability: this.label(r.requirement) })),
         sections: sections.filter((s) => !titled.includes(s) && uses((texts.get(s.filePath) ?? []).slice(s.startLine, s.endLine).join('\n'))).map((s) => this.sectionLink(s)),
       },
     };
@@ -516,9 +612,11 @@ export class Model {
         const r = this.specs.resolve(target);
         if (r.kind !== 'missing' && this.rows.has(r.requirement.id)) {
           hit = r.kind === 'scenario'
-            ? { type, kind: 'scenario', id: r.scenario.id, title: r.scenario.name, context: r.requirement.name, types: [] }
-            : { type, kind: 'requirement', id: r.requirement.id, title: r.requirement.name, context: r.requirement.capability, types: [] };
+            ? { type, kind: 'scenario', id: r.scenario.id, title: r.scenario.name, context: titleOf(r.requirement), types: [] }
+            : { type, kind: 'requirement', id: r.requirement.id, title: titleOf(r.requirement), context: this.label(r.requirement), types: [] };
         }
+        const record = this.docsShown ? this.recordOf(target)?.requirement : undefined;
+        if (record) hit = { type, kind: 'section', id: record.id, title: titleOf(record), context: record.file, types: ['Decision'] };
       } else if (this.docsShown) {
         const id = this.sectionId(target);
         const s = id ? this.project.index().section(id) : undefined;
@@ -561,25 +659,31 @@ export class Model {
   }
 
   /** The documents by heading: requirements and scenarios, docs sections, and the parts of other Markdown files. */
-  // @tg: implements:: [[openspec:explorer#Full-text search]] {confidence: partial}
+  // @tg: implements:: [[openspec:explorer#Full-text search]] {confidence: partial, reviewed: "fp:21993b78bef4"}
   private passages(): Passage[] {
     const at = new Map<string, SearchHit>();
     const put = ({ file, line }: { file: string; line: number }, hit: SearchHit): void => void at.set(`${file}:${line}`, hit);
-    for (const { requirement: r } of this.rows.values()) for (const { place, hit } of specHits(r, r.change)) put(place, hit);
+    for (const { requirement: r } of this.rows.values()) for (const { place, hit } of this.specHits(r, r.change)) put(place, hit);
     // Also as a change rewrites them.
-    for (const [change, list] of this.deltas) for (const [id, { requirement: r }] of list) for (const { place, hit } of specHits({ ...r, id }, change)) if (!at.has(`${place.file}:${place.line}`)) put(place, hit);
+    for (const [change, list] of this.deltas) for (const [id, { requirement: r }] of list) for (const { place, hit } of this.specHits({ ...r, id }, change)) if (!at.has(`${place.file}:${place.line}`)) put(place, hit);
     if (this.docsShown) for (const s of this.project.index().sections()) put({ file: s.filePath, line: s.startLine }, this.sectionHit(s));
+    const records = new Map([...this.records.values()].map(({ requirement: r }) => [r.file, r]));
     const out: Passage[] = [];
     const seen = new Set<string>();
     for (const file of this.servable) {
       if (!/\.(md|adoc)$/i.test(file)) continue;
-      for (const { line, heading, lines } of headed((this.read(file) ?? '').split(/\r?\n/))) {
+      const record = records.get(file);
+      if (record) {
+        out.push({ text: runningText((this.read(file) ?? '').split(/\r?\n/).slice(record.line).filter((l) => !/^#+\s/.test(l))), hit: this.recordHit(record) });
+        continue;
+      }
+      for (const { line, heading, lines } of headed((this.read(file) ?? '').split(/\r?\n/), (l) => at.has(`${file}:${l}`))) {
         const text = runningText(lines);
         const hit = at.get(`${file}:${line}`);
         // What a change removes has no page, and what it repeats is found already.
         if (!text || (!hit && changeOf(file) && /^#+\s+(Requirement|Scenario):/i.test(heading))) continue;
         const key = `${hit?.kind} ${hit?.title}\n${text}`;
-        if (hit && file.startsWith('openspec/') && seen.has(key)) continue;
+        if (hit && hit.kind !== 'section' && seen.has(key)) continue;
         seen.add(key);
         out.push({ text, hit: hit ?? { part: this.part(file), kind: 'file', of: null, title: basename(file), context: `${file}:${line}`, href: sourceHref(file, line) } });
       }
@@ -589,6 +693,20 @@ export class Model {
 
   private sectionHit(s: Section): SearchHit {
     return { part: this.part(s.filePath), kind: 'section', of: this.typesOf(s)[0] ?? null, title: s.heading, context: s.filePath, href: docHref(s.id) };
+  }
+
+  private recordHit(r: SpecRequirement): SearchHit {
+    return { part: 'Design docs', kind: 'section', of: 'Decision', title: titleOf(r), context: r.file, href: docHref(r.id) };
+  }
+
+  /** How a requirement and its scenarios are found, with their places. */
+  private specHits(r: SpecRequirement, change: string | null): { place: { file: string; line: number }; hit: SearchHit }[] {
+    const hit = (kind: 'requirement' | 'scenario', title: string, context: string, id: string): SearchHit => ({ part: 'Requirements', kind, of: null, title, context, href: requirementHref(id, change) });
+    const [name, of, gist] = [titleOf(r), this.label(r), gistOf(r)];
+    return [
+      { place: r, hit: hit('requirement', gist ? `${name}: ${gist}` : name, change ? `${of}, pending in ${change}` : of, r.id) },
+      ...r.scenarios.map((s) => ({ place: s, hit: hit('scenario', s.name, `${of}, ${name}`, s.id) })),
+    ];
   }
 
   /** The files whose text the pages can show. */
@@ -612,8 +730,8 @@ export class Model {
   /** Everything the search finds. */
   names(): SearchHit[] {
     const out: SearchHit[] = [];
-    for (const { requirement: r } of this.rows.values()) out.push(...specHits(r, r.change).map((h) => h.hit));
-    if (this.docsShown) out.push(...this.project.index().sections().map((s) => this.sectionHit(s)));
+    for (const { requirement: r } of this.rows.values()) out.push(...this.specHits(r, r.change).map((h) => h.hit));
+    if (this.docsShown) out.push(...this.project.index().sections().map((s) => this.sectionHit(s)), ...[...this.records.values()].map((r) => this.recordHit(r.requirement)));
     for (const f of this.servable) out.push({ part: this.part(f), kind: 'file', of: null, title: basename(f), context: f, href: sourceHref(f) });
     for (const { path, text } of this.project.codeSources()) {
       if (!this.servable.has(path)) continue;
@@ -668,10 +786,12 @@ export class Model {
       element,
       wiki: (target) => {
         if (isSpecTarget(target)) {
+          const record = this.docsShown ? this.recordOf(target)?.requirement : undefined;
+          if (record) return { href: docHref(record.id), title: titleOf(record), code: false, icon: typeIcon('Decision') };
           const r = this.specs.resolve(target);
           if (r.kind === 'missing' || !this.rows.has(r.requirement.id)) return null;
           const at = r.kind === 'scenario' ? r.scenario : r.requirement;
-          return { href: requirementHref(at.id, r.requirement.change), title: at.name, code: false, icon: typeIcon(r.kind === 'scenario' ? 'Scenario' : 'Requirement') };
+          return { href: requirementHref(at.id, r.requirement.change), title: r.kind === 'scenario' ? at.name : titleOf(r.requirement), code: false, icon: typeIcon(r.kind === 'scenario' ? 'Scenario' : 'Requirement') };
         }
         const r = this.resolve(target);
         if (r.kind !== 'code' && !this.docsShown) return null;
@@ -695,7 +815,7 @@ export class Model {
         }
         const file = posix.normalize(decoded.startsWith('/') ? decoded.slice(1) : posix.join(posix.dirname(from), decoded));
         if (!this.servable.has(file)) return null;
-        const first = index.files.get(file)?.flat[0];
+        const first = index.files.get(file)?.flat[0] ?? [...this.records.values()].find((r) => r.requirement.file === file)?.requirement;
         return first && !rest ? docHref(first.id) : sourceHref(file);
       },
     };
@@ -706,25 +826,17 @@ const headingLevel = (l: string): number => /^(#{1,6}|={1,6})\s/.exec(l)?.[1]!.l
 
 const FENCE = /^\s*(```|~~~|----$)/;
 
-/** The lines below each heading, up to the next one of any level. */
-function headed(lines: string[]): { line: number; heading: string; lines: string[] }[] {
+/** The lines below each heading, up to the next one of any level; also from each line that `starts` a part of its own, such as a list item. */
+function headed(lines: string[], starts: (line: number) => boolean): { line: number; heading: string; lines: string[] }[] {
   const out: { line: number; heading: string; lines: string[] }[] = [];
   let fence = false;
   for (const [i, l] of lines.entries()) {
     if (FENCE.test(l)) fence = !fence;
     if (!fence && headingLevel(l)) out.push({ line: i + 1, heading: l, lines: [] });
+    else if (!fence && starts(i + 1)) out.push({ line: i + 1, heading: l, lines: [l] });
     else out[out.length - 1]?.lines.push(l);
   }
   return out;
-}
-
-/** How a requirement and its scenarios are found, with their places. */
-function specHits(r: SpecRequirement, change: string | null): { place: { file: string; line: number }; hit: SearchHit }[] {
-  const hit = (kind: 'requirement' | 'scenario', title: string, context: string, id: string): SearchHit => ({ part: 'Requirements', kind, of: null, title, context, href: requirementHref(id, change) });
-  return [
-    { place: r, hit: hit('requirement', r.name, change ? `${r.capability}, pending in ${change}` : r.capability, r.id) },
-    ...r.scenarios.map((s) => ({ place: s, hit: hit('scenario', s.name, `${r.capability}, ${r.name}`, s.id) })),
-  ];
 }
 
 /** The same for a name and a passage of the same thing; a file's passages have their lines. */
@@ -797,27 +909,16 @@ function uniquePlaces(places: Place[]): Place[] {
   });
 }
 
-/** A requirement's or scenario's text without its heading, under the first of `ids` the index knows. */
-function body(specs: SpecIndex, ...ids: string[]): string {
+/** A requirement's or scenario's lines, under the first of `ids` the index knows. */
+function linesOf(specs: SpecIndex, ...ids: string[]): string[] {
   for (const id of ids) {
     const s = specs.source(id);
-    if (s) return s.lines.slice(1).map((l) => l.text).join('\n');
+    if (s) return s.lines.map((l) => l.text);
   }
-  return '';
+  return [];
 }
 
-/** `- **WHEN** x` lines as steps; null when a scenario holds anything else. */
-function steps(text: string, render: (text: string) => string): Scenario['steps'] {
-  const out: { word: string; text: string }[] = [];
-  for (const line of text.split('\n')) {
-    const m = /^\s*[-*]\s+\*\*(GIVEN|WHEN|THEN|AND|BUT)\*\*:?\s*(.*)$/i.exec(line);
-    if (m) out.push({ word: m[1]![0]!.toUpperCase() + m[1]!.slice(1).toLowerCase(), text: m[2]! });
-    else if (!line.trim()) continue;
-    else if (out.length && /^\s+[^\s\-*`~|>]/.test(line)) out[out.length - 1]!.text += ` ${line.trim()}`;
-    else return null;
-  }
-  return out.length ? out.map((s) => ({ word: s.word, html: render(s.text) })) : null;
-}
+const textOf = (specs: SpecIndex, r: SpecRequirement): string => requirementText(r, linesOf(specs, r.id));
 
 /** Text with its links by their name. */
 const unlinked = (s: string): string => s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, t: string, alias?: string) => alias ?? t.split('#').pop()!);

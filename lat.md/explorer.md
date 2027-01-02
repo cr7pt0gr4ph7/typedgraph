@@ -1,10 +1,10 @@
 ---
 type: Decision
-openspec: [explorer, explorer-static-site]
+openspec: [explorer, explorer-static-site, explorer-frameworks]
 ---
 # Explorer
 
-`@typedgraph/explorer` serves a local, read-only web page on which each OpenSpec requirement stands next to its scenarios, tests, code and design docs, with links both ways.
+`@typedgraph/explorer` serves a local, read-only web page on which each requirement stands next to its scenarios, tests, code and design docs, with links both ways.
 
 `npx @typedgraph/explorer` runs `start` in `packages/explorer/src/command.mts`: `dev` serves the project and is the default, `build` writes a static site, and `preview` serves that site. The `Model` in `packages/explorer/src/model.mts` turns a project into plain data, the server hands it out as JSON, and a Svelte app in `packages/explorer/src/web/` draws it. The figures are those of [[cli#Requirement trace]]. Ideas for later are in [[roadmap#Ideas]].
 
@@ -47,6 +47,30 @@ Source is served only from the docs, specs and source files that `tg` scans. Eve
 - motivated_by:: [[explorer#Shared without a password]] {weight: primary}
 
 The request's path is compared with the list of files and never joined to the root first, so there is no path to escape with. A static build holds the text of exactly these files, and the command says that whoever opens the site can read them. [[explorer#Left out in the model]] narrows the list further.
+
+## Framework differences in one place
+
+All in which the explorer treats one spec framework unlike another is in `packages/explorer/src/frameworks.ts`: its name, its words for a group, and how its files turn into text. The rest works with what the readers of `tg` return.
+
+- motivated_by:: [[explorer#Project read in process]] {weight: primary, note: "the readers of tg already parse every framework"}
+
+Files in which a project describes how to show its own framework were postponed: the readers decide what is a requirement, so such a file could only change words and layout. Where a file has a requirement without scenarios, as all frameworks but OpenSpec allow, a test of the requirement itself counts as its test.
+
+## Decision records are design docs
+
+Architecture decision records are listed with the docs, in a folder of their own, and not among the requirements. They say why something is as it is, and nothing has to implement them.
+
+- motivated_by:: [[cli#Requirement trace]] {note: "most records have no code, so they would all count as gaps"}
+
+`--include-design` leaves them out like other docs. The files of every framework's requirements belong to no area and are always shown.
+
+## Figures never added up
+
+A project with several spec frameworks gets a set of figures for each and no sum, because a user story, a functional requirement and an OpenSpec requirement differ too much in size.
+
+- motivated_by:: [[cli#Requirement trace]] {note: "a sum would change with the framework that splits finer"}
+
+With one framework, its name and the choice are left out.
 
 ## Left out in the model
 

@@ -15,13 +15,14 @@ const SPEC_FOLDER = /(^|\/)spec\/.*\.rb$/;
 const TEST_INSIDE = /^\s*(#\[(cfg\(.*\b)?(\w+::)?test\b|(it|test|describe)(\.\w+)*\s*\(\s*['"`]|(async )?def test_|func Test[A-Z]|@Test\b|\[(Fact|Theory|Test|TestMethod)\b)|\bverifies::\s*\[\[/m;
 
 /**
- * The areas a file's text belongs to; it is shown only when each of them is `full`. OpenSpec files belong to none:
- * they are what the explorer is for. `docs` holds the files of the docs folder and the decision records of other
- * spec frameworks, and `text` is asked for only when the path does not decide it.
+ * The areas a file's text belongs to; it is shown only when each of them is `full`. The specs of every framework
+ * belong to none: they are what the explorer is for. `docs` holds the files of the docs folder and the decision
+ * records, and `text` is asked for only when the path does not decide it.
  */
-// @tg: implements:: [[openspec:explorer-static-site#Areas left out]] {confidence: partial}
-export function areasOf(file: string, files: { openspec: ReadonlySet<string>; docs: ReadonlySet<string> }, text: () => string | null): Area[] {
-  if (files.openspec.has(file)) return [];
+// @tg: implements:: [[openspec:explorer-static-site#Areas left out]] {confidence: partial, reviewed: "fp:4008b5f578c8"}
+// @tg: implements:: [[openspec:explorer-frameworks#Spec files always shown]]
+export function areasOf(file: string, files: { specs: ReadonlySet<string>; docs: ReadonlySet<string> }, text: () => string | null): Area[] {
+  if (files.specs.has(file)) return [];
   if (files.docs.has(file) || file.startsWith('openspec/')) return ['docs'];
   const test = TEST_FOLDER.test(file) || TEST_FILE.test(file) || SPEC_FOLDER.test(file);
   if (PROSE.test(file)) return test ? ['docs', 'test'] : ['docs'];

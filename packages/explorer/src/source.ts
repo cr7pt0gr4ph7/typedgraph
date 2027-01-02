@@ -57,7 +57,7 @@ export const noRequirement = (id: string, change: string | null, suggestion: Sug
   missing: { error: change ? `The change ${change} has no requirement ${suggestion?.id ?? id}. It may have been archived.` : `There is no requirement ${id}.`, suggestion },
 });
 
-export const noCapability = (name: string, suggestion: Suggestion): Missing => ({ missing: { error: `There is no capability ${name}.`, suggestion } });
+export const noCapability = (id: string, suggestion: Suggestion): Missing => ({ missing: { error: `There is no capability ${id.replace(/^openspec:/i, '')}.`, suggestion } });
 
 /** A requirement's id without the part that names a scenario. */
 export const requirementPart = (id: string): string => id.split('#').slice(0, 2).join('#');

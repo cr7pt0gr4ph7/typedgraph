@@ -4,6 +4,12 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ## Unreleased
 
+### Added
+
+- **More spec frameworks in `@typedgraph/explorer`.** It shows the requirements of Spec Kit, Kiro, BMAD, GSD and OpenFlow as it does those of OpenSpec, with what their files say about them, such as the priority.
+  - In a project with several frameworks, the overview has figures for each, and the list names them.
+  - Architecture decision records are listed with the design docs and count in no figure. `--include-design` also decides on them; requirements are always shown.
+
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.

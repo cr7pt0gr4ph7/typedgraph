@@ -1,6 +1,9 @@
 /** The file that says a folder holds a static build. */
 export const MARKER = 'explorer-build.json';
 
+/** A capability's name for `dataPath`, from its id: `auth` for OpenSpec, and `kiro/auth`, which no folder is called. */
+export const capabilityPath = (id: string): string => id.replace(/^openspec:/i, '').replace(':', '/');
+
 /**
  * Where a static build keeps the data for `name`, such as a file's path. Works on every host and file system: only
  * letters, digits, `.`, `_`, `-` and the slashes of the name are kept, and no part starts with a dot, which some hosts

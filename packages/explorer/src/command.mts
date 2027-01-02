@@ -23,7 +23,7 @@ const MORE_PORTS = 50;
 /** Where `build` writes and `preview` looks, in the project. */
 const DEFAULT_OUT = '.tg/dist/explorer';
 
-const HELP = `Explore a project's OpenSpec requirements with the code, tests and design docs linked to them.
+const HELP = `Explore a project's requirements with the code, tests and design docs linked to them.
 
 Usage: npx @typedgraph/explorer [command] [options]
 
