@@ -2,6 +2,7 @@
 title: "chore: update the tg setup for Claude Code to 0.49.0"
 head: claude/upgrade-tg-skills
 base: main
+pr: 116
 ---
 Claude Code sessions in this repository now get the `tg` skills, hooks and instructions of version 0.49.0, as written by `tg upgrade`.
 
