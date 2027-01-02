@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Submits the pull requests queued in prs/. See README.md.
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const ROOT = import.meta.dirname;
@@ -23,10 +24,10 @@ Without --write a command only shows what it would do.`;
 class Failure extends Error {}
 const fail = (message) => { throw new Failure(message); };
 
-function exec(cmd, args, input) {
-  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', input, maxBuffer: 1 << 26 });
+function exec(cmd, args, input, { cwd = ROOT, ok = [0] } = {}) {
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', input, maxBuffer: 1 << 26 });
   if (r.error) fail(`cannot run ${cmd}: ${r.error.message}`);
-  if (r.status !== 0) fail(`${cmd} ${args.slice(0, 2).join(' ')} failed: ${(r.stderr || r.stdout).trim()}`);
+  if (!ok.includes(r.status)) fail(`${cmd} ${args.slice(0, 2).join(' ')} failed: ${(r.stderr || r.stdout).trim()}`);
   return r.stdout.trim();
 }
 
@@ -107,7 +108,29 @@ function basis(head) {
   return all.find((p) => p.state === 'OPEN') ?? all.find((p) => p.state === 'MERGED') ?? all[0];
 }
 
-const same = (a, b) => a.replaceAll('\r\n', '\n').trim() === b.replaceAll('\r\n', '\n').trim();
+const normal = (text) => text.replaceAll('\r\n', '\n').trim();
+const same = (a, b) => normal(a) === normal(b);
+
+/** Whether to color stdout: in a terminal, unless NO_COLOR is set. FORCE_COLOR decides alone. */
+function colored() {
+  const force = process.env.FORCE_COLOR;
+  if (force !== undefined) return !['0', 'false'].includes(force);
+  return Boolean(process.stdout.isTTY && process.stdout.hasColors());
+}
+
+/** What changes upstream, as a unified diff by git. */
+function diff(before, after) {
+  const cwd = mkdtempSync(join(tmpdir(), 'prs-diff-'));
+  try {
+    writeFileSync(join(cwd, 'upstream'), `${normal(before)}\n`);
+    writeFileSync(join(cwd, 'entry'), `${normal(after)}\n`);
+    const args = ['diff', '--no-index', '--no-ext-diff', '--no-prefix', `--color=${colored() ? 'always' : 'never'}`, 'upstream', 'entry'];
+    // git exits with 1 when the files differ. The first two lines, "diff --git" and "index", say nothing here.
+    return exec('git', args, undefined, { cwd, ok: [0, 1] }).split('\n').slice(2).join('\n');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
 
 // ---- this branch --------------------------------------------------------------------
 
@@ -218,7 +241,7 @@ const commands = {
     const body = description(entry);
     if (p.title === entry.title && same(p.body, body)) return console.log(`${p.url} is up to date`);
     if (!write) {
-      console.log(`${p.url}\n\n--- upstream now ---\n${p.title}\n\n${p.body.trim()}\n\n--- from the entry ---\n${entry.title}\n\n${body}\nRun again with --write to replace what is upstream.`);
+      console.log(`${p.url}\n\n${diff(`${p.title}\n\n${p.body}`, `${entry.title}\n\n${body}`)}\n\nRun again with --write to replace what is upstream.`);
       return;
     }
     exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);

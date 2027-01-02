@@ -32,7 +32,7 @@ function setup(files, prs = [], branches = ['a', 'b']) {
   const fork = join(dir, 'remote/cr7pt0gr4ph7/typedgraph');
   const work = join(dir, 'work');
   const env = {
-    ...process.env, ...NO_CONFIG, ...ID, PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, FAKE_GH: join(dir, 'gh.json'),
+    ...process.env, FORCE_COLOR: '0', ...NO_CONFIG, ...ID, PATH: `${join(dir, 'bin')}${delimiter}${process.env.PATH}`, FAKE_GH: join(dir, 'gh.json'),
     GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${join(dir, 'remote')}/.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/',
   };
   const git = (...args) => execFileSync('git', args, { cwd: work, env, encoding: 'utf8' }).trim();
@@ -51,6 +51,7 @@ function setup(files, prs = [], branches = ['a', 'b']) {
   const full = prs.map((p) => ({ title: 't', body: '', url: `https://github.com/Volland/typedgraph/pull/${p.number}`, headRepositoryOwner: { login: 'cr7pt0gr4ph7' }, ...p, headRefOid: p.headRefOid ?? tip }));
   writeFileSync(env.FAKE_GH, JSON.stringify(full));
   return {
+    env,
     run(...args) {
       const r = spawnSync(process.execPath, ['prs.mjs', ...args], { cwd: work, env, encoding: 'utf8' });
       return { code: r.status, out: r.stdout + r.stderr };
@@ -123,11 +124,26 @@ test('based_on adds the header while the other pull request is open', () => {
 test('update replaces the description only with --write', () => {
   const q = setup({ one: entry('a') }, [{ number: 3, state: 'OPEN', headRefName: 'a', body: 'Edited upstream.' }]);
   assert.match(q.run('status').out, /differs from the entry/);
-  assert.match(q.run('update', 'one').out, /Edited upstream\.[\s\S]*Text of a\./);
+  assert.match(q.run('update', 'one').out, /\n-Edited upstream\.\n\+Text of a\.\n/);
   assert.equal(q.upstream()[0].body, 'Edited upstream.');
   assert.equal(q.run('update', 'one', '--write').code, 0);
   assert.match(q.upstream()[0].body, /^Text of a\./);
   assert.match(q.run('update', 'one').out, /up to date/);
+});
+
+test('update shows only what differs, colored when asked for', () => {
+  const q = setup({ one: entry('a') }, [{ number: 3, state: 'OPEN', headRefName: 'a', title: 'feat: a "quoted"', body: 'Old text.' }]);
+  q.run('update', 'one', '--write');
+  const prs = q.upstream();
+  prs[0].body = prs[0].body.replace('Text of a.', 'Old text.').replaceAll('\n', '\r\n');
+  writeFileSync(q.env.FAKE_GH, JSON.stringify(prs));
+  const plain = q.run('update', 'one').out;
+  assert.match(plain, /\/3\n\n--- upstream\n\+\+\+ entry\n@@ .*\n feat: a "quoted"\n \n-Old text\.\n\+Text of a\.\n \n/);
+  assert.equal(plain.match(/^[-+](?![-+])/gm).length, 2);
+  q.env.FORCE_COLOR = '1';
+  const colored = q.run('update', 'one').out;
+  assert.match(colored, /\x1b\[31m-Old text\.\x1b\[m\n\x1b\[32m\+/);
+  assert.equal(colored.replace(/\x1b\[\d*m/g, '').replace(/\n \n\n/, '\n\n'), plain); // the plain diff ends without the blank line
 });
 
 test('create --all opens what is missing, bases first, and goes on after a failure', () => {

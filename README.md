@@ -27,7 +27,7 @@ Then, in that folder:
 2. `node prs.mjs prune --write` removes the entries of merged pull requests. Do this every time, without asking.
 3. `node prs.mjs create <name>` shows the pull request it would open. Open it with `--write`, **only when the user asked for it**.
 4. `node prs.mjs create --all` lists every entry that is not submitted. With `--write` it opens them all, each after the one it is based on, also **only when the user asked for it**. One that fails does not stop the others.
-5. `node prs.mjs update <name>` shows how an open pull request differs from its entry. `--write` overwrites the title and description upstream, so first move edits made there into the entry.
+5. `node prs.mjs update <name>` shows, as a diff, what would change in the title and description of an open pull request: `-` lines are upstream now, `+` lines come from the entry. It is colored in a terminal; `NO_COLOR=1` turns that off and `FORCE_COLOR=1` on. `--write` overwrites the title and description upstream, so first move edits made there into the entry.
 
 Without `--write` nothing changes, upstream or here. With it, `create` and `prune` also commit and push this branch, so the worktree must be clean.
 
