@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { servedRole } from '../src/role-scope.mjs';
+import { tg } from './support/tg.js';
 
 const AT = '@' + 'tg:';
 const TYPES = `---
@@ -49,16 +49,7 @@ function project(files: Record<string, string>): string {
   return dir;
 }
 
-const tg = (cwd: string, ...args: string[]) => tgAs({}, cwd, ...args);
-
-async function tgAs(extra: Partial<Io>, cwd: string, ...args: string[]) {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, ...extra, interactive: false });
-  return { code, out, err };
-}
-
-const rows = async (dir: string, query: string) => (JSON.parse((await tg(dir, 'cypher', '--json', '--code', 'annotated', query)).out) as { rows: unknown[][] }).rows;
+const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', '--code', 'annotated', query] })).out) as { rows: unknown[][] }).rows;
 const EDGES = 'MATCH (a)-[r:implements]->(b) RETURN id(a), id(b), r.since ORDER BY id(a) DESC';
 const CONTAINS = "MATCH (a)-[:contains]->(b:CodeSymbol) RETURN id(a), id(b) ORDER BY id(b)";
 
@@ -66,8 +57,8 @@ const CONTAINS = "MATCH (a)-[:contains]->(b:CodeSymbol) RETURN id(a), id(b) ORDE
 // @lat: [[tests/mdx-notes#Annotated MDX file in the graph]]
 it('makes code nodes of an annotated page and its parts', async () => {
   const dir = project({ 'web/login.mdx': PAGE, 'docs/a.md': 'See [[web/login.mdx#Login#Sign in]] and [[web/login.mdx#^form]].\n' });
-  expect((await tg(dir, 'check')).code).toBe(0);
-  expect(await tg(dir, 'ontology', 'check')).toMatchObject({ code: 0 });
+  expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
+  expect(await tg({ cwd: dir, args: ['ontology', 'check'] })).toMatchObject({ code: 0 });
   expect(await rows(dir, EDGES)).toEqual([
     ['web/login.mdx#^form', 'lat.md/reqs#Reqs#Speed', null],
     ['web/login.mdx#Login#Sign in', 'lat.md/reqs#Reqs#Lockout', '2.3'],
@@ -79,7 +70,7 @@ it('makes code nodes of an annotated page and its parts', async () => {
   ]);
   expect((await rows(dir, "MATCH ({path: 'docs/a.md'})-[]->(b) RETURN id(b) ORDER BY id(b)")).flat()).toEqual(['web/login.mdx#Login#Sign in', 'web/login.mdx#^form']);
   writeFileSync(join(dir, 'docs/a.md'), 'See [[web/login.mdx#^gone]].\n');
-  const broken = await tg(dir, 'check');
+  const broken = await tg({ cwd: dir, args: ['check'] });
   expect(broken.code).toBe(1);
   expect(broken.out).toContain('gone');
 });
@@ -88,26 +79,26 @@ it('makes code nodes of an annotated page and its parts', async () => {
 // @lat: [[tests/mdx-notes#Annotated note in the graph]]
 it('joins an annotated note with its code node', async () => {
   const dir = project({ 'docs/login.mdx': note(PAGE), 'docs/a.md': 'See [[login#Sign in]] and [[docs/login.mdx#^form]].\n' });
-  expect((await tg(dir, 'check')).code).toBe(0);
-  expect(await tg(dir, 'ontology', 'check')).toMatchObject({ code: 0 });
+  expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
+  expect(await tg({ cwd: dir, args: ['ontology', 'check'] })).toMatchObject({ code: 0 });
   expect(await rows(dir, "MATCH (n) WHERE n.path = 'docs/login.mdx' AND NOT n:CodeSymbol RETURN labels(n), n.type")).toEqual([[['Guide', 'CodeFile'], 'Guide']]);
   expect((await rows(dir, EDGES)).map((r) => r[0]).sort()).toEqual(['docs/login.mdx#Login#Sign in', 'docs/login.mdx#^form']);
   expect(await rows(dir, CONTAINS)).toContainEqual(['docs/login.mdx', 'docs/login.mdx#Login']);
   expect(await rows(dir, "MATCH ({path: 'docs/a.md'})-[]->(b) RETURN DISTINCT id(b)")).toEqual([['docs/login.mdx']]);
-  const context = (await tg(dir, 'context', 'docs/login.mdx#Login#Sign in')).out;
+  const context = (await tg({ cwd: dir, args: ['context', 'docs/login.mdx#Login#Sign in'] })).out;
   expect(context).toContain('Lockout');
   expect(context).not.toContain('Speed');
 
   // An edge line is written by the note, which may not implement anything; the file-level comment may.
   writeFileSync(join(dir, 'docs/login.mdx'), note(`{/* ${AT} implements:: [[reqs#Speed]] */}\n\nIntro.\n\n# Login\n\nText.\n\n- implements:: [[reqs#Lockout]]\n`));
-  const ontology = await tg(dir, 'ontology', 'check');
+  const ontology = await tg({ cwd: dir, args: ['ontology', 'check'] });
   expect(ontology.code).toBe(1);
   expect(ontology.out).toContain('docs/login.mdx:12');
   expect(ontology.out).not.toContain('docs/login.mdx:4');
 
   // A contradiction the note writes is reported once, as is one from a comment.
   writeFileSync(join(dir, 'docs/login.mdx'), note(`# Login\n\nText.\n\n- -contradicts:: [[reqs#Lockout]] \\{until: "2020-01-01"\\}\n\n{/* ${AT} -contradicts:: [[reqs#Speed]] {until: "2020-01-01"} */}\n`));
-  const drift = JSON.parse((await tg(dir, 'drift', '--json')).out) as { findings: { target: string }[] };
+  const drift = JSON.parse((await tg({ cwd: dir, args: ['drift', '--json'] })).out) as { findings: { target: string }[] };
   expect(drift.findings.map((f) => f.target).sort()).toEqual(['lat.md/reqs#Reqs#Lockout', 'lat.md/reqs#Reqs#Speed']);
 });
 
@@ -115,7 +106,7 @@ it('joins an annotated note with its code node', async () => {
 // @lat: [[tests/mdx-notes#Comment edge from note or code]]
 it('takes the edge of a comment from the code layer, else from the note', async () => {
   const dir = project({ 'docs/login.mdx': note(PAGE) });
-  const ends = async (...flags: string[]) => (JSON.parse((await tg(dir, 'cypher', '--json', ...flags, EDGES)).out) as { rows: unknown[][] }).rows;
+  const ends = async (...flags: string[]) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', ...flags, EDGES] })).out) as { rows: unknown[][] }).rows;
   const page = 'docs/login.mdx';
   const sources = [`${page}#^form`, `${page}#Login#Sign in`];
   expect((await ends('--code', 'annotated')).map((r) => r[0]).sort()).toEqual(sources.sort());
@@ -131,11 +122,11 @@ it('writes and removes MDX comments', async () => {
   const dir = project({ 'docs/login.mdx': plain });
   const read = () => readFileSync(join(dir, 'docs/login.mdx'), 'utf8');
   const args = ['docs/login.mdx#Login#Sign in', 'implements', 'reqs#Lockout', '--write'];
-  expect((await tg(dir, 'link', ...args)).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['link', ...args] })).code).toBe(0);
   expect(read()).toBe(plain.replace('## Sign in', `{/* ${AT} implements:: [[reqs#Lockout]] */}\n## Sign in`));
-  expect((await tg(dir, 'check')).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
   expect((await rows(dir, EDGES)).map((r) => r[0])).toEqual(['docs/login.mdx#Login#Sign in']);
-  expect((await tg(dir, 'unlink', ...args)).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['unlink', ...args] })).code).toBe(0);
   expect(read()).toBe(plain);
 });
 
@@ -167,19 +158,19 @@ it('hides the parts and annotations of a hidden page', async () => {
   const analyst = { role: servedRole(dir, 'analyst') };
   // The page is named in what the owner sees, and nowhere in what the role sees.
   for (const [args, leaks] of commands) {
-    const seen = await tg(dir, ...args);
+    const seen = await tg({ cwd: dir, args });
     if (leaks) expect(seen.out, args.join(' ')).toMatch(/login/i);
     for (const as of [scope, analyst]) {
-      const hidden = await tgAs(as, dir, ...args);
+      const hidden = await tg({ cwd: dir, args }, as);
       expect(hidden.out + hidden.err, args.join(' ')).not.toMatch(/login|sign in|<form/i);
     }
   }
   for (const part of ['', '#Login#Sign in', '#^form']) {
-    const r = await tgAs(scope, dir, 'context', `docs/login.mdx${part}`);
+    const r = await tg({ cwd: dir, args: ['context', `docs/login.mdx${part}`] }, scope);
     expect(r.out + r.err, part).toContain('Hidden from the role "outsider"');
     expect(r.out + r.err).not.toMatch(/Lockout|Speed/);
   }
   // As code only, the page is visible like every source file.
   const code = project({ 'web/login.mdx': PAGE, '.tg/config.json': JSON.stringify({ roles: { outsider: { purpose: 'Look in', select: ['MATCH (n) RETURN n'], exclude: { types: ['Guide'] } } } }) });
-  expect((await tgAs({ role: servedRole(code, 'outsider') }, code, 'refs', 'reqs#Lockout')).out).toContain('web/login.mdx:5');
+  expect((await tg({ cwd: code, args: ['refs', 'reqs#Lockout'] }, { role: servedRole(code, 'outsider') })).out).toContain('web/login.mdx:5');
 });
