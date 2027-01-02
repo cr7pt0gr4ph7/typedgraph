@@ -6,9 +6,9 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ### Added
 
-- **`.markdown` and `.asciidoc` notes.** Every command that reads `notes` reads these files as it reads `.md` and `.adoc` ones, and links find them with or without the extension. `tg init` proposes `.asciidoc` files too. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read them as well; the settings that turn `.adoc` off cover `.asciidoc`. The docs folder and schema notes stay `.md` only.
+- **`.markdown` and `.asciidoc` notes.** Every command that reads `notes` reads these files as it reads `.md` and `.adoc` ones, and links find them with or without the extension. `tg init` proposes `.asciidoc` files too. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read them as well; the settings that turn `.adoc` off cover `.asciidoc`. The docs folder stays `.md` only.
 - **`.markdown` notes in `tg export`.** Both formats write them as `.md` and change the links to them. If `a.md` and `a.markdown` are in one folder, the second becomes `a-markdown.md`, and the report names it.
-- **Warning for `.markdown` schema notes.** Schema notes are read from `.md` files only. `tg validate`, `tg ontology` and the Obsidian plugin now say so when one is named `.markdown`, instead of leaving out its types silently.
+- **`.markdown` schema notes.** A `.markdown` file in the schema folder declares types as a `.md` one does, in the CLI, Obsidian, VS Code and the sidecar. An import updates it in place. Files that were ignored until now take effect, so a type that a `.md` note declares too is reported as `duplicate-declaration`, an error in `tg validate`.
 
 ### Changed
 

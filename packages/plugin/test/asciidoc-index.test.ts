@@ -157,10 +157,10 @@ it('indexes .markdown and .asciidoc notes, links them in either spelling and kee
   expect(index.graph.outEdges('docs/setup.markdown').map((e) => [e.type, e.target])).toEqual([['explains', 'docs/limits.asciidoc'], ['cites', 'docs/twice.md']]);
   index.destroy();
 
-  const misnamed = indexOf(app({ 'Types/more.markdown': '---\nschemas:\n  Extra: {}\n---\n', 'Types/README.markdown': '# Read me\n' }).app);
-  await misnamed.build();
-  expect(misnamed.diagnostics()).toMatchObject([{ code: 'schema-note-extension', path: 'Types/more.markdown' }]);
-  misnamed.destroy();
+  const typed = indexOf(app({ 'Types/more.markdown': '---\nschemas:\n  Extra: {}\n---\n' }).app);
+  await typed.build();
+  expect([[...typed.schemas().schemas.keys()], typed.diagnostics()]).toEqual([['Extra'], []]);
+  typed.destroy();
 
   const off = indexOf(a, false);
   await off.build();

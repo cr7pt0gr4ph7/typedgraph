@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -252,25 +252,36 @@ it('exports .markdown notes as .md with their links, and keeps both notes of one
   expect([only.code, only.out]).toEqual([0, expect.stringContaining('Exported 1 notes')]);
 });
 
-// @tg: verifies:: [[openspec:schema-notes#Schema notes named .markdown#Beside other schema notes]] {level: integration}
 // @tg: verifies:: [[openspec:schema-notes#Schema notes named .markdown#Only such notes]] {level: integration}
-// @lat: [[tests/note-extensions#Schema notes stay .md]]
-it('warns about a .markdown schema note and reads nothing from it', async () => {
-  const files = { 'lat.md/lat.md': '# Project\n\nDocs.\n', 'Types/more.markdown': '---\nschemas:\n  Extra: {}\n---\n# More\n', 'Types/README.markdown': '# Read me\n', 'Types/old/x.markdown': '---\nschemas: {}\n---\n' };
-  const both = project({ ...files, 'Types/types.md': TYPES });
-  for (const args of [[], ['--schema-only']]) {
-    const r = await tg(both, 'validate', '--json', ...args);
-    const { findings } = JSON.parse(r.out) as { findings: { code: string; severity: string; path: string }[] };
-    expect([r.code, findings.map((f) => [f.code, f.severity, f.path])]).toEqual([0, [['schema-note-extension', 'warning', 'Types/more.markdown']]]);
-  }
-  for (const args of [['ontology'], ['ontology', 'check'], ['ontology', 'export', 'shapes.ttl']]) {
-    const r = await tg(both, ...args);
-    expect([r.code, r.out.match(/warning Types\/\S+: not read as a schema note/g)], args.join(' ')).toEqual([0, ['warning Types/more.markdown: not read as a schema note']]);
-    expect(r.out).not.toContain('Extra');
-  }
-  const only = project(files);
-  for (const args of [['ontology'], ['cypher', 'RETURN 1']]) {
-    const r = await tg(only, ...args);
-    expect([r.code, r.out], args.join(' ')).toEqual([2, expect.stringContaining('Schema notes are .md files: rename more.markdown to end in .md to use it.')]);
-  }
+// @tg: verifies:: [[openspec:schema-notes#Schema notes named .markdown#Same type in both spellings]] {level: integration}
+// @lat: [[tests/note-extensions#Schema notes in either spelling]]
+it('reads .markdown schema notes as it reads .md ones', async () => {
+  const files = { 'lat.md/lat.md': '# Project\n\nDocs.\n', 'Types/Extra.markdown': '---\nschema: {properties: {size: {type: number, required: true}}}\n---\nTemplate.\n', 'Types/old/x.markdown': '---\nschemas: {Old: {}}\n---\n', 'a.md': '---\ntype: Extra\n---\n' };
+  const root = project(files);
+  const listed = await tg(root, 'ontology', 'files', '--json');
+  expect(JSON.parse(listed.out)).toEqual([{ relativePath: 'Types/Extra.markdown', types: ['Extra'], edgeTypes: [] }]);
+  const valid = JSON.parse((await tg(root, 'validate', '--json')).out) as { findings: { code: string; path: string }[] };
+  expect(valid.findings.map((f) => [f.code, f.path])).toEqual([['missing-property', 'a.md']]);
+  expect((await tg(root, 'cypher', 'RETURN 1')).code).toBe(0);
+  expect([(await tg(root, 'ontology', 'check')).code, new Project(root).schemas().schemas.has('Extra')]).toEqual([0, true]);
+
+  const twice = project({ ...files, 'Types/Extra.md': '---\nschema: {}\n---\n' });
+  const r = await tg(twice, 'validate', '--schema-only', '--json');
+  const { findings } = JSON.parse(r.out) as { findings: { code: string; message: string }[] };
+  expect([r.code, findings.map((f) => f.code)]).toEqual([1, ['duplicate-declaration']]);
+  expect(findings[0]!.message).toContain('Types/Extra.markdown');
+});
+
+// @tg: verifies:: [[openspec:schema-notes#Schema notes named .markdown#Import updates the file]] {level: integration}
+// @lat: [[tests/note-extensions#Schema import keeps the spelling]]
+it('imports into a .markdown schema note instead of a second file', async () => {
+  const note = '---\nschemas:\n  Extra: {}\n---\n# Mine\n';
+  const root = project({ 'lat.md/lat.md': '# Project\n\nDocs.\n', 'Types/Shapes.markdown': note });
+  expect((await tg(root, 'ontology', 'export', 'shapes.ttl')).code).toBe(0);
+  writeFileSync(join(root, 'Types/Shapes.markdown'), '---\ntitle: Empty\nschemas: {}\n---\n# Mine\n');
+  for (const into of ['Shapes', 'Shapes.markdown']) expect((await tg(root, 'ontology', 'import', 'shapes.ttl', '--layout', 'single', '--into', into)).code).toBe(0);
+  expect(readdirSync(join(root, 'Types'))).toEqual(['Shapes.markdown']);
+  const text = readFileSync(join(root, 'Types/Shapes.markdown'), 'utf8');
+  expect(text).toContain('Extra:');
+  expect(text).toContain('# Mine');
 });

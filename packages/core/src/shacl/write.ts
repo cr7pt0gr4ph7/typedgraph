@@ -1,5 +1,5 @@
 import { frontmatterClose, key, scalar as quoted, splitFrontmatter } from '../schema/frontmatter.js';
-import { compactElements, compactProperties, compactSections, normalizeFolder, readSchemaNote, type EdgeRule, type PropertySchema } from '../schema/schema.js';
+import { compactElements, compactProperties, compactSections, normalizeFolder, readSchemaNote, schemaNotePath, type EdgeRule, type PropertySchema } from '../schema/schema.js';
 import { titleOf } from '../graph/graph.js';
 import type { ImportedEdgeType, ImportedType, ShaclImport } from './import.js';
 
@@ -55,7 +55,9 @@ const SCHEMA_KEYS = ['prefixes', 'schema', 'schemas', 'edgeTypes'] as const;
 export function planImport(imp: Pick<ShaclImport, 'types' | 'edgeTypes' | 'prefixes'>, existing: ExistingNote[], opts: ImportPlanOptions = {}): ImportPlan {
   const folder = normalizeFolder(opts.folder ?? 'Types/');
   const layout = opts.layout ?? 'auto';
-  const into = `${folder}${opts.into ?? 'Shapes'}.md`;
+  const taken = new Set(existing.map((n) => n.path));
+  const pathOf = (name: string) => schemaNotePath(folder, name, (p) => taken.has(p));
+  const into = pathOf(opts.into ?? 'Shapes');
   const declaredType = new Map<string, string>();
   const declaredEdge = new Map<string, string>();
   const declaredIn = new Map<string, { types: string[]; edgeTypes: string[] }>();
@@ -66,15 +68,19 @@ export function planImport(imp: Pick<ShaclImport, 'types' | 'edgeTypes' | 'prefi
     declaredIn.set(n.path, { types: r.types.map((t) => t.type), edgeTypes: r.edgeTypes.map((e) => e.type) });
   }
 
-  const fromNote = (note: string | null) => (note ? `${folder}${note.slice(note.lastIndexOf('/') + 1)}` : null);
+  const fromNote = (note: string | null) => {
+    if (!note) return null;
+    const name = note.slice(note.lastIndexOf('/') + 1);
+    return name.endsWith('.md') ? pathOf(name.slice(0, -'.md'.length)) : `${folder}${name}`;
+  };
   const typePath = new Map<string, string>();
   for (const t of imp.types) {
-    typePath.set(t.type, declaredType.get(t.type) ?? (layout === 'single' ? into : (layout === 'auto' && fromNote(t.note)) || `${folder}${t.type}.md`));
+    typePath.set(t.type, declaredType.get(t.type) ?? (layout === 'single' ? into : (layout === 'auto' && fromNote(t.note)) || pathOf(t.type)));
   }
   const edgePath = new Map<string, string>();
   for (const e of imp.edgeTypes) {
     const owner = e.from?.map((f) => typePath.get(f) ?? declaredType.get(f)).find(Boolean);
-    edgePath.set(e.type, declaredEdge.get(e.type) ?? (layout === 'single' ? into : (layout === 'auto' && fromNote(e.note)) || owner || `${folder}Edge types.md`));
+    edgePath.set(e.type, declaredEdge.get(e.type) ?? (layout === 'single' ? into : (layout === 'auto' && fromNote(e.note)) || owner || pathOf('Edge types')));
   }
 
   const groups = new Map<string, { types: ImportedType[]; edgeTypes: ImportedEdgeType[] }>();

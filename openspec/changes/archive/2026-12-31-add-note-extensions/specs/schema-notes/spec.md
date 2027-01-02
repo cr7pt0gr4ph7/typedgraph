@@ -60,12 +60,16 @@ The system SHALL offer to write the missing end of each inverse or symmetric edg
 ## ADDED Requirements
 
 ### Requirement: Schema notes named .markdown
-Schema notes SHALL be read from `.md` files only. For a `.markdown` file with frontmatter directly in the schema folder, `tg validate` and the plugin SHALL report a `schema-note-extension` warning, and `tg ontology`, `tg ontology check` and `tg ontology export` SHALL print it to stderr without a change of exit code. When the folder gives no schema notes, the "No ontology declared" message SHALL name such files and say to rename them.
-
-#### Scenario: Beside other schema notes
-- **WHEN** `Types/` holds `types.md` and `more.markdown`, both with frontmatter, and a `README.markdown` without
-- **THEN** only `types.md` is read, and the warning names `more.markdown` alone
+A `.markdown` file directly in the schema folder SHALL be a schema note under the rules for a `.md` one, in the CLI, Obsidian, VS Code and the sidecar, and its title SHALL be its name without the extension. Two files that declare the same type SHALL be reported as `duplicate-declaration` whatever their extensions. An import that targets a note by name, and the plugin command that creates a schema note, SHALL use an existing `.markdown` file of that name when there is no `.md` one; a new schema note SHALL be a `.md` file.
 
 #### Scenario: Only such notes
-- **WHEN** `Types/` holds only `more.markdown`
-- **THEN** `tg ontology` exits 2 and its message says to rename `more.markdown`
+- **WHEN** `Types/` holds only `Extra.markdown`, which declares `schema:`
+- **THEN** `tg ontology files` lists it with the type `Extra`, and `tg validate` checks the notes of that type
+
+#### Scenario: Same type in both spellings
+- **WHEN** `Types/` holds `Extra.md` and `Extra.markdown`, both with `schema:`
+- **THEN** `tg validate` reports `duplicate-declaration` and exits 1
+
+#### Scenario: Import updates the file
+- **WHEN** `Types/` holds `Shapes.markdown` and `tg ontology import shapes.ttl --layout single --into Shapes` runs
+- **THEN** the import is written to `Shapes.markdown`, and no `Shapes.md` is created

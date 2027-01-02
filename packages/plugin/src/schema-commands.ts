@@ -1,7 +1,7 @@
-import { concreteTypes, findLuhmannParent, isSchemaPath, luhmannRule, luhmannTypes, normalizeFolder, planNewNote, scaffoldSchemaNote, splitFrontmatter, templatePath, type Diagnostic, type LuhmannParent, type TypeSchema } from '@typedgraph/core';
+import { concreteTypes, findLuhmannParent, isSchemaPath, luhmannRule, luhmannTypes, normalizeFolder, noteFrontmatter, planNewNote, scaffoldSchemaNote, schemaNotePath, splitFrontmatter, templatePath, type Diagnostic, type LuhmannParent, type TypeSchema } from '@typedgraph/core';
 import { exportOwl, importOwl, type OwlImport, type OwlLoss } from '@typedgraph/core/src/owl.js';
 import { exportShacl, importShacl, planImport, type ExistingNote, type ImportPlan, type ShaclImport } from '@typedgraph/core/src/shacl.js';
-import { App, getIcon, Menu, Modal, Notice, normalizePath, Setting, SuggestModal, TFile, TFolder } from 'obsidian';
+import { App, getIcon, Menu, Modal, Notice, normalizePath, parseYaml, Setting, SuggestModal, TFile, TFolder } from 'obsidian';
 import { isVaultNote } from './note-files';
 import type ObsigraphPlugin from './main';
 
@@ -170,7 +170,7 @@ export function registerSchemaCommands(plugin: ObsigraphPlugin): void {
           return;
         }
         if (!(await ensureFolder(app, folder))) return;
-        await createNote(app, `${folder}${name}.md`, scaffoldSchemaNote(), name);
+        await createNote(app, schemaNotePath(folder, name, (p) => app.vault.getAbstractFileByPath(p) !== null), scaffoldSchemaNote(), name);
       })()).open();
     },
   });
@@ -300,12 +300,17 @@ class LossReportModal extends Modal {
   }
 }
 
-/** Schema notes with their text and cached frontmatter. */
+/** Schema notes with their text and frontmatter, read from the text where the metadata cache knows only `.md` notes. */
 async function schemaNotes(plugin: ObsigraphPlugin): Promise<ExistingNote[]> {
   const { app } = plugin;
   const folder = normalizeFolder(plugin.settings.schemaFolder);
-  const files = app.vault.getMarkdownFiles().filter((f) => isSchemaPath(f.path, folder));
-  return Promise.all(files.map(async (f) => ({ path: f.path, text: await app.vault.cachedRead(f), frontmatter: app.metadataCache.getFileCache(f)?.frontmatter ?? null })));
+  const files = app.vault.getFiles().filter((f) => isSchemaPath(f.path, folder));
+  return Promise.all(
+    files.map(async (f) => {
+      const text = await app.vault.cachedRead(f);
+      return { path: f.path, text, frontmatter: (f.extension === 'md' ? app.metadataCache.getFileCache(f)?.frontmatter : noteFrontmatter(f.path, text, parseYaml).frontmatter) ?? null };
+    }),
+  );
 }
 
 // @tg: implements:: [[rdf#Commands]] {since: "2026-10-06"}

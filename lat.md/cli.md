@@ -349,7 +349,7 @@ With no schema notes, `tg cypher`, `tg ontology export`, `tg ontology` and `tg s
 
 - motivated_by:: [[cli#Code ontology]] {weight: primary, since: "2026-11-26", note: "an empty or misspelled schema folder used to look like a clean result"}
 
-`missingOntology` in `packages/cli/src/schema-folder.mts` realizes the tg-cli requirement *Schema folder required*: there are no schema notes when the schema folder is missing, is not a directory or holds no `*.md` note directly inside it whose frontmatter parses as a YAML mapping (`isSchemaNote` in core, which `validateVault` uses too), and the message is then the one `tg ontology` prints (`No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.`). When the folder does hold markdown notes, `noOntologyMessage` says instead that none of them is a schema note and names up to three with the reason (no, empty, invalid or non-mapping frontmatter), so a broken note is not mistaken for a missing folder. `tg cypher`, `tg schema export` and `tg sync` print it to stderr, write nothing to stdout even with `--json` and exit 2 before other work, like a missing docs folder. `tg validate` reports it as a finding instead, so its JSON and SARIF stay complete: [[packages/core/src/validate/validate.ts#validateVault]] adds that `missing-ontology` error itself, first, when none of the parsed notes is a schema note directly in the folder, the same test the plugin's schema reading uses, and `noOntologyMessage` in core gives the message to both and to `tg ontology`. `tg cypher` and `tg validate` take `--ignore missing-ontology` to carry on without schema notes; `tg schema export` does not, since without schema notes there is nothing to export. Until now these commands carried on with an empty ontology: a typo in `--schema-folder`, the wrong working directory or a project that never ran `tg init` passed CI silently. `tg ontology` prints the message to stderr and exits 2 unless given `--ignore missing-ontology`, so the MCP tool `tg_ontology` reports it as an error, and `tg ontology check` reports it as its first finding, the way `tg validate` does. `tg schema import` is exempt because it creates the folder, and `tg check` stays independent of `Types/` for lat.md parity.
+`missingOntology` in `packages/cli/src/schema-folder.mts` realizes the tg-cli requirement *Schema folder required*: there are no schema notes when the schema folder is missing, is not a directory or holds no `.md` or `.markdown` note directly inside it whose frontmatter parses as a YAML mapping (`isSchemaNote` in core, which `validateVault` uses too), and the message is then the one `tg ontology` prints (`No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.`). When the folder does hold markdown notes, `noOntologyMessage` says instead that none of them is a schema note and names up to three with the reason (no, empty, invalid or non-mapping frontmatter), so a broken note is not mistaken for a missing folder. `tg cypher`, `tg schema export` and `tg sync` print it to stderr, write nothing to stdout even with `--json` and exit 2 before other work, like a missing docs folder. `tg validate` reports it as a finding instead, so its JSON and SARIF stay complete: [[packages/core/src/validate/validate.ts#validateVault]] adds that `missing-ontology` error itself, first, when none of the parsed notes is a schema note directly in the folder, the same test the plugin's schema reading uses, and `noOntologyMessage` in core gives the message to both and to `tg ontology`. `tg cypher` and `tg validate` take `--ignore missing-ontology` to carry on without schema notes; `tg schema export` does not, since without schema notes there is nothing to export. Until now these commands carried on with an empty ontology: a typo in `--schema-folder`, the wrong working directory or a project that never ran `tg init` passed CI silently. `tg ontology` prints the message to stderr and exits 2 unless given `--ignore missing-ontology`, so the MCP tool `tg_ontology` reports it as an error, and `tg ontology check` reports it as its first finding, the way `tg validate` does. `tg schema import` is exempt because it creates the folder, and `tg check` stays independent of `Types/` for lat.md parity.
 
 <option id="warn-only" outcome="rejected">
 
@@ -1037,7 +1037,7 @@ A line says how the file is read, which usual spelling a link may stand for, whe
 
 Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read `.markdown` and `.asciidoc` files wherever they read `.md` and `.adoc` ones, so a vault gives the same graph in each of them.
 
-The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache knows only `.md`, so the plugin reads the other files itself and asks the cache for each spelling of a link. Its property editor stays with `.md` notes, because Obsidian writes frontmatter only to those. The docs folder, schema notes and spec files take `.md` only, because `lat check` and the spec tools fix those names.
+The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache knows only `.md`, so the plugin reads the other files itself and asks the cache for each spelling of a link. Its property editor stays with `.md` notes, because Obsidian writes frontmatter only to those. The docs folder and spec files take `.md` only, because `lat check` and the spec tools fix those names.
 
 - motivated_by:: [[asciidoc#Hosts route by extension]] {since: "0.50"}
 
@@ -1049,13 +1049,14 @@ The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache 
 
 - motivated_by:: [[cli#Note extensions#Every host reads both spellings]] {since: "0.50"}
 
-### Schema notes stay .md
+### Schema notes in either spelling
 
-A `.markdown` file with frontmatter in the schema folder is not read, and `tg validate`, the Obsidian plugin and the `tg ontology` commands warn to rename it.
+A `.markdown` file directly in the schema folder is a schema note like a `.md` one, because a file that looks like one and is skipped leaves types out without a word.
 
-Plugin, VS Code, sidecar and CLI find schema notes by the `.md` name, and Obsidian can edit the frontmatter of those alone. [[packages/core/src/schema/schema.ts#misnamedSchemaNotes]] makes the `schema-note-extension` warning, which no exit code depends on without `--strict`. When the folder has no other schema note, the "No ontology declared" message names the file to rename. A file without frontmatter, such as a readme, gets no warning.
+[[packages/core/src/schema/schema.ts#isSchemaFile]] decides it by name for every host. Two files that declare one type are a `duplicate-declaration`, as with two `.md` files. New schema notes are `.md`, but [[packages/core/src/schema/schema.ts#schemaNotePath]] makes imports and Obsidian's "Create schema note" find an existing `.markdown` file of that name, so nothing is declared twice. The packaged files of `tg init` and `tg upgrade` keep their `.md` names.
 
-- motivated_by:: [[cli#Code ontology#Schema folder required]] {since: "0.50"}
+- motivated_by:: [[cli#Note extensions#Every host reads both spellings]] {since: "0.50"}
+- motivated_by:: [[cli#Code ontology#Schema folder]] {since: "0.50"}
 
 ### Folders take in both spellings
 

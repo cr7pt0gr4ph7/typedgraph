@@ -194,7 +194,7 @@ export class VaultIndex {
       const set = this.schemas();
       // Shared with `tg validate`, so the command and this list agree.
       this.diagnosticCache = [
-        ...vaultDiagnostics({ graph: this.graph, schemas: set, style: this.styleSources().diagnostics, embeds: this.embeds, schemaFolder: this.schemaFolder() }),
+        ...vaultDiagnostics({ graph: this.graph, schemas: set, style: this.styleSources().diagnostics, embeds: this.embeds }),
         ...latDiagnostics(this.lat),
       ];
     }

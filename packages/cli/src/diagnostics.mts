@@ -101,7 +101,6 @@ export const VALIDATE_DIAGNOSTICS: Record<string, string> = {
   'property-conflict': 'A property is declared or inherited with two different kinds',
   'abstract-type': 'A note is typed with an abstract type; use one of its subtypes',
   'unknown-type': 'A declaration names a type that is not declared',
-  'schema-note-extension': 'A schema note in the schema folder is named .markdown, so its types are not read; rename it to .md',
   'type-alias': 'A declaration names a type by an alias instead of its primary name',
   'edge-note': 'An edge note lacks a key it needs and declares no edge, or a link points at an edge note',
   annotation: 'An @tg annotation is not followed by a declaration, so it attaches to the file',

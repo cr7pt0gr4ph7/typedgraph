@@ -44,9 +44,13 @@ An edge in a `<!-- @tg: … -->` comment of a `.markdown` note is there once wit
 
 Both export formats write `.markdown` notes as `.md`, rewrite wiki links, Markdown links and edges to them, leave URLs and code alone, and keep a note whose name is taken under another one.
 
-## Schema notes stay .md
+## Schema notes in either spelling
 
-`tg validate` and the `tg ontology` commands warn about a `.markdown` schema note and read nothing from it, say to rename it when it is the only one, and ignore a file without frontmatter.
+A lone `.markdown` schema note gives its type, named by its title, to `tg ontology`, `tg validate` and `tg cypher`; one below the folder is ignored, and a `.md` file that declares the same type is a duplicate.
+
+## Schema import keeps the spelling
+
+`tg ontology import --into Shapes` writes into an existing `Shapes.markdown`, also when the option names the extension, keeps its body and creates no `Shapes.md`.
 
 ## Not in the docs folder
 
@@ -94,7 +98,7 @@ Queries reach both files and a hidden edge, an edited `.markdown` file is picked
 
 ## Obsidian reads both
 
-The plugin indexes both files and a hidden edge, resolves links in either spelling, reports two spellings as ambiguous, warns about a `.markdown` schema note, and keeps `.markdown` with AsciiDoc off.
+The plugin indexes both files and a hidden edge, resolves links in either spelling, reports two spellings as ambiguous, reads a `.markdown` schema note, and keeps `.markdown` with AsciiDoc off.
 
 ## Obsidian vault events
 

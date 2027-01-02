@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileSelection, isAsciidocNote, LatIndex, lookupSymbol, noteFile, readSchemaNote, scanAnnotations, schemaSetFromNotes, SpecIndex, splitFrontmatter, type Annotation, type Diagnostic, type SchemaSet, type SpecFrameworkId, type CheckedConfig } from '@typedgraph/core';
+import { fileSelection, isAsciidocNote, isSchemaFile, LatIndex, lookupSymbol, noteFile, readSchemaNote, scanAnnotations, schemaSetFromNotes, SpecIndex, splitFrontmatter, type Annotation, type Diagnostic, type SchemaSet, type SpecFrameworkId, type CheckedConfig } from '@typedgraph/core';
 import { parse as parseYaml } from 'yaml';
 import { detectSpecs, specFiles } from './specs.mjs';
 import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from './config.mjs';
@@ -192,7 +192,7 @@ export class Project {
     if (!this.schemaCache) {
       const folder = this.schemaFolder();
       const dir = join(this.root, folder);
-      const names = existsSync(dir) && statSync(dir).isDirectory() ? readdirSync(dir).filter((f) => f.endsWith('.md') && statSync(join(dir, f)).isFile()).sort() : [];
+      const names = existsSync(dir) && statSync(dir).isDirectory() ? readdirSync(dir).filter((f) => isSchemaFile(f) && statSync(join(dir, f)).isFile()).sort() : [];
       this.schemaCache = schemaSetFromNotes(
         names.map((f) => {
           const path = `${folder}${f}`;

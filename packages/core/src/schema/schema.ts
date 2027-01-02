@@ -3,7 +3,7 @@ import { titleOf, type Graph, type GraphNode } from '../graph/graph.js';
 import { canonicalView, edgeSemantics, edgesFrom, isPlain, loneEnds, writtenAt } from './inverse.js';
 import { toYaml } from './frontmatter.js';
 import { ID_KINDS, type IdKind, type IdRule } from './ids.js';
-import { noteFile, noteStem } from '../notes.js';
+import { noteFile } from '../notes.js';
 import { quoteName } from '../cypher/lexer.js';
 import { plain as plainText, st, styledMessage, type StyledText } from '../styling.js';
 
@@ -202,32 +202,27 @@ export function schemaFolderProblem(value: unknown): string | null {
   return null;
 }
 
-/** True when `path` is a markdown note directly inside the schema folder. */
-// @tg: implements:: [[openspec:schema-notes#Schema notes are discovered by location]]
-export function isSchemaPath(path: string, folder: string): boolean {
-  const f = normalizeFolder(folder);
-  if (!f || !path.startsWith(f) || !path.endsWith('.md')) return false;
-  return !path.slice(f.length).includes('/');
-}
-
-/** Finding code for a note in the schema folder that looks like a schema note but is not named `.md`. */
-export const SCHEMA_NOTE_EXTENSION = 'schema-note-extension';
+/** Whether a file can hold a schema note by its name: a Markdown note, `.md` or `.markdown`. */
+// @lat: [[cli#Note extensions#Schema notes in either spelling]]
+export const isSchemaFile = (name: string): boolean => name.endsWith('.md') || noteFile(name, 'shared')?.ext === '.markdown';
 
 /**
- * A warning for each `.markdown` note with frontmatter directly in the schema folder: every host reads schema notes from
- * `.md` files only, and its types would be missing without a word.
+ * Where the schema note `name` of `folder` is written: a `.markdown` file of that name when `exists` finds one and no
+ * `.md` file, so that nothing is declared a second time beside it, else the `.md` file.
  */
-// @lat: [[cli#Note extensions#Schema notes stay .md]]
 // @tg: implements:: [[openspec:schema-notes#Schema notes named .markdown]]
-export function misnamedSchemaNotes(notes: Iterable<{ path: string; hasFrontmatter: boolean }>, folder: string): Diagnostic[] {
-  const out: Diagnostic[] = [];
-  for (const { path, hasFrontmatter } of notes) {
-    if (!hasFrontmatter || noteFile(path, 'shared')?.ext !== '.markdown') continue;
-    const md = `${noteStem(path)}.md`;
-    if (!isSchemaPath(md, folder)) continue;
-    out.push({ path, line: 0, column: 0, code: SCHEMA_NOTE_EXTENSION, message: `not read as a schema note: schema notes are .md files. Rename it to end in .md to use what it declares` });
-  }
-  return out;
+export function schemaNotePath(folder: string, name: string, exists: (path: string) => boolean): string {
+  const path = `${normalizeFolder(folder)}${name}`;
+  return !exists(`${path}.md`) && exists(`${path}.markdown`) ? `${path}.markdown` : `${path}.md`;
+}
+
+/** True when `path` is a markdown note directly inside the schema folder. */
+// @tg: implements:: [[openspec:schema-notes#Schema notes are discovered by location]]
+// @tg: implements:: [[openspec:schema-notes#Schema notes named .markdown]]
+export function isSchemaPath(path: string, folder: string): boolean {
+  const f = normalizeFolder(folder);
+  if (!f || !path.startsWith(f) || !isSchemaFile(path)) return false;
+  return !path.slice(f.length).includes('/');
 }
 
 /** Report a declaration problem; the code defaults to `invalid-declaration`. */

@@ -20,7 +20,7 @@
 ## 4. Exports and schema notes
 
 - [x] 4.1 Write `.markdown` notes as `.md` in both exports, verified by `packages/cli/test/note-extensions.test.ts`
-- [x] 4.2 Warn about `.markdown` schema notes, verified by `packages/cli/test/note-extensions.test.ts` and `packages/plugin/test/asciidoc-index.test.ts`
+- [x] 4.2 Read `.markdown` schema notes in every host and keep their name on import, verified by `packages/cli/test/note-extensions.test.ts` and `packages/plugin/test/asciidoc-index.test.ts`
 
 ## 5. Documentation
 

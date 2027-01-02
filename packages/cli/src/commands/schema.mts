@@ -9,7 +9,7 @@ import { IMPORT_EXPORT_GROUP } from '../cli/groups.mjs';
 import { resolveSchemaFolder, SCHEMA_FOLDER_FLAG, VAULT_FLAG } from '../config.mjs';
 import { targetFolder } from '../root.mjs';
 import { st } from '../cli/styling.mjs';
-import { misnamedWarnings, missingOntology, readSchemaNotes } from '../schema-folder.mjs';
+import { missingOntology, readSchemaNotes } from '../schema-folder.mjs';
 
 export { readSchemaNotes };
 
@@ -39,7 +39,6 @@ function runExport(ctx: Ctx, outArg: string, vault: string, folder: string, flag
     ctx.err(`${noOntology}\n`);
     return EXIT_ERROR;
   }
-  ctx.err(misnamedWarnings(ctx, vault, folder));
   const notes = readSchemaNotes(vault, folder);
   const set = schemaSetFromNotes(notes.map((n) => readSchemaNote(n.path, n.frontmatter)));
   const bodies = new Map(notes.map((n) => [n.path, splitFrontmatter(n.text).body]));
@@ -89,8 +88,8 @@ function runImport(ctx: Ctx, fileArg: string, vault: string, folder: string, fla
   }
   const format = flags.get('format') ?? 'shacl';
   if (badIri(ctx, { base: flags.get('base') })) return EXIT_ERROR;
-  // Schema notes lie directly in the schema folder, so the option is a note name, with or without `.md`.
-  const into = flags.get('into')?.replace(/\.md$/i, '');
+  // Schema notes lie directly in the schema folder, so the option is a note name, with or without its extension.
+  const into = flags.get('into')?.replace(/\.(?:md|markdown)$/i, '');
   if (into !== undefined && (!into.trim() || /[\\/]/.test(into))) {
     ctx.err(`--into must be the name of a note in ${folder}, such as Shapes, not a path\n`);
     return EXIT_ERROR;

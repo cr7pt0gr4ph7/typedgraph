@@ -766,7 +766,7 @@ Every command that builds the graph from the ontology or exports it (`tg cypher`
 - **THEN** stderr says `No ontology declared: Typs/ has no schema notes`, no note is changed and the exit code is 2
 
 #### Scenario: Schema folder without schema notes
-- **WHEN** `Types/` exists but holds no `*.md` file directly inside it
+- **WHEN** `Types/` exists but holds no `.md` or `.markdown` file directly inside it
 - **THEN** the same message is printed and the exit code is 2
 
 #### Scenario: Markdown notes that are no schema notes

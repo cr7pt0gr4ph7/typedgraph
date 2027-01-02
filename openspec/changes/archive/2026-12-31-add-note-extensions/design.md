@@ -13,7 +13,7 @@ See proposal.md for the motivation. About twenty files each had their own test f
 **Non-Goals:**
 - `.asc`: the files of that name found in published packages were PGP keys and signed statements.
 - `.markdown` or `.asciidoc` in the docs folder, which `lat check` rejects or ignores.
-- `.markdown` as a schema note, a spec file or an input of `tg export`, whose names are part of their formats.
+- `.markdown` as a spec file, whose name is part of its format.
 - Editing properties of a `.markdown` note in Obsidian's graph view: Obsidian has no metadata for it.
 
 ## Decisions
