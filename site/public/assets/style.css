@@ -7,6 +7,7 @@
   --faint: #8a86a0;
   --border: #e3def5;
   --accent: #6d4fd9;
+  --on-accent: #ffffff; /* text on a surface in --accent */
   --accent-2: #17c3b2;
   --accent-soft: #ece7ff;
   --danger: #e5484d;
@@ -32,6 +33,7 @@
     --faint: #8d88a8;
     --border: #2c2747;
     --accent: #9b82ff;
+    --on-accent: #130d2b;
     --accent-2: #2ad3c1;
     --accent-soft: #241d45;
     --code-bg: #1c1833;
@@ -53,6 +55,7 @@
   --faint: #8d88a8;
   --border: #2c2747;
   --accent: #9b82ff;
+  --on-accent: #130d2b;
   --accent-2: #2ad3c1;
   --accent-soft: #241d45;
   --code-bg: #1c1833;
@@ -278,7 +281,7 @@ pre {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .btn.primary:hover {
   filter: brightness(1.08);
@@ -385,7 +388,7 @@ h2 {
   height: 30px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -957,7 +960,7 @@ button.run {
 button.run {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
   cursor: pointer;
 }
@@ -1168,7 +1171,7 @@ footer .wrap {
   height: 24px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 700;
   line-height: 24px;
@@ -1403,6 +1406,7 @@ footer .wrap {
   --muted: #d3cbf3;
   --border: #6350ab;
   --accent: #f5c542;
+  --on-accent: #24165a;
   --accent-soft: #4b3796;
   --code-bg: #3d2a84;
   color-scheme: dark;
@@ -1460,7 +1464,6 @@ footer .wrap {
   font-size: 12px;
 }
 .missing .btn { border-radius: 999px; }
-.missing .btn.primary { color: #24165a; }
 .missing .btn:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;

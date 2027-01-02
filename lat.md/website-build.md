@@ -38,6 +38,12 @@ The pages had copies of the header and footer, and the copies had drifted: four 
 
 Astro reads `{` as the start of an expression, so a `<Code>` block that shows braces has `is:raw`; without it the build fails or the braces vanish.
 
+## Text on the accent color
+
+Text on a surface in `--accent`, such as a primary button, the number of a step or the demo's Run button, takes its color from `--on-accent`.
+
+The accent is lighter in dark mode, where white text on it has a contrast of only 3:1, so `--on-accent` is white in light mode and nearly black in dark mode. Every block of `site/public/assets/style.css` that sets `--accent` sets `--on-accent` too, with a contrast of at least 4.5:1, the minimum of WCAG AA.
+
 ## Missing addresses
 
 GitHub Pages answers every address without a file with `404.html`. `site/src/pages/404.astro` makes it: a full screen in the dark purple of the logo with the docs search and a few links.

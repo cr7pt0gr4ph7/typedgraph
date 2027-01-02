@@ -596,6 +596,26 @@ describe('code blocks', () => {
     for (const name of ['code-negative', 'code-link', 'code-name', 'code-number', 'code-string']) expect(css.match(new RegExp(`--${name}: #`, 'g')), name).toHaveLength(3);
   });
 
+  // @lat: [[tests/website#Text on the accent color]]
+  it('keeps text on the accent color readable in every theme', () => {
+    const css = readPage('assets/style.css');
+    const luminance = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const pairs = [...css.matchAll(/--accent: (#[\da-f]{6});\s+--on-accent: (#[\da-f]{6});/g)];
+    // Light, dark by system setting, dark by the page's switch, and the page for missing addresses.
+    expect(pairs).toHaveLength(4);
+    expect(css.match(/--accent: #/g)).toHaveLength(4);
+    for (const [pair, accent, text] of pairs) {
+      const [dark, light] = [luminance(accent!), luminance(text!)].sort((a, b) => a - b);
+      expect((light! + 0.05) / (dark! + 0.05), pair).toBeGreaterThanOrEqual(4.5);
+    }
+    const filled = [...css.matchAll(/\{([^{}]*background: var\(--accent\);[^{}]*)\}/g)].map((rule) => rule[1]!).filter((rule) => /[\s;]color:/.test(rule));
+    expect(filled).toHaveLength(4);
+    for (const rule of filled) expect(rule).toContain('color: var(--on-accent);');
+  });
+
   // @tg: verifies:: [[openspec:website#Readable code blocks#Copy a code block]]
   // @lat: [[tests/website#Copy a code block]]
   it('copies the code of a block, and of a terminal session only the commands', async () => {
