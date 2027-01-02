@@ -16,6 +16,10 @@ A correction after an edit becomes a candidate that cites the user turn and the 
 
 A list cut by `--limit` says how many candidates were found, in the text and as `total` in JSON, and a limit below 1 is a usage error.
 
+## Files under a path
+
+`--file` takes a file or a folder, also as `./path`, absolute or with a trailing slash, and matches whole names, so `src/au` does not match `src/auth/`.
+
 ## Correction becomes a constraint
 
 A correction holding "never" is a Constraint, and its suggestion is a dry-run `tg record` with a quoted `evidenced_by` edge.

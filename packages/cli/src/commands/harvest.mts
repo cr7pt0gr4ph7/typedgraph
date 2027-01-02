@@ -38,7 +38,7 @@ const list = command({
     json: jsonFlag('pretty'),
     since: { kind: 'string', placeholder: 'date', description: st`only episodes started on or after this date, such as ${st.value('2026-12-01')} (default: ${st.default('30 days ago')})` },
     session: { kind: 'string', placeholder: 'anchor', description: st`only this session, episode or turn range, whatever its date, such as ${st.value('session:claude/3f9a2c1b#e2')}` },
-    file: { kind: 'string', placeholder: 'path', complete: 'file', description: 'only candidates that touched this file, given from the project root' },
+    file: { kind: 'string', placeholder: 'path', complete: 'file', description: 'only candidates that touched this file, or a file in this folder; absolute, or given from the project root' },
     kind: { kind: 'string', placeholder: 'Type', description: st`only candidates of this guessed type, such as ${st.type('Decision')}, ${st.type('Constraint')} or ${st.type('Concept')}` },
     'include-dismissed': { kind: 'bool', description: 'also list dismissed candidates, marked' },
     limit: { kind: 'int', placeholder: 'n', description: st`candidates to list, strongest signal first (default: ${st.default('20')})` },

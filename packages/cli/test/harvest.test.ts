@@ -94,6 +94,20 @@ describe('tg harvest', () => {
     for (const c of h.candidates) expect(c.files).toContain('src/auth/log.ts');
   }, 30_000);
 
+  // @tg: verifies:: [[openspec:tg-harvest#Harvest command#Files under a path]] {level: integration}
+  // @lat: [[tests/tg-harvest#Files under a path]]
+  it('takes --file as a path of a file or folder and matches whole names', async () => {
+    const { root, env } = await setup();
+    const ids = async (file: string) => (await harvestJson(root, env, '--file', file)).candidates.map((c) => c.id);
+    const one = await ids('src/auth/log.ts');
+    expect(one.length).toBeGreaterThan(0);
+    for (const file of ['./src/auth/log.ts', join(root, 'src/auth/log.ts'), 'src/../src/auth/log.ts']) expect(await ids(file), file).toEqual(one);
+    const folder = await ids('src/auth');
+    expect(folder).toEqual(expect.arrayContaining(one));
+    for (const file of ['src/auth/', './src/auth', join(root, 'src/auth')]) expect(await ids(file), file).toEqual(folder);
+    expect(await ids('src/au')).toEqual([]);
+  }, 30_000);
+
   // @tg: verifies:: [[openspec:tg-harvest#Candidate detectors#Correction becomes a constraint]]
   // @tg: verifies:: [[openspec:tg-harvest#Suggested record#Suggestion with evidence]]
   // @lat: [[tests/tg-harvest#Correction becomes a constraint]]

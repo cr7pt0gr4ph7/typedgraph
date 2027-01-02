@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { anchorCovers, DETECTORS, detectCandidates, formatAnchor, isSessionTarget, MIN_ID_PREFIX, resolveAnchor, sha256Hex, type AgentId, type Detection } from '@typedgraph/core';
 import { z } from 'zod';
 import { readConfig } from './config.mjs';
@@ -207,9 +207,11 @@ export function harvest(project: Project, o: HarvestOptions = {}): Harvest {
       out.push(build(project, s, turns, d, { proposedBy, dismissed, labelsOf }));
     }
   }
+  // A file or folder from the project root, also given as `./path` or absolute, as `tg edges --file` takes it.
+  const under = o.file ? relative(root, resolve(root, o.file)).split(sep).join('/') : '';
   const filtered = out
     .filter((c) => o.includeDismissed || !c.dismissed)
-    .filter((c) => !o.file || c.files.includes(o.file.replace(/^\.\//, '')))
+    .filter((c) => !under || c.files.some((f) => f === under || f.startsWith(`${under}/`)))
     .filter((c) => !o.kind || c.kind.toLowerCase() === o.kind.toLowerCase())
     .sort((a, b) => a._strength - b._strength || a._outcome - b._outcome || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0) || a.id.localeCompare(b.id));
   const limited = filtered.slice(0, o.limit ?? 20).map(({ _strength: _s, _outcome: _o, ...c }) => c);

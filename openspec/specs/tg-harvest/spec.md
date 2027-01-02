@@ -7,7 +7,7 @@ Finds the decisions, constraints and concepts made in past agent sessions that t
 ## Requirements
 
 ### Requirement: Harvest command
-The system SHALL provide `tg harvest [--since <date>] [--session <anchor>] [--file <path>] [--kind <Type>] [--include-dismissed] [--limit <n>] [--format md|json]`. It lists candidates from the cached episodes selected by the options, by default those of the last 30 days. Candidates are ordered by detector strength (`rejected`, `correction`, `unapplied-record`, `revert`, `phrase`, `term`), then newest first, then id. When `--limit` (default 20) leaves candidates out, the output SHALL give both the number listed and the number found, the latter as `total` in JSON. The command SHALL exit 0 with or without candidates, and 2 when sessions are not enabled or `--limit` is below 1.
+The system SHALL provide `tg harvest [--since <date>] [--session <anchor>] [--file <path>] [--kind <Type>] [--include-dismissed] [--limit <n>] [--format md|json]`. It lists candidates from the cached episodes selected by the options, by default those of the last 30 days. Candidates are ordered by detector strength (`rejected`, `correction`, `unapplied-record`, `revert`, `phrase`, `term`), then newest first, then id. When `--limit` (default 20) leaves candidates out, the output SHALL give both the number listed and the number found, the latter as `total` in JSON. The command SHALL exit 0 with or without candidates, and 2 when sessions are not enabled or `--limit` is below 1. `--file` SHALL take the path of a file or folder from the project root, with or without a leading `./` or trailing slash, or an absolute path, and keep the candidates that touched that file or a file in that folder.
 
 #### Scenario: Candidates listed
 - **WHEN** the cache holds an episode in which the user wrote "no, don't store tokens on disk, keep them in memory" after an `Edit` of `src/auth/token.ts`
@@ -24,6 +24,10 @@ The system SHALL provide `tg harvest [--since <date>] [--session <anchor>] [--fi
 #### Scenario: Limit below 1
 - **WHEN** `tg harvest --limit 0` runs
 - **THEN** it reports that `--limit` must be 1 or more and exits 2
+
+#### Scenario: Files under a path
+- **WHEN** `tg harvest` runs with `--file ./src/auth`, `--file src/auth/` or the absolute path of `src/auth`
+- **THEN** it lists the candidates that touched a file in `src/auth`, and `--file src/au` lists none
 
 #### Scenario: Restricted to a file
 - **WHEN** `tg harvest --file src/auth/token.ts` runs
