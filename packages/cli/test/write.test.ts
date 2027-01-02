@@ -1,14 +1,12 @@
 import { readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { keepsEveryLine } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { teamAgent, withMcp } from '../src/commands/init.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { writeSchema, type WriteResult } from '../src/write.mjs';
 import { folder, write } from './support/folder.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
@@ -59,15 +57,6 @@ async function clean(dir: string): Promise<void> {
 }
 
 const RECORD = ['record', 'Decision', '--title', 'Cache tokens in memory', '--summary', 'Tokens are cached per process.'];
-
-async function mcpClient(dir: string, proposedBy?: string): Promise<Client> {
-  const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false }, { proposedBy });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  await server.connect(a);
-  const c = new Client({ name: 'test', version: '1' });
-  await c.connect(b);
-  return c;
-}
 
 describe('tg record and tg link', () => {
   it('starts from a clean fixture', async () => {
@@ -399,7 +388,7 @@ describe('tg record and tg link', () => {
     // @lat: [[tests/tg-write#Proposed by agents]]
     it('adds proposed_by to sections an agent records through MCP', async () => {
       const dir = project();
-      const c = await mcpClient(dir, '[[agents#Claude]]');
+      const c = await mcpClient(dir, {}, { proposedBy: '[[agents#Claude]]' });
       const res = await c.callTool({ name: 'tg_record', arguments: { type: 'Decision', title: 'Cache tokens in memory', summary: 'Tokens are cached per process.', apply: true } });
       expect(writeSchema.parse(res.structuredContent).applied).toBe(true);
       expect(read(dir, 'lat.md/decisions.md')).toContain('Tokens are cached per process.\n\n- proposed_by:: [[agents#Claude]]\n');

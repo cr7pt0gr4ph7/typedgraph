@@ -1,12 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { preToolUse } from '../src/commands/hook.mjs';
 import { withHooks } from '../src/commands/init.mjs';
 import { computeContext, contextSchema, fence, type Context } from '../src/context.mjs';
@@ -16,6 +13,7 @@ import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
 import { folder, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
@@ -324,11 +322,7 @@ describe('tg context', () => {
     // @lat: [[tests/tg-context#Context MCP tool]]
     it('lists tg_context read-only with an output schema and returns structured content', async () => {
       const dir = await project();
-      const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
-      const [a, b] = InMemoryTransport.createLinkedPair();
-      await server.connect(a);
-      const client = new Client({ name: 'test', version: '1' });
-      await client.connect(b);
+      const client = await mcpClient(dir);
       const t = (await client.listTools()).tools.find((x) => x.name === 'tg_context')!;
       expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.outputSchema).toBeDefined();

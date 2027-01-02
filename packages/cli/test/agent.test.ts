@@ -1,14 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { folder } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 function project(): string {
@@ -298,10 +296,7 @@ it('serves the tools over MCP and tg_cypher returns the tagged result contract',
   const dir = project();
   mkdirSync(join(dir, 'Types'));
   writeFileSync(join(dir, 'Types', 'code-types.md'), '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n');
-  const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: 't', version: '0' });
-  await Promise.all([server.connect(a), client.connect(b)]);
+  const client = await mcpClient(dir);
   const tools = (await client.listTools()).tools.map((t) => t.name).sort();
   expect(tools).toEqual(['tg_check', 'tg_context', 'tg_cypher', 'tg_drift', 'tg_edges', 'tg_expand', 'tg_impact', 'tg_link', 'tg_locate', 'tg_ontology', 'tg_record', 'tg_refs', 'tg_review', 'tg_search', 'tg_section', 'tg_trace']);
   const res = (await client.callTool({ name: 'tg_cypher', arguments: { query: 'MATCH (a:Section {title: \"Login\"})-[:references]->(b:Section) RETURN a, b.title' } })) as { content: { text: string }[] };
@@ -319,10 +314,7 @@ it('serves the tools over MCP and tg_cypher returns the tagged result contract',
   const ontology = (await client.callTool({ name: 'tg_ontology', arguments: {} })) as { content: { text: string }[]; isError?: boolean };
   expect(ontology.isError).toBeUndefined();
   // Without schema notes tg_ontology reports the missing ontology as an error.
-  const bare = createTgMcpServer(project(), { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
-  const [c, d] = InMemoryTransport.createLinkedPair();
-  const bareClient = new Client({ name: 't', version: '0' });
-  await Promise.all([bare.connect(c), bareClient.connect(d)]);
+  const bareClient = await mcpClient(project(), { cwd: dir });
   const missing = (await bareClient.callTool({ name: 'tg_ontology', arguments: {} })) as { content: { text: string }[]; isError?: boolean };
   expect(missing.isError).toBe(true);
   expect(missing.content[0]!.text).toContain('No ontology declared: Types/ has no schema notes.');
@@ -332,10 +324,7 @@ it('serves the tools over MCP and tg_cypher returns the tagged result contract',
 // @tg: verifies:: [[openspec:tg-agent-integration#MCP server#Text that starts with a dash]] {level: unit}
 it('reads text that starts with a dash as text in every MCP tool, never as an option', async () => {
   const dir = project();
-  const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: 't', version: '0' });
-  await Promise.all([server.connect(a), client.connect(b)]);
+  const client = await mcpClient(dir);
   const calls: Record<string, Record<string, unknown>> = {
     tg_locate: { query: '--nope' },
     tg_section: { query: '--nope' },

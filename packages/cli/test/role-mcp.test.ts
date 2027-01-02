@@ -1,6 +1,4 @@
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { markerOf } from '@typedgraph/core';
 import { type Io } from '../src/cli.mjs';
@@ -8,6 +6,7 @@ import '../src/commands/index.mjs';
 import { createRoleMcpServer } from '../src/commands/mcp-server.mjs';
 import { servedRole, type RoleScope } from '../src/role-scope.mjs';
 import { folder, write } from './support/folder.js';
+import { connectClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
@@ -121,10 +120,7 @@ const ioFor = (root: string, extra: Partial<Io> = {}): Io => ({ cwd: root, out: 
 interface Result { text: string; isError: boolean; structured?: Record<string, unknown> }
 
 async function connect(root: string, scope: RoleScope = servedRole(root, 'reviewer'), extra: Partial<Io> = {}) {
-  const server = createRoleMcpServer(root, ioFor(root, extra), scope);
-  const [a, b] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: 't', version: '0' });
-  await Promise.all([server.connect(a), client.connect(b)]);
+  const client = await connectClient(createRoleMcpServer(root, ioFor(root, extra), scope));
   const call = async (name: string, args: Record<string, unknown> = {}): Promise<Result> => {
     const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> };
     return { text: r.content[0]!.text, isError: r.isError === true, structured: r.structuredContent };

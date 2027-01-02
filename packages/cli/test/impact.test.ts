@@ -1,13 +1,11 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
 import { folder, write } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -450,19 +448,10 @@ describe('tg impact', () => {
   });
 
   describe('Impact MCP tool', () => {
-    async function client(dir: string): Promise<Client> {
-      const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
-      const [a, b] = InMemoryTransport.createLinkedPair();
-      await server.connect(a);
-      const c = new Client({ name: 'test', version: '1' });
-      await c.connect(b);
-      return c;
-    }
-
     // @tg: verifies:: [[openspec:tg-impact#Impact MCP tool#Tool listed]]
     // @lat: [[tests/tg-impact#Impact MCP tool]]
     it('lists tg_impact as read-only with an output schema', async () => {
-      const c = await client(repo());
+      const c = await mcpClient(repo());
       const t = (await c.listTools()).tools.find((x) => x.name === 'tg_impact')!;
       expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.annotations?.openWorldHint).toBe(false);
@@ -473,7 +462,7 @@ describe('tg impact', () => {
     // @tg: verifies:: [[openspec:tg-impact#Impact MCP tool#Structured result]]
     it('returns the --json output as structured content', async () => {
       const dir = repo();
-      const c = await client(dir);
+      const c = await mcpClient(dir);
       const r = await c.callTool({ name: 'tg_impact', arguments: { targets: ['src/auth/token.ts#Session#refresh'] } });
       const cli = await tg({ cwd: dir, args: ['impact', '--json', 'src/auth/token.ts#Session#refresh'] });
       expect(r.structuredContent).toEqual(JSON.parse(cli.out));

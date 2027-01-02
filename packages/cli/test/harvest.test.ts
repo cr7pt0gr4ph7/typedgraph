@@ -1,14 +1,12 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { describe, expect, it } from 'vitest';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import '../src/commands/index.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import type { Harvest } from '../src/harvest.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { removeAfterTests } from './support/folder.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 async function setup(config: object = {}) {
@@ -268,10 +266,7 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Harvest MCP tool]]
   it('serves tg_harvest read-only with an output schema when sessions are enabled', async () => {
     const { root, env } = await setup();
-    const server = createTgMcpServer(root, { cwd: root, out: () => undefined, err: () => undefined, env, interactive: false });
-    const [a, b] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: 't', version: '0' });
-    await Promise.all([server.connect(a), client.connect(b)]);
+    const client = await mcpClient(root, { env });
     const tool = (await client.listTools()).tools.find((t) => t.name === 'tg_harvest');
     expect(tool?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
     expect(tool?.outputSchema).toBeTruthy();

@@ -3,15 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { claudeSlug, indexSessions, readManifest, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setSpawner } from '../src/session-hooks.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { planInit } from '../src/commands/init.mjs';
 import { AGENTS } from '../src/commands/agents.mjs';
 import { folder } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
@@ -499,19 +497,12 @@ describe('tg sessions', () => {
   // @tg: verifies:: [[openspec:tg-sessions#Session MCP tools#Hidden when disabled]]
   // @lat: [[tests/tg-sessions#Gated MCP tools]]
   it('lists the session MCP tools only when sessions are enabled, read-only, with output schemas', async () => {
-    const connect = async (root: string, env: Record<string, string>) => {
-      const server = createTgMcpServer(root, { cwd: root, out: () => undefined, err: () => undefined, env, interactive: false });
-      const [a, b] = InMemoryTransport.createLinkedPair();
-      const client = new Client({ name: 't', version: '0' });
-      await Promise.all([server.connect(a), client.connect(b)]);
-      return client;
-    };
     const off = setup();
-    const offTools = (await (await connect(off.root, off.env)).listTools()).tools.map((t) => t.name);
+    const offTools = (await (await mcpClient(off.root, { env: off.env })).listTools()).tools.map((t) => t.name);
     expect(offTools.filter((n) => n.startsWith('tg_sessions') || n === 'tg_harvest')).toEqual([]);
     const on = setup({ enabled: true });
     await tg({ cwd: on.root, args: ['sessions', 'index'] }, { env: on.env });
-    const client = await connect(on.root, on.env);
+    const client = await mcpClient(on.root, { env: on.env });
     const tools = (await client.listTools()).tools.filter((t) => t.name.startsWith('tg_sessions'));
     expect(tools.map((t) => t.name).sort()).toEqual(['tg_sessions_search', 'tg_sessions_show']);
     for (const t of tools) {

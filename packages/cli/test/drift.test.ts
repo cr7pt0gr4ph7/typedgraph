@@ -1,15 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { symbolFingerprint } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
 import { folder, write } from './support/folder.js';
 import { commit, git, initRepo, shallowClone } from './support/git.js';
+import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
@@ -383,11 +381,7 @@ describe('tg drift', () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
       commitOn(dir, '2026-02-01');
-      const server = createTgMcpServer(dir, { cwd: dir, out: () => undefined, err: () => undefined, env: {}, interactive: false });
-      const [a, b] = InMemoryTransport.createLinkedPair();
-      await server.connect(a);
-      const c = new Client({ name: 'test', version: '1' });
-      await c.connect(b);
+      const c = await mcpClient(dir);
       const t = (await c.listTools()).tools.find((x) => x.name === 'tg_drift')!;
       expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.annotations?.openWorldHint).toBe(false);
