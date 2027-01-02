@@ -10,6 +10,10 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
   - In a project with several frameworks, the overview has figures for each, and the list names them.
   - Architecture decision records are listed with the design docs and count in no figure. `--include-design` also decides on them; requirements are always shown.
 
+### Changed
+
+- **Entries in the explorer** can be clicked anywhere, not only on the link: subsections, pending changes, the table rows of the overview and the links from a section.
+
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.

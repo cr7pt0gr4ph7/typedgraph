@@ -426,12 +426,20 @@ Resting on a link of a page or a capability in the list, or moving to it with th
 - **WHEN** the reader rests on a link to a function that has a comment above it
 - **THEN** the kind of the declaration, its file and the start of the comment are shown
 
-### Requirement: Entries of the right pane
-Each entry in the lists of the right pane SHALL act as its link over its whole area: resting anywhere on it SHALL show the link as under the pointer together with its preview, and choosing it anywhere SHALL lead where the link leads.
+### Requirement: Entries act as their link
+Each entry that stands for one page or place SHALL act as its link over its whole area, in the right pane and in the middle of a page: a subsection, a pending change, a table row of the overview and a link from a section. Resting anywhere on it SHALL show the link as under the pointer together with its preview, and choosing it anywhere SHALL lead where the link leads. Another link or button in the entry SHALL keep its own effect.
 
 #### Scenario: Beside the link
 - **WHEN** the reader rests on the file name or the relation in an entry, and then clicks there
 - **THEN** the link is shown as under the pointer with its preview beside the entry, and its page opens
+
+#### Scenario: Entry in the middle of a page
+- **WHEN** the reader rests on the text below a subsection or a pending change, on a figure in a table row, or on the relation of a link from a section, and then clicks there
+- **THEN** the link is shown as under the pointer with its preview, and its page opens
+
+#### Scenario: Link inside an entry
+- **WHEN** the reader clicks a link in the note of a link from a section
+- **THEN** the page of that link opens, not the one of the entry
 
 ### Requirement: Tooltips
 A button, icon or handle that shows no text SHALL say what it is or does in a tooltip that points at it, when the pointer rests on it and at once when the keyboard reaches it. A link that leads to no page SHALL say so the same way. The words SHALL be those that screen readers get. A tooltip SHALL stay inside the window, take no clicks, and close with Esc, a press or scrolling. There SHALL be none on touch, for labels of whole areas, or where a link preview is shown.

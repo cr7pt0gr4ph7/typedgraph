@@ -371,6 +371,14 @@ With 60 other capabilities in the list, the entry of an opened capability or req
 
 Resting beside the link of an entry underlines the link and shows its preview without covering the entry, and a click there opens the link's target; the same holds for the links below a source.
 
+### Entry in the middle of a page
+
+Away from their links, a subsection, a link from a section, a pending change and a table row of the overview underline the link, show its preview without covering the entry, and open its target on a click.
+
+### Link inside an entry
+
+A link in the note of a link from a section opens its own page, not the one of the entry.
+
 ### Only untested scenarios
 
 The two counts beside the scenarios show only those with or without a test until the filter is cleared, and say so when there are none.

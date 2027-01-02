@@ -1,7 +1,7 @@
 <!-- What a link leads to, shown beside it after resting on it, and at once for the keyboard. One for all links of a page. -->
 <script lang="ts">
-  // @tg: implements:: [[openspec:explorer#Link previews]]
-  // @tg: implements:: [[openspec:explorer#Entries of the right pane]] {reviewed: "fp:1b9bde5db39b"}
+  // @tg: implements:: [[openspec:explorer#Link previews]] {reviewed: "fp:c0d0ca155c32"}
+  // @tg: implements:: [[openspec:explorer#Entries act as their link]] {reviewed: "fp:1b9bde5db39b"}
   // @tg: implements:: [[explorer#Previews from the answers]]
   // @lat: [[explorer#Previews from the answers]]
   import { tick } from 'svelte';
@@ -35,8 +35,8 @@
     const rects = [...link.getClientRects()];
     // A link over two lines has a box for each: take the one under the pointer.
     const r = rects.find((b) => y !== null && y >= b.top && y <= b.bottom) ?? rects[0] ?? link.getBoundingClientRect();
-    // An entry of the right pane or a card is all link, so the box must leave all of it free.
-    const entry = link.closest('.links .entry, .pairs li, .card');
+    // An entry, a table row or a card is all link, so the box must leave all of it free.
+    const entry = link.closest('.entry, .pairs li, .edges li, .card');
     const row = entry?.getBoundingClientRect() ?? r;
     const middle = (r.top + r.bottom) / 2;
     const edge = pane?.getBoundingClientRect();

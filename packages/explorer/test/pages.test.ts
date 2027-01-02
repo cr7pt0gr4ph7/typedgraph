@@ -182,7 +182,7 @@ describe.skipIf(!browser)('the pages in a browser', () => {
     await quote.waitFor();
   });
 
-  // @tg: verifies:: [[openspec:explorer#Entries of the right pane#Beside the link]]
+  // @tg: verifies:: [[openspec:explorer#Entries act as their link#Beside the link]]
   // @lat: [[tests/tg-explorer#Pages#Entry of the right pane]]
   it('treats a whole entry of the right pane as its link', async () => {
     const page = await openPage(`${base}/docs?id=lat.md/auth%23Auth%23Audit`);
@@ -205,6 +205,53 @@ describe.skipIf(!browser)('the pages in a browser', () => {
     await page.setViewportSize({ width: 1000, height: 900 });
     await page.goto(`${base}${CHECK}&src=src/auth.ts:3`);
     await beside(side.locator('.pairs li').first());
+  });
+
+  // @tg: verifies:: [[openspec:explorer#Entries act as their link#Entry in the middle of a page]]
+  // @lat: [[tests/tg-explorer#Pages#Entry in the middle of a page]]
+  it('treats a whole entry in the middle of a page as its link', async () => {
+    const edges = '# Auth\n\nHow signing in works.\n\n- motivated_by:: [[lat]] {note: "see [[auth#Audit]]"}\n\n## Audit\n\nEvery refused token goes to the audit log.\n';
+    const at = await site(makeProject({ 'lat.md/auth.md': edges }));
+    const page = await openPage(at);
+    const main = page.getByRole('main');
+    const pop = page.locator('#link-pop');
+    const opens = async (url: string, entry: Locator, link: Locator, corner: 'start' | 'end'): Promise<void> => {
+      await page.goto(`${at}${url}`);
+      const box = (await entry.boundingBox())!;
+      const [x, y] = corner === 'end' ? [box.x + box.width - 4, box.y + box.height - 4] : [box.x + 4, box.y + box.height - 4];
+      await page.mouse.move(x, y);
+      await pop.waitFor();
+      expect(await link.evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('underline');
+      const p = (await pop.boundingBox())!;
+      expect(p.y >= box.y + box.height || p.y + p.height <= box.y).toBe(true);
+      const to = new URL((await link.getAttribute('href'))!, page.url()).href;
+      await page.mouse.click(x, y);
+      await page.waitForURL(to);
+    };
+    const child = main.locator('.children li');
+    await opens('/docs?id=lat.md/auth%23Auth', child, child.getByRole('link'), 'end');
+    const edge = main.locator('.edges li');
+    await opens('/docs?id=lat.md/auth%23Auth', edge, edge.locator('strong a'), 'start');
+    const change = main.locator('.changes li');
+    await opens('/', change, change.getByRole('link'), 'end');
+    const row = main.locator('tbody tr').first();
+    await opens('/', row, row.getByRole('link'), 'end');
+    await page.goto(at);
+    await main.getByRole('button', { name: /lacking both|complete/ }).first().click();
+    await main.getByRole('region', { name: 'Requirements' }).waitFor();
+    const listed = (await row.getByRole('link').getAttribute('href'))!;
+    // The link lies over the cell.
+    await row.locator('td').last().click({ force: true });
+    await page.waitForURL(new URL(listed, page.url()).href);
+  });
+
+  // @tg: verifies:: [[openspec:explorer#Entries act as their link#Link inside an entry]]
+  // @lat: [[tests/tg-explorer#Pages#Link inside an entry]]
+  it('keeps a link in the note of an entry', async () => {
+    const at = await site(makeProject({ 'lat.md/auth.md': '# Auth\n\nHow signing in works.\n\n- motivated_by:: [[lat]] {note: "see [[auth#Audit]]"}\n\n## Audit\n\nThe log.\n' }));
+    const page = await openPage(`${at}/docs?id=lat.md/auth%23Auth`);
+    await page.getByRole('main').locator('.edges p').getByRole('link').click();
+    await page.getByRole('heading', { level: 1, name: 'Audit' }).waitFor();
   });
 
   // @tg: verifies:: [[openspec:explorer#Link previews#Resting on a link]]
