@@ -1,11 +1,12 @@
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from '../src/config.mjs';
 import { forSchema } from '../src/commands/init.mjs';
 import { forTemplates } from '../src/commands/gen.mjs';
-import { folder, read } from './support/folder.js';
+import { files, folder, read } from './support/folder.js';
+import { REPO } from './support/repo.js';
 import { tg, tgJson } from './support/tg.js';
 
 const SCHEMA = `---
@@ -60,8 +61,8 @@ describe('schema folder resolution', () => {
   it('fills the {{schema-folder}} and {{templates-folder}} placeholders of the templates, which name no folder of their own', async () => {
     expect(forSchema('the schema in `{{schema-folder}}code-types.md`, from {{schema-folder}}', 'Ontology/')).toBe('the schema in `Ontology/code-types.md`, from Ontology/');
     expect(forSchema('MyTypes/ and a/Types/ stay {{schema-folder}}')).toBe('MyTypes/ and a/Types/ stay Types/');
-    const templates = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? templates(join(d, f)) : [join(d, f)]));
-    for (const f of templates(join(__dirname, '../templates'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(?<![\w./-])(Types|Templates)\//);
+    const templates = join(REPO, 'packages/cli/templates');
+    for (const f of files(templates)) expect(read(templates, f), f).not.toMatch(/(?<![\w./-])(Types|Templates)\//);
     expect(forTemplates('template: "[[{{templates-folder}}Decision]]"')).toBe('template: "[[Templates/Decision]]"');
     const dir = folder({ '.tg/config.json': '{"schemaFolder": "Ontology"}' });
     for (const target of ['claude.md', 'cursor-rules.md', 'skill.md', 'ontology.md', 'ontology-schema.md', 'spec-ontology.md']) {

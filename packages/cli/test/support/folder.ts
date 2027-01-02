@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { afterAll } from 'vitest';
 
 const made: string[] = [];
@@ -24,6 +24,14 @@ export function write(dir: string, files: Record<string, string>): void {
 /** The text of a file, given by its folder and its path in there. */
 export function read(dir: string, ...path: string[]): string {
   return readFileSync(join(dir, ...path), 'utf8');
+}
+
+/** The paths of all files below `dir`, relative to it and sorted. */
+export function files(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => !e.isDirectory())
+    .map((e) => relative(dir, join(e.parentPath, e.name)))
+    .sort();
 }
 
 /** Replace the first `from` in a file of `dir` with `to`. Throws when the file does not have it, so an edit cannot silently do nothing. */

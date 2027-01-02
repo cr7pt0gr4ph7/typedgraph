@@ -1,11 +1,11 @@
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } from '../src/commands/gen.mjs';
 import { asksForLatCheck, forIntegrations } from '../src/integrations.mjs';
 import { renderConditions } from '../src/template-conditions.mjs';
-import { folder, read } from './support/folder.js';
+import { files, folder, read } from './support/folder.js';
 import { terminal } from './support/terminal.js';
 import { tg as runTg } from './support/tg.js';
 
@@ -25,14 +25,6 @@ function project(): string {
 async function tg(cwd: string, args: string[], { toggle, stdin = '' }: { toggle?: string[]; stdin?: string } = {}) {
   const { ctx, shown } = terminal({ toggle, picked: (_, ids) => ids.find((id) => id === 'none' || id === 'skip') });
   return { ...(await runTg({ cwd, args, stdin, merged: 'stdout+stderr' }, toggle && ctx)), shown };
-}
-
-/** Every file below `dir`, relative to it. */
-function files(dir: string, base = dir): string[] {
-  return readdirSync(dir).flatMap((n) => {
-    const full = join(dir, n);
-    return statSync(full).isDirectory() ? files(full, base) : [relative(base, full)];
-  });
 }
 
 const generated = (dir: string) => files(dir).filter((f) => !f.startsWith('lat.md/') && !f.startsWith('Types/') && !f.startsWith('Templates/'));

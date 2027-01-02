@@ -7,7 +7,7 @@ import { claudeSlug, indexSessions, readManifest, sessionsSettings } from '../sr
 import { setSpawner } from '../src/session-hooks.mjs';
 import { planInit } from '../src/commands/init.mjs';
 import { AGENTS } from '../src/commands/agents.mjs';
-import { folder, read } from './support/folder.js';
+import { files, folder, read } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { REPO } from './support/repo.js';
@@ -535,7 +535,7 @@ describe('tg sessions', () => {
 
   /** Every file under a folder, as one string. */
   const allText = (dir: string): string =>
-    existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => read(e.parentPath, e.name)).join('\n') : '';
+    existsSync(dir) ? files(dir).map((f) => read(dir, f)).join('\n') : '';
 
   // @tg: verifies:: [[openspec:tg-sessions#Never leaves the machine#Export excludes sessions]]
   // @lat: [[tests/tg-sessions#No turn text in exports]]
