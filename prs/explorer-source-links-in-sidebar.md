@@ -2,6 +2,7 @@
 title: "feat(explorer): open links to source beside the page"
 head: claude/explorer-source-links-in-sidebar
 base: main
+pr: 123
 ---
 In `npx @typedgraph/explorer`, a link to code in the text of a requirement, capability or design doc led away to the file's own page. It now opens the code in the right pane, and the page you are reading stays.
 
