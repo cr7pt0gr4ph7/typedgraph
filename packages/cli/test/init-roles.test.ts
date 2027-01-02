@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder, read } from './support/folder.js';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { terminal } from './support/terminal.js';
+import { tg as runTg } from './support/tg.js';
 
 const CONFIG = '.tg/config.json';
 const AGENT = (name: string) => `.claude/agents/tg-${name}.md`;
@@ -13,17 +14,8 @@ const roles = (dir: string) => (JSON.parse(read(dir, CONFIG)) as { roles?: Recor
 
 /** Run tg; with `pick`, as a person at a terminal who ticks these ids per checklist title and keeps the rest. */
 async function tg(cwd: string, args: string[], pick?: Record<string, string[]>) {
-  const shown: Record<string, { id: string; checked: boolean }[]> = {};
-  const ctx: TgContext = { interactive: !!pick };
-  if (pick) {
-    ctx.choose = async (title, items) => {
-      shown[title] = items.map(({ id, checked }) => ({ id, checked }));
-      return pick[title] ?? items.filter((i) => i.checked).map((i) => i.id);
-    };
-    ctx.select = async (_, items) => items[0]!.id;
-    ctx.ask = async () => '';
-  }
-  return { ...(await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, ctx)), shown };
+  const { ctx, shown } = terminal({ pick });
+  return { ...(await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, pick && ctx)), shown };
 }
 
 // @lat: [[tests/tg-agent#Default roles#New project]]
@@ -94,10 +86,10 @@ it('offers the default roles as a checklist, ticked only while the project has n
   const title = 'Roles for agents to add';
   const dir = folder();
   const first = await tg(dir, ['init', '--agent', 'claude'], { [title]: ['qa'] });
-  expect(first.shown[title]).toEqual(ALL.map((id) => ({ id, checked: true })));
+  expect(first.shown[title]!.map((i) => [i.id, i.checked])).toEqual(ALL.map((id) => [id, true]));
   expect(Object.keys(roles(dir)!)).toEqual(['qa']);
   const second = await tg(dir, ['init', '--agent', 'claude'], {});
-  expect(second.shown[title]).toEqual(['reviewer', 'security'].map((id) => ({ id, checked: false })));
+  expect(second.shown[title]!.map((i) => [i.id, i.checked])).toEqual([['reviewer', false], ['security', false]]);
   expect(Object.keys(roles(dir)!)).toEqual(['qa']);
 });
 

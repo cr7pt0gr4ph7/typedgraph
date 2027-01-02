@@ -4,21 +4,13 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { LAT } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { terminal } from './support/terminal.js';
+import { tg as runTg } from './support/tg.js';
 
 /** Run tg; with `picked`, as a person at a terminal who keeps the default checklists and picks the given docs folder. */
 async function tg(cwd: string, args: string[], picked?: string, stdin = '') {
-  const asked: string[] = [];
-  const ctx: TgContext = { interactive: !!picked };
-  if (picked) {
-    ctx.choose = async (_, items) => items.filter((i) => i.checked).map((i) => i.id);
-    ctx.ask = async () => '';
-    ctx.select = async (title) => {
-      asked.push(title);
-      return picked;
-    };
-  }
-  return { ...(await runTg({ cwd, args, stdin, merged: 'stdout+stderr' }, ctx)), asked };
+  const { ctx, asked } = terminal({ picked: () => picked });
+  return { ...(await runTg({ cwd, args, stdin, merged: 'stdout+stderr' }, picked ? ctx : undefined)), asked };
 }
 
 const TG_DOCS = {

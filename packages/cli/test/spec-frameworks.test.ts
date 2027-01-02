@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { type Script, terminal } from './support/terminal.js';
+import { tg as runTg } from './support/tg.js';
 
 /** A PATH holding empty executables with these names, so `onPath` finds them. */
 function bin(...names: string[]): string {
@@ -17,37 +18,16 @@ function bin(...names: string[]): string {
   return dir;
 }
 
-interface Script {
-  pick?: Record<string, string[]>;
-  picked?: Record<string, string>;
-}
-
 /** Run tg with an optional terminal script and a recording fake `exec` that can write files as an installer would. */
 async function tg(cwd: string, args: string[], opts: { script?: Script; path?: string; onExec?: (argv: string[], cwd: string) => void } = {}) {
   const ran: string[][] = [];
-  const shown: Record<string, { id: string; label: string; checked: boolean }[]> = {};
-  const ctx: TgContext = {
-    env: { PATH: opts.path ?? '' },
-    interactive: !!opts.script,
-    exec: async (argv, dir) => {
-      ran.push(argv);
-      opts.onExec?.(argv, dir);
-      return 0;
-    },
+  const { ctx, shown } = terminal(opts.script);
+  const exec = async (argv: string[], dir: string) => {
+    ran.push(argv);
+    opts.onExec?.(argv, dir);
+    return 0;
   };
-  if (opts.script) {
-    const s = opts.script;
-    ctx.choose = async (title, items) => {
-      shown[title] = items.map((i) => ({ ...i }));
-      return s.pick?.[title] ?? items.filter((i) => i.checked).map((i) => i.id);
-    };
-    ctx.select = async (title, items) => {
-      shown[title] = items.map((i) => ({ ...i, checked: false }));
-      return s.picked?.[title] ?? items[0]!.id;
-    };
-    ctx.ask = async () => '';
-  }
-  return { ...(await runTg({ cwd, args }, ctx)), ran, shown };
+  return { ...(await runTg({ cwd, args }, { ...(opts.script && ctx), env: { PATH: opts.path ?? '' }, exec })), ran, shown };
 }
 
 const json = (out: string) => JSON.parse(out) as { specs: string[]; installed: string[]; changes: { path: string }[]; notes: string[] };

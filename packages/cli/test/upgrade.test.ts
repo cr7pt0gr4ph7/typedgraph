@@ -7,6 +7,7 @@ import { enrichOntology } from '../src/commands/upgrade.mjs';
 import { isNewer } from '../src/update.mjs';
 import { folder, read } from './support/folder.js';
 import { bundled } from './support/repo.js';
+import { terminal } from './support/terminal.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 /** The bundled ontology as an older tg wrote it: TGS 0.1, with no descriptions, elements or sections. */
@@ -32,12 +33,13 @@ interface Opts {
 /** Run tg with a fake registry, version and installer; never touches the network or runs a program. */
 async function tg(cwd: string, args: string[], o: Opts = {}) {
   const execs: string[][] = [];
-  const asked: string[] = [];
   let looked = 0;
-  const terminal = o.terminal ?? true;
+  const { ctx: person, asked } = terminal({
+    picked: (title, ids) => (title.startsWith('tg ') ? (o.pick ?? 'continue') : ids.find((id) => id === 'skip' || id === 'apply')),
+  });
   const ctx: TgContext = {
+    ...((o.terminal ?? true) && person),
     env: o.env ?? {},
-    interactive: !!terminal,
     version: o.version ?? '0.25.0',
     latestVersion: async () => {
       looked++;
@@ -47,16 +49,6 @@ async function tg(cwd: string, args: string[], o: Opts = {}) {
       execs.push(argv);
       return argv[0] === 'tg' || argv[0] === 'npx' ? 7 : 0;
     },
-    ...(terminal
-      ? {
-          choose: async (_title: string, items: { id: string; checked: boolean }[]) => items.filter((i) => i.checked).map((i) => i.id),
-          select: async (title: string, items: { id: string }[]) => {
-            asked.push(title);
-            if (title.startsWith('tg ')) return o.pick ?? 'continue';
-            return items.find((i) => i.id === 'skip' || i.id === 'apply')?.id ?? items[0]!.id;
-          },
-        }
-      : {}),
   };
   const r = await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, ctx);
   return { ...r, execs, asked, looked };

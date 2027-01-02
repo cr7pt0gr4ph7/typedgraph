@@ -6,7 +6,8 @@ import { OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } fr
 import { asksForLatCheck, forIntegrations } from '../src/integrations.mjs';
 import { renderConditions } from '../src/template-conditions.mjs';
 import { folder, read } from './support/folder.js';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { terminal } from './support/terminal.js';
+import { tg as runTg } from './support/tg.js';
 
 const OPENSPEC_SKILL = '---\nname: openspec-apply-change\n---\n\nImplement the tasks.\n';
 const OPENSPEC_CONFIG = 'schema: spec-driven\n';
@@ -20,19 +21,10 @@ function project(): string {
   });
 }
 
-/** Run tg; with `toggle`, as a person at a terminal who flips those checklist items. */
-async function tg(cwd: string, args: string[], o: { toggle?: string[]; stdin?: string } = {}) {
-  const shown: Record<string, { id: string; checked: boolean }[]> = {};
-  const ctx: TgContext = { interactive: !!o.toggle };
-  if (o.toggle) {
-    ctx.choose = async (title, items) => {
-      shown[title] = items.map(({ id, checked }) => ({ id, checked }));
-      return items.filter((i) => i.checked !== o.toggle!.includes(i.id)).map((i) => i.id);
-    };
-    ctx.select = async (_, items) => items.find((i) => i.id === 'none' || i.id === 'skip')?.id ?? items[0]!.id;
-    ctx.ask = async () => '';
-  }
-  return { ...(await runTg({ cwd, args, stdin: o.stdin ?? '', merged: 'stdout+stderr' }, ctx)), shown };
+/** Run tg; with `toggle`, as a person at a terminal who flips those checklist items and skips what can be skipped. */
+async function tg(cwd: string, args: string[], { toggle, stdin = '' }: { toggle?: string[]; stdin?: string } = {}) {
+  const { ctx, shown } = terminal({ toggle, picked: (_, ids) => ids.find((id) => id === 'none' || id === 'skip') });
+  return { ...(await runTg({ cwd, args, stdin, merged: 'stdout+stderr' }, toggle && ctx)), shown };
 }
 
 /** Every file below `dir`, relative to it. */
@@ -112,7 +104,7 @@ it('offers the integrations as a checklist with none ticked, and ticking lat add
   const dir = project();
   const off = await tg(dir, ['init', '--agent', 'claude', '--no-update-check'], { toggle: [] });
   expect(off.code).toBe(0);
-  expect(off.shown['Integrations to use']).toEqual([{ id: 'lat', checked: false }, { id: 'github-action', checked: false }]);
+  expect(off.shown['Integrations to use']!.map((i) => [i.id, i.checked])).toEqual([['lat', false], ['github-action', false]]);
   expect(off.shown['What to set up or update']!.map((i) => i.id)).not.toContain('lat');
   expect(read(dir, 'CLAUDE.md')).toContain('%% tg:begin %%');
   expect(asking(dir)).toEqual([]);
@@ -122,7 +114,7 @@ it('offers the integrations as a checklist with none ticked, and ticking lat add
   expect(read(dir, 'CLAUDE.md')).toContain('- [ ] Run `lat check`');
   // Once the project asks for it, the checklist offers it ticked.
   const again = await tg(dir, ['init', '--agent', 'claude', '--no-update-check'], { toggle: [] });
-  expect(again.shown['Integrations to use']).toEqual([{ id: 'lat', checked: true }, { id: 'github-action', checked: false }]);
+  expect(again.shown['Integrations to use']!.map((i) => [i.id, i.checked])).toEqual([['lat', true], ['github-action', false]]);
 });
 
 // @tg: verifies:: [[tests/tg-agent#Integrations#Choice kept]] {since: "2026-11-27", level: unit}

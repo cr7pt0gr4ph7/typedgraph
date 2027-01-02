@@ -4,35 +4,16 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { withOpenspecRules } from '../src/commands/openspec-config.mjs';
 import { folder, read } from './support/folder.js';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { type Script, terminal } from './support/terminal.js';
+import { tg as runTg } from './support/tg.js';
 
-interface Script {
-  /** Ids to leave ticked, per checklist title; absent keeps the defaults. */
-  pick?: Record<string, string[]>;
-  answers?: string[];
-  /** Id to pick, per single-choice title; absent picks the first. */
-  picked?: Record<string, string>;
-  /** The host's guess whether a person is at the terminal; default true, false offers the prompts to a host that guessed no. */
-  interactive?: boolean;
-}
-
-/** Run tg; with a script, as a person at a terminal who ticks and answers as scripted. */
-async function tg(cwd: string, args: string[], script?: Script) {
-  const shown: Record<string, { id: string; checked: boolean }[]> = {};
-  const ctx: TgContext = { interactive: script?.interactive ?? !!script };
-  if (script) {
-    const answers = [...(script.answers ?? [])];
-    ctx.choose = async (title, items) => {
-      shown[title] = items.map(({ id, checked }) => ({ id, checked }));
-      return script.pick?.[title] ?? items.filter((i) => i.checked).map((i) => i.id);
-    };
-    ctx.ask = async () => answers.shift() ?? '';
-    ctx.select = async (title, items) => {
-      shown[title] = items.map(({ id }) => ({ id, checked: false }));
-      return script.picked?.[title] ?? items[0]!.id;
-    };
-  }
-  return { ...(await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, ctx)), shown };
+/**
+ * Run tg; with a script, as a person at a terminal who ticks and answers as scripted. `interactive` is the host's guess
+ * whether a person is there: false offers the prompts to a host that guessed no.
+ */
+async function tg(cwd: string, args: string[], script?: Script & { interactive?: boolean }) {
+  const { ctx, shown } = terminal(script);
+  return { ...(await runTg({ cwd, args, stdin: '', merged: 'stdout+stderr' }, script && { ...ctx, interactive: script.interactive ?? true })), shown };
 }
 
 const planned = (out: string) => (JSON.parse(out) as { changes: { path: string }[] }).changes.map((c) => c.path);
