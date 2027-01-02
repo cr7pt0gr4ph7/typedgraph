@@ -1,12 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { runAction } from '../../../action/check/action.mjs';
 import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchName, MARKER, planComment, pullRequestOf, upsertComment, verdict } from '../../../action/check/lib.mjs';
 import '../src/commands/index.mjs';
 import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
-import { write } from './support/folder.js';
+import { folder, write } from './support/folder.js';
 import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { tg } from './support/tg.js';
 
@@ -17,16 +16,6 @@ const ACTION_YML = readFileSync(join(ROOT, 'action/check/action.yml'), 'utf8');
 const TEMPLATE = readFileSync(join(ROOT, 'packages/cli/templates/integrations/github-action.md'), 'utf8');
 const DOGFOOD = readFileSync(join(ROOT, '.github/workflows/typed-graph.yml'), 'utf8');
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'packages/cli/package.json'), 'utf8')).version as string;
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
-const temp = (prefix: string) => {
-  const d = mkdtempSync(join(tmpdir(), prefix));
-  dirs.push(d);
-  return d;
-};
 
 const DECISIONS = `---
 type: Decision
@@ -56,7 +45,7 @@ Who works here.
  * adds a decided_by to Dana, then a depth-1 clone of the feature branch: what actions/checkout gives a workflow.
  */
 function shallowCheckout(extra: Record<string, string> = {}): { origin: string; clone: string } {
-  const origin = temp('tg-action-origin-');
+  const origin = folder();
   initRepo(origin);
   write(origin, { 'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n- [[people]]\n', 'lat.md/decisions.md': DECISIONS, 'lat.md/people.md': PEOPLE, 'src/token.ts': `// ${TG} implements:: [[decisions#Short-lived access tokens]]\nexport function refresh(): number {\n  return 1;\n}\n`, ...extra });
   commit(origin, 'base');
@@ -67,7 +56,7 @@ function shallowCheckout(extra: Record<string, string> = {}): { origin: string; 
   git(origin, 'checkout', '-q', '-b', 'feature');
   write(origin, { 'lat.md/decisions.md': `${DECISIONS}\n## Cache tokens\n\nTokens are cached for a minute.\n\n- decided_by:: [[people#Dana]]\n` });
   commit(origin, 'feature');
-  const clone = temp('tg-action-clone-');
+  const clone = folder();
   shallowClone(origin, clone, '--branch', 'feature');
   return { origin, clone };
 }
@@ -93,7 +82,7 @@ function fakeApi(state: { comments?: { id: number; body: string; user: { login: 
 
 /** Run the action on a checkout with a pull request event; returns its outputs, the API calls and the summary. */
 async function runOn(clone: string, opts: { fork?: boolean; reviews?: { state: string; user: { login: string } }[]; comments?: Parameters<typeof fakeApi>[0]['comments']; env?: Record<string, string> } = {}) {
-  const work = temp('tg-action-run-');
+  const work = folder();
   const eventPath = join(work, 'event.json');
   writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 7, base: { ref: 'main', repo: { full_name: 'o/r' } }, head: { sha: gitOut(clone, 'rev-parse', 'HEAD'), repo: { full_name: opts.fork ? 'someone/r' : 'o/r' } } }, repository: { full_name: 'o/r' } }));
   const api = fakeApi({ comments: opts.comments, reviews: opts.reviews });
@@ -189,7 +178,7 @@ describe('GitHub Action', () => {
         events.push(`end ${name}`);
         return { code: 0, out: '{}', err: '' };
       };
-      await runAction({ TG_WORKING_DIRECTORY: clone, TG_BASE: 'main', TG_OUT_DIR: temp('tg-action-out-') }, { tg, log: () => undefined });
+      await runAction({ TG_WORKING_DIRECTORY: clone, TG_BASE: 'main', TG_OUT_DIR: folder() }, { tg, log: () => undefined });
       expect(events.slice(0, 2)).toEqual(['start check', 'end check']);
       expect(events.slice(2, 6).sort()).toEqual(['start drift', 'start review json', 'start review markdown', 'start validate']);
     });
@@ -319,7 +308,7 @@ describe('GitHub Action', () => {
       expect(isBranchName('feature/tokens')).toBe(true);
       const { clone } = shallowCheckout();
       let ran = false;
-      await expect(runAction({ TG_WORKING_DIRECTORY: clone, TG_BASE: evil, TG_OUT_DIR: temp('tg-action-out-') }, { tg: async () => ((ran = true), { code: 0, out: '', err: '' }), log: () => undefined })).rejects.toThrow('no base branch');
+      await expect(runAction({ TG_WORKING_DIRECTORY: clone, TG_BASE: evil, TG_OUT_DIR: folder() }, { tg: async () => ((ran = true), { code: 0, out: '', err: '' }), log: () => undefined })).rejects.toThrow('no base branch');
       expect(ran).toBe(false);
     });
   });
@@ -328,7 +317,7 @@ describe('GitHub Action', () => {
     // @tg: verifies:: [[openspec:tg-action#Dogfood and setup#Init writes the workflow]]
     // @lat: [[tests/tg-action#Dogfood and setup]]
     it('writes the workflow with tg init and moves only its version on upgrade', async () => {
-      const dir = temp('tg-action-init-');
+      const dir = folder();
       write(dir, { 'lat.md/lat.md': '# Docs\n\nThe docs.\n' });
       const r = await tgInProcess(dir, ['init', '--yes', '--agent', 'claude', '--integrations', 'github-action', '--no-update-check']);
       expect(r.code).toBe(0);

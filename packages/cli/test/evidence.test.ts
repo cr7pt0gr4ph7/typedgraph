@@ -1,18 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parseEdges } from '@typedgraph/core';
 import '../src/commands/index.mjs';
 import { claudeSlug } from '../src/sessions-cache.mjs';
+import { folder } from './support/folder.js';
 import { latCheck } from './support/lat.js';
 import { tg } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 const DECISIONS = (evidence: string) => `---
 type: Decision
@@ -34,8 +30,7 @@ const BLOCK = `<!-- tg:evidence
 
 /** A project with the code and session ontologies, a decisions file, and optionally the fixture sessions cached. */
 async function setup(opts: { evidence?: string; cached?: boolean } = {}) {
-  const base = mkdtempSync(join(tmpdir(), 'tg-evidence-'));
-  dirs.push(base);
+  const base = folder();
   const root = join(base, 'work/app');
   const home = join(base, 'home');
   const env = { HOME: home };

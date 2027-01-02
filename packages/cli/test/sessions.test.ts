@@ -1,7 +1,6 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -11,19 +10,15 @@ import { setSpawner } from '../src/session-hooks.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { planInit } from '../src/commands/init.mjs';
 import { AGENTS } from '../src/commands/agents.mjs';
+import { folder } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { tg } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 /** A project at <tmp>/work/app, with a fake home holding the fixture transcripts rewritten to its paths. */
 function setup(opts: { enabled?: boolean } = {}) {
-  const base = mkdtempSync(join(tmpdir(), 'tg-sessions-'));
-  dirs.push(base);
+  const base = folder();
   const root = join(base, 'work/app');
   const home = join(base, 'home');
   mkdirSync(join(root, 'lat.md'), { recursive: true });

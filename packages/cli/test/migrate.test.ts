@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
@@ -277,7 +276,7 @@ it('adds a type to CRLF frontmatter without a second block', async () => {
 // @lat: [[tests/tg-migrate#Migration safety#Symlink out of the project]]
 // @tg: verifies:: [[openspec:tg-migrate#Migration safety#Symlink out of the project]]
 it('refuses to write through a symlink that leads outside the project, even with --force', async () => {
-  const outside = mkdtempSync(join(tmpdir(), 'tg-outside-'));
+  const outside = folder();
   writeFileSync(join(outside, 'decisions.md'), '# Decisions\n\nChoices.\n\n## Short\n\nShort because of [[constraints#Session limit]].\n');
   const dir = latProject(BASE, false);
   symlinkSync(outside, join(dir, 'lat.md/shared'));

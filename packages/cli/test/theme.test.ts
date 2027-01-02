@@ -1,10 +1,11 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createFormatter, loadThemeFile, resolveTheme, THEME_NAMES } from '../src/colors.mjs';
 import '../src/commands/index.mjs';
+import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 /** Runs tg in this repository with output that is not a terminal and FORCE_COLOR set, so color is on unless `--no-color` is passed. */
@@ -46,7 +47,7 @@ it('rejects an unknown theme before the command runs', async () => {
 
 /** Writes `content` (JSON for an object) to a file in a fresh temporary folder and returns its absolute path. */
 function themeFile(content: unknown, name = 'theme.json'): string {
-  const file = join(mkdtempSync(join(tmpdir(), 'tg-theme-')), name);
+  const file = join(folder(), name);
   writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
   return file;
 }

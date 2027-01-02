@@ -1,22 +1,17 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { readManifest } from '../src/sessions-cache.mjs';
+import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 const ID = '5f1c2a9e-0000-4000-8000-000000000007';
 const TOKEN = `ghp_${'a1B2'.repeat(9)}`;
 
 /** A project with one transcript: two prompts with work, messages queued after turn 2, an answer, and other attachments. */
 function setup() {
-  const base = mkdtempSync(join(tmpdir(), 'tg-queued-'));
-  dirs.push(base);
+  const base = folder();
   const root = join(base, 'app');
   const source = join(base, 'claude/p', `${ID}.jsonl`);
   mkdirSync(join(root, 'lat.md'), { recursive: true });

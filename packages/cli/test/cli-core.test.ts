@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { expect, it } from 'vitest';
@@ -162,7 +161,7 @@ it('--dir overrides the working directory', async () => {
 // @lat: [[tests/cli-core#Project root discovery#No project found]]
 // @tg: verifies:: [[openspec:tg-cli#Project root discovery#No project found]]
 it('exits 2 with an init hint when no project exists', async () => {
-  const empty = mkdtempSync(join(tmpdir(), 'tg-empty-'));
+  const empty = folder();
   writeFileSync(join(empty, 'x'), '');
   const h = io(empty);
   expect(await run(['probe'], h)).toBe(2);

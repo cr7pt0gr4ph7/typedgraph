@@ -1,8 +1,7 @@
-import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { markerOf } from '@typedgraph/core';
 import { type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
@@ -12,8 +11,6 @@ import { folder, write } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
-const dirs: string[] = [];
-afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 const TYPES = `---
 schemas:
@@ -116,9 +113,7 @@ const SELECT = ['MATCH (c:Constraint) RETURN c', 'MATCH (r:Requirement) RETURN r
 const role = (extra: object = {}) => ({ purpose: 'Review designs', select: SELECT, budget: 4000, ...extra });
 
 function project(reviewer: object = role(), files: Record<string, string> = {}): string {
-  const root = folder({ ...FILES, '.tg/config.json': JSON.stringify({ sessions: { enabled: true }, roles: { reviewer, quiet: { purpose: 'Hide', exclude: { types: ['Decision'] } } } }), ...files });
-  dirs.push(root);
-  return root;
+  return folder({ ...FILES, '.tg/config.json': JSON.stringify({ sessions: { enabled: true }, roles: { reviewer, quiet: { purpose: 'Hide', exclude: { types: ['Decision'] } } } }), ...files });
 }
 
 const ioFor = (root: string, extra: Partial<Io> = {}): Io => ({ cwd: root, out: () => undefined, err: () => undefined, env: {}, interactive: false, ...extra });

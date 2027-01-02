@@ -1,7 +1,7 @@
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEdges } from '@typedgraph/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
@@ -9,10 +9,6 @@ import { tg } from './support/tg.js';
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
 
@@ -65,7 +61,7 @@ N4IgLgngDgpiBcIYA8DGBDANgSwCYCd0B3EAGhADcZ8BnbAewDsEAmcm
 `;
 
 function project(extra: Record<string, string> = {}): string {
-  const dir = folder({
+  return folder({
     'Types/code-types.md': bundled('code-types.md'),
     'Types/core-types.md': bundled('core-types.md'),
     'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]] — decisions\n- [[reqs]] — requirements\n',
@@ -75,8 +71,6 @@ function project(extra: Record<string, string> = {}): string {
     'src/app.py': PY,
     ...extra,
   });
-  dirs.push(dir);
-  return dir;
 }
 
 const drawing = () => project({ 'lat.md/arch.excalidraw.md': DRAWING });

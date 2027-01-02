@@ -1,16 +1,13 @@
-import { appendFileSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { evaluateHarvest, plantedSecrets, setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
+import { removeAfterTests } from './support/folder.js';
 
 const root = join(import.meta.dirname, '../../..');
-const made: string[] = [];
-afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 const setup = async (config: object = {}) => {
   const p = await setupHarvestProject(config);
-  made.push(dirname(dirname(p.root)));
+  removeAfterTests(dirname(dirname(p.root)));
   return p;
 };
 

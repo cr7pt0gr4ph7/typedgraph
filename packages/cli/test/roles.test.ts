@@ -1,15 +1,9 @@
-import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { markerOf } from '@typedgraph/core';
 import '../src/commands/index.mjs';
 import { folder, write } from './support/folder.js';
 import { tg } from './support/tg.js';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 const TYPES = `---
 schemas:
@@ -95,9 +89,7 @@ const SECURITY = { purpose: 'Check limits', select: ['MATCH (c:Constraint) RETUR
 const HIDDEN = 'lat.md/decisions#Decisions#Zebratitle tokens';
 
 function project(roles: unknown, files: Record<string, string> = {}): string {
-  const root = folder({ ...FILES, '.tg/config.json': JSON.stringify({ roles }), ...files });
-  dirs.push(root);
-  return root;
+  return folder({ ...FILES, '.tg/config.json': JSON.stringify({ roles }), ...files });
 }
 
 describe('tg role list', () => {

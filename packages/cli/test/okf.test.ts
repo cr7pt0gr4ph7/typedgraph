@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
@@ -39,7 +38,7 @@ it('exports a vault as a verified OKF bundle with a change report', async () => 
     'assets/diagram.png': 'png',
     '.obsidian/app.json': '{}',
   });
-  const out = mkdtempSync(join(tmpdir(), 'tg-okf-out-'));
+  const out = folder();
   const r = await tg({ cwd: v, args: ['export', out, '--format', 'okf', '--default-type', 'Concept', '--json'] });
   expect(r.code).toBe(0);
   const json = JSON.parse(r.out) as { format: string; attachments: number; report: { kind: string; count: number }[]; errors: unknown[] };
@@ -58,7 +57,7 @@ it('exports a vault as a verified OKF bundle with a change report', async () => 
   expect(existsSync(join(out, 'index.md'))).toBe(true);
   expect(existsSync(join(out, 'lat.md'))).toBe(false);
   expect((await tg({ cwd: out, args: ['okf', 'check'] })).code).toBe(0);
-  const text = await tg({ cwd: v, args: ['export', mkdtempSync(join(tmpdir(), 'tg-okf-out-')), '--format', 'okf'] });
+  const text = await tg({ cwd: v, args: ['export', folder(), '--format', 'okf'] });
   expect(text.out).toContain('Verified: tg okf check passes on the output.');
   expect((await tg({ cwd: v, args: ['export', out, '--format', 'okf'] })).code).toBe(2);
   const unknown = await tg({ cwd: v, args: ['export', out, '--format', 'json'] });
@@ -94,7 +93,7 @@ it('does not pass a folder in which it reads no markdown file', async () => {
 // @tg: verifies:: [[openspec:okf-compat#AsciiDoc notes skipped in OKF export#Link to a chapter]]
 it('reports AsciiDoc notes and links to them in the export, and leaves them out of the check', async () => {
   const v = folder({ 'a.md': '---\ntype: Note\n---\nx [[b]]\n\nappears_in:: [[b]]\n', 'b.adoc': '= B\n' });
-  const out = mkdtempSync(join(tmpdir(), 'tg-okf-out-'));
+  const out = folder();
   const r = await tg({ cwd: v, args: ['export', out, '--format', 'okf', '--json'] });
   expect([r.code, r.err]).toEqual([0, '']);
   const { report } = JSON.parse(r.out) as { report: { kind: string; count: number; examples: string[] }[] };

@@ -1,10 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { symbolFingerprint } from '@typedgraph/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
@@ -15,11 +14,6 @@ import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 async function driftJson(cwd: string, ...args: string[]): Promise<{ code: number; r: Drift }> {
   const x = await tg({ cwd, args: ['drift', '--json', '--as-of', '2026-12-08', ...args] });
@@ -59,9 +53,7 @@ export function refresh(): number {
 `;
 
 function project(extra: Record<string, string> = {}): string {
-  const dir = folder({ 'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n', 'lat.md/decisions.md': DECISIONS, 'src/token.ts': TOKEN_TS, ...extra });
-  dirs.push(dir);
-  return dir;
+  return folder({ 'lat.md/lat.md': '# Docs\n\nThe docs.\n\n- [[decisions]]\n', 'lat.md/decisions.md': DECISIONS, 'src/token.ts': TOKEN_TS, ...extra });
 }
 
 /** A repository whose first commit (2026-01-01) holds the project. */
@@ -346,8 +338,7 @@ describe('tg drift', () => {
       const origin = repo(debtAndInvalid());
       edit(origin, 'src/token.ts', 'return 1;', 'return 2;');
       commitOn(origin, '2026-02-01');
-      const clone = mkdtempSync(join(tmpdir(), 'tg-drift-clone-'));
-      dirs.push(clone);
+      const clone = folder();
       shallowClone(origin, clone);
       const { r } = await driftJson(clone, '--as-of', '2027-01-05');
       expect(r.history).toBe('shallow');
@@ -360,8 +351,7 @@ describe('tg drift', () => {
     // @tg: verifies:: [[openspec:tg-drift#Shallow history#Summary of a shallow clone]]
     // @lat: [[tests/tg-drift#Shallow history#Shallow summary]]
     it('does not count a skipped edge as checked', async () => {
-      const clone = mkdtempSync(join(tmpdir(), 'tg-drift-clone-'));
-      dirs.push(clone);
+      const clone = folder();
       shallowClone(repo(), clone);
       const r = await tg({ cwd: clone, args: ['drift'] });
       expect(r.code).toBe(0);

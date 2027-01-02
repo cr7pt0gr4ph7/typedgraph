@@ -1,9 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
@@ -13,11 +12,6 @@ import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 async function impactJson(cwd: string, ...args: string[]): Promise<Impact> {
   const r = await tg({ cwd, args: ['impact', '--json', ...args] });
@@ -123,7 +117,6 @@ it('refreshes a session', () => {});
 /** A git repository on `main` holding the fixture project, committed. */
 function repo(extra: Record<string, string> = {}): string {
   const dir = folder({ ...FILES, ...extra });
-  dirs.push(dir);
   initRepo(dir);
   commit(dir, 'base');
   return dir;
@@ -339,8 +332,7 @@ describe('tg impact', () => {
     // @tg: verifies:: [[openspec:tg-impact#Changed symbols from a diff#Project in a subfolder]]
     // @lat: [[tests/tg-impact#Project in a subfolder]]
     it('reads git paths relative to the project and leaves sibling folders out', async () => {
-      const top = mkdtempSync(join(tmpdir(), 'tg-impact-mono-'));
-      dirs.push(top);
+      const top = folder();
       const dir = join(top, 'pkg');
       write(dir, FILES);
       write(top, { 'other/a.ts': 'export const a = 1;\n' });
@@ -390,8 +382,7 @@ describe('tg impact', () => {
     // @tg: verifies:: [[openspec:tg-impact#Impact without git#Not a repository]]
     // @lat: [[tests/tg-impact#Impact without git]]
     it('needs git for --since but not for targets', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'tg-impact-nogit-'));
-      dirs.push(dir);
+      const dir = folder();
       write(dir, { 'lat.md/a.md': '# A\n\nDocs.\n', 'src/a.ts': 'export const a = 1;\n' });
       const since = await tg({ cwd: dir, args: ['impact', '--since', 'main'] });
       expect(since.code).toBe(2);

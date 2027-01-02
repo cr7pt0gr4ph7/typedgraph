@@ -1,23 +1,19 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import type { Harvest } from '../src/harvest.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
+import { removeAfterTests } from './support/folder.js';
 import { tg } from './support/tg.js';
-
-const made: string[] = [];
-afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 async function setup(config: object = {}) {
   const p = await setupHarvestProject(config);
-  made.push(dirname(dirname(p.root)));
+  removeAfterTests(dirname(dirname(p.root)));
   return p;
 }
 

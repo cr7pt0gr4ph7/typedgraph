@@ -1,25 +1,18 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { apply, parseResult, refreshPatch } from '../src/dashboard.mjs';
 import { newDrawing, readDrawing } from '../src/drawing.mjs';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
-
 const QUERY = 'MATCH (a)-[r:motivated_by]->(b) RETURN a, r, b';
 function project(): string {
-  const dir = folder({
+  return folder({
     'lat.md/lat.md': '# Index\n\nIndex.\n\n- [[dec]] — decisions\n',
     'lat.md/dec.md': '# Dec\n\nDecisions.\n\n## Short tokens\n\nShort.\n\n- motivated_by:: [[dec#Limit]]\n\n## Limit\n\nLimit.\n',
   });
-  dirs.push(dir);
-  return dir;
 }
 const boxes = (path: string) => readDrawing(readFileSync(path, 'utf8')).scene.elements.filter((e) => !e.isDeleted && e.type === 'rectangle');
 

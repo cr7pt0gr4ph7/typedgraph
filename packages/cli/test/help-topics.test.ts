@@ -1,8 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { helpTopics } from '../src/cli.mjs';
 import { createFormatter, EMPTY_STYLE_OPTIONS, loadThemeFile, STYLE_KEYS, THEME_NAMES } from '../src/colors.mjs';
 import { help } from '../src/commands/help.mjs';
@@ -14,10 +13,11 @@ import { DRIFT_CODES } from '../src/drift.mjs';
 import { REVIEW_CODES } from '../src/review.mjs';
 import { command, commands } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 /** Runs `tg help <words>` in an empty folder; returns the exit code, stdout and stderr. */
-const tgHelp = (words: string[]) => tg({ cwd: mkdtempSync(join(tmpdir(), 'tg-topics-')), args: ['help', ...words] });
+const tgHelp = (words: string[]) => tg({ cwd: folder(), args: ['help', ...words] });
 
 describe('tg help topics', () => {
   // @lat: [[tests/cli-core#Help topics#Topics topic]]
@@ -164,7 +164,7 @@ describe('tg help themes', () => {
       const [listed, example] = out.split('Example:\n');
       const labels = listed!.split('\n').flatMap((l) => /^ {3}(\S+) {2,}\S/.exec(l)?.[1] ?? []);
       expect(labels.sort()).toEqual([...THEME_NAMES, ...Object.keys(STYLE_KEYS)].sort());
-      const file = join(mkdtempSync(join(tmpdir(), 'tg-topics-')), 'theme.json');
+      const file = join(folder(), 'theme.json');
       writeFileSync(file, example!);
       expect(loadThemeFile(file).name).toBe('Mine');
     }

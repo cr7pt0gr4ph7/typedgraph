@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { keepsEveryLine } from '@typedgraph/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { teamAgent, withMcp } from '../src/commands/init.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
@@ -13,11 +13,6 @@ import { tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 async function json(cwd: string, ...args: string[]): Promise<{ code: number; r: WriteResult }> {
   const x = await tg({ cwd, args: [...args, '--json'] });
@@ -40,7 +35,7 @@ Sessions used to last a day.
 `;
 
 function project(extra: Record<string, string> = {}): string {
-  const dir = folder({
+  return folder({
     'Types/code-types.md': bundled('code-types.md'),
     'Types/core-types.md': bundled('core-types.md'),
     'Types/team-types.md': bundled('team-types.md'),
@@ -53,8 +48,6 @@ function project(extra: Record<string, string> = {}): string {
     'lat.md/people.md': '---\ntype: Member\n---\n# People\n\nThe people who work here.\n\n## Dana\n\n@dana, tech lead.\n',
     ...extra,
   });
-  dirs.push(dir);
-  return dir;
 }
 
 /** `tg check` and `tg ontology check` both pass. */

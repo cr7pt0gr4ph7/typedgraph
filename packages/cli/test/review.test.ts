@@ -1,9 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { handleOf, reviewSchema, type Review } from '../src/review.mjs';
@@ -14,11 +13,6 @@ import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 async function review(cwd: string, ...args: string[]): Promise<{ code: number; r: Review }> {
   const x = await tg({ cwd, args: ['review', '--since', 'main', '--json', '--as-of', '2026-12-08', ...args] });
@@ -136,7 +130,6 @@ function repo(): string {
     'src/token.ts': TOKEN_TS,
     'test/token.test.ts': TOKEN_TEST,
   });
-  dirs.push(dir);
   initRepo(dir);
   commit(dir, 'base', '2026-01-01');
   git(dir, 'checkout', '-q', '-b', 'feature');
@@ -222,8 +215,7 @@ describe('tg review', () => {
     // @tg: verifies:: [[openspec:tg-review#Review parts#Shallow clone]]
     // @lat: [[tests/tg-review#Review parts#Shallow clone]]
     it('says in text that edges were skipped', async () => {
-      const clone = mkdtempSync(join(tmpdir(), 'tg-review-clone-'));
-      dirs.push(clone);
+      const clone = folder();
       shallowClone(repo(), clone);
       edit(clone, 'src/token.ts', 'return 1;', 'return 2;');
       const r = await tg({ cwd: clone, args: ['review', '--since', 'HEAD', '--as-of', '2026-12-08'] });

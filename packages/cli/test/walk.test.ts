@@ -1,25 +1,20 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { walkProject } from '../src/walk.mjs';
+import { folder } from './support/folder.js';
 
 // @tg: verifies:: [[openspec:symbol-provider#Source walker#Ignored folder]]
 it('skips ignored, dependency and dot folders and honors nested gitignore', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tg-walk-'));
-  const put = (p: string, t = 'x') => {
-    mkdirSync(join(root, p, '..'), { recursive: true });
-    writeFileSync(join(root, p), t);
-  };
-  put('.gitignore', 'dist/\n*.log\n');
-  put('src/a.ts');
-  put('src/a.log');
-  put('src/.gitignore', 'secret.ts\n');
-  put('src/secret.ts');
-  put('src/keep/secret.ts');
-  put('dist/out.js');
-  put('node_modules/dep/index.js');
-  put('.github/workflows/x.yml');
-  put('lat.md/a.md');
+  const root = folder({
+    '.gitignore': 'dist/\n*.log\n',
+    'src/a.ts': 'x',
+    'src/a.log': 'x',
+    'src/.gitignore': 'secret.ts\n',
+    'src/secret.ts': 'x',
+    'src/keep/secret.ts': 'x',
+    'dist/out.js': 'x',
+    'node_modules/dep/index.js': 'x',
+    '.github/workflows/x.yml': 'x',
+    'lat.md/a.md': 'x',
+  });
   expect(walkProject(root)).toEqual(['lat.md/a.md', 'src/.gitignore', 'src/a.ts']);
 });

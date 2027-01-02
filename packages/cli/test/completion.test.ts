@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LatIndex } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +8,7 @@ import type { FlagInfo } from '../src/cli/args.mjs';
 import { completionModel, completionScript, type Shell } from '../src/cli/completion.mjs';
 import { sectionCompletions } from '../src/commands/completion.mjs';
 import '../src/commands/index.mjs';
+import { folder } from './support/folder.js';
 
 const has = (shell: string): boolean => spawnSync('sh', ['-c', `command -v ${shell}`]).status === 0;
 
@@ -148,7 +148,7 @@ describe('tg completion', () => {
   function io(): Io & { outs: string[]; errs: string[] } {
     const outs: string[] = [];
     const errs: string[] = [];
-    return { cwd: mkdtempSync(join(tmpdir(), 'tg-')), out: (t) => void outs.push(t), err: (t) => void errs.push(t), env: {}, interactive: false, version: '1.2.3', outs, errs };
+    return { cwd: folder(), out: (t) => void outs.push(t), err: (t) => void errs.push(t), env: {}, interactive: false, version: '1.2.3', outs, errs };
   }
 
   // @lat: [[tests/cli-core#Shell completion#A script per shell]]
@@ -180,7 +180,7 @@ describe('tg completion', () => {
  * which is all the scripts ever ask it: some of its own, or with --dir the folder it was given.
  */
 describe('completion scripts in their shells', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-completion-'));
+  const dir = folder();
   mkdirSync(join(dir, 'bin'));
   mkdirSync(join(dir, 'work', 'docs-folder'), { recursive: true });
   writeFileSync(join(dir, 'work', 'docs-file.md'), '');

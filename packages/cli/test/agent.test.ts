@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -154,7 +153,7 @@ it('leaves settings files that are not a JSON object alone and prints a note', a
 // @lat: [[tests/tg-agent#Instruction generation#Generate]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Instruction generation#Generate]]
 it('generates instructions that tell the agent to search first and check last', async () => {
-  const r = await tg({ cwd: mkdtempSync(join(tmpdir(), 'tg-gen-')), args: ['gen', 'claude.md'] });
+  const r = await tg({ cwd: folder(), args: ['gen', 'claude.md'] });
   expect(r.code).toBe(0);
   expect(r.out).toContain('tg search');
   expect(r.out).toContain('tg check');
@@ -197,7 +196,7 @@ it('the prompt hook searches lexically with a provider configured, makes no requ
 // @lat: [[tests/tg-agent#Agent hooks#Internal failure]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Internal failure]]
 it('a hook outside any project exits 0 without blocking', async () => {
-  const empty = mkdtempSync(join(tmpdir(), 'tg-nohook-'));
+  const empty = folder();
   const stop = await tg({ cwd: empty, args: ['hook', 'claude', 'Stop'], stdin: '{}' });
   expect(stop.code).toBe(0);
   expect(stop.out).toBe('');
@@ -210,7 +209,7 @@ it('a hook outside any project exits 0 without blocking', async () => {
 // @lat: [[tests/tg-agent#Agent hooks#Project named with --dir]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Project named with --dir]]
 it('a hook works on the project --dir names', async () => {
-  const empty = mkdtempSync(join(tmpdir(), 'tg-nohook-'));
+  const empty = folder();
   const broken = project();
   writeFileSync(join(broken, 'lat.md', 'auth.md'), '# Auth\n\nSee [[nowhere]].\n');
   const asked = JSON.parse((await tg({ cwd: empty, args: ['hook', 'claude', 'Stop', '--dir', broken], stdin: '{}' })).out) as { decision: string; reason: string };
@@ -258,7 +257,7 @@ it('a hook given an argument it does not declare still runs and exits 0', async 
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Stop hook in a monorepo]]
 // @lat: [[tests/tg-agent#Agent hooks#Stop hook in a monorepo]]
 it('the stop hook counts only the project folder of a monorepo, docs as docs', async () => {
-  const top = mkdtempSync(join(tmpdir(), 'tg-mono-'));
+  const top = folder();
   const dir = join(top, 'sub');
   const lines = (n: number) => Array.from({ length: n }, (_, i) => `export const v${i} = ${i};\n`).join('');
   for (const p of ['sub/lat.md', 'sub/src', 'other']) mkdirSync(join(top, p), { recursive: true });

@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
@@ -14,16 +14,11 @@ import { Project } from '../src/project.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
-import { folder, write } from './support/folder.js';
+import { folder, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
-
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
 
 async function contextJson(cwd: string, ...args: string[]): Promise<Context> {
   const r = await tg({ cwd, args: ['context', '--format', 'json', ...args] });
@@ -133,7 +128,6 @@ async function project(opts: { team?: boolean; extra?: Record<string, string> } 
     'test/token.test.ts': `import { it } from 'vitest';\n\n// ${TG} verifies:: [[openspec:auth#Token expiry#Expired token]]\nit('rejects expired tokens', () => {});\n`,
     ...(opts.extra ?? {}),
   });
-  dirs.push(dir);
   if (opts.team) write(dir, { 'Types/team-types.md': (await tg({ cwd: dir, args: ['gen', 'team-types.md'] })).out });
   return dir;
 }
@@ -420,10 +414,6 @@ describe('tg context', () => {
 });
 
 describe('episodes in tg context', () => {
-  const made: string[] = [];
-  afterEach(() => {
-    for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
-  });
   async function run2(cwd: string, env: Record<string, string>, ...args: string[]) {
     let out = '';
     const code = await run(args, { cwd, out: (t) => (out += t), err: () => undefined, env, interactive: false });
@@ -432,7 +422,7 @@ describe('episodes in tg context', () => {
   const NOW = Date.parse('2026-12-12T00:00:00Z');
   async function withToken() {
     const p = await setupHarvestProject();
-    made.push(dirname(dirname(p.root)));
+    removeAfterTests(dirname(dirname(p.root)));
     const basic = readFileSync(join(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl'), 'utf8').replaceAll('/work/app', p.root);
     writeFileSync(join(p.home, '.claude/projects', claudeSlug(p.root), 'basic.jsonl'), basic);
     indexSessions(sessionsSettings(p.root, p.env));

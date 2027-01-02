@@ -1,7 +1,6 @@
-import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { withoutTgComments } from '@typedgraph/core';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
@@ -13,15 +12,8 @@ const BASE: Record<string, string> = {
 };
 const SPEC = '# auth Specification\n\n## Purpose\n\nSigns people in and keeps them signed in for a while.\n\n## Requirements\n\n### Requirement: Session limit\nThe system SHALL end sessions.\n\n#### Scenario: Old session\n- **WHEN** a session is old\n- **THEN** it ends\n';
 
-const dirs: string[] = [];
-afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-});
-
 function project(files: Record<string, string>): string {
-  const dir = folder({ ...BASE, ...files });
-  dirs.push(dir);
-  return dir;
+  return folder({ ...BASE, ...files });
 }
 
 const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;

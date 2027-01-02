@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
@@ -69,7 +69,6 @@ it('section lists links to requirements, elements and missing targets among its 
     '* [[src/a.ts#f]] (src/a.ts:1-1)',
     '  | export function f() {}',
   ]);
-  rmSync(dir, { recursive: true });
 });
 
 // @lat: [[tests/tg-check#Locate and section#Links in the JSON]]
@@ -102,7 +101,6 @@ it('section --json lists links as objects with id, file and line', async () => {
     { id: 'lat.md/notes#Notes#Cache', file: 'lat.md/notes.md', line: 7 },
     { id: 'lat.md/notes#Notes#Other', file: 'lat.md/notes.md', line: 12 },
   ]);
-  rmSync(dir, { recursive: true });
 });
 
 // @lat: [[tests/tg-check#Locate and section#Word inside a name]]
@@ -124,7 +122,6 @@ it('reports a broken .tg/config.json once in every scope', async () => {
   }
   writeFileSync(join(dir, '.tg/config.json'), '{}');
   for (const scope of ['code-refs', 'index', 'sections']) expect((await tg({ cwd: dir, args: ['check', scope] })).code, scope).toBe(0);
-  rmSync(dir, { recursive: true });
 });
 
 // @tg: verifies:: [[tests/tg-check#Refs and expand#Code reference listed]] {since: "2026-10-04", level: unit}
@@ -331,7 +328,7 @@ describe('parity with lat check', () => {
 it('tg cypher --code all reads the project without creating or changing any file', async () => {
   const { cpSync, mkdtempSync, readdirSync, statSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(join(tmpdir(), 'tg-ro-'));
+  const dir = folder();
   cpSync(SEEDED, dir, { recursive: true });
   const snapshot = (d: string): string[] =>
     readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? snapshot(join(d, e.name)) : [`${join(d, e.name)}:${statSync(join(d, e.name)).mtimeMs}:${statSync(join(d, e.name)).size}`]));
@@ -346,7 +343,7 @@ it('tg cypher --code all reads the project without creating or changing any file
 // @lat: [[tests/cli-core#Cypher table]]
 // @tg: verifies:: [[openspec:tg-cli#Cypher over the section graph#Nodes, edges and paths in the table]] {level: integration}
 it('prints nodes by id and edges by type and properties in the cypher table', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-cypher-table-'));
+  const dir = folder();
   mkdirSync(join(dir, 'lat.md'));
   mkdirSync(join(dir, 'Types'));
   writeFileSync(join(dir, 'Types', 'types.md'), '---\nschemas:\n  Decision: {}\n---\n# Types\n');
@@ -357,17 +354,12 @@ it('prints nodes by id and edges by type and properties in the cypher table', as
   expect(await row('MATCH (a)-[r:contradicts]->(b) RETURN a, r, b')).toBe(`lat.md/dec#Dec#New | ${edge} | lat.md/dec#Dec#Old`);
   expect(await row('MATCH p = (b)<-[:contradicts]-(a) RETURN p')).toBe(`lat.md/dec#Dec#Old <-[${edge}]- lat.md/dec#Dec#New`);
   expect(await row('MATCH (a)-[r:contradicts]->(b) RETURN collect(a), {to: b}, [1, null]')).toBe('["lat.md/dec#Dec#New"] | {"to":"lat.md/dec#Dec#Old"} | [1,null]');
-  rmSync(dir, { recursive: true });
 });
 
 describe('tg edges', () => {
   const TG = '@' + 'tg:';
-  const dirs: string[] = [];
-  afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
   const project = (files: Record<string, string>): string => {
-    const root = folder(files);
-    dirs.push(root);
-    return root;
+    return folder(files);
   };
   const NOTES = '# My Notes\n\nNotes.\n\n## Retry\n\nAgain.\n\n<option id="redis">\n\nRedis.\n\n</option>\n';
 
@@ -418,12 +410,8 @@ It SHALL also rotate them.
 `,
     'src/auth.ts': `// ${TG} implements:: [[openspec:auth#Token refresh]]\nexport function refresh() {}\n`,
   };
-  const dirs: string[] = [];
-  afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
   const project = (): string => {
-    const root = folder(FILES);
-    dirs.push(root);
-    return root;
+    return folder(FILES);
   };
 
   // @lat: [[tests/tg-check#Spec ids#Requirement by id]]

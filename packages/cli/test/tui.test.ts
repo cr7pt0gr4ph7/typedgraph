@@ -1,6 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { stripVTControlCharacters } from 'node:util';
@@ -8,6 +6,7 @@ import { expect, it } from 'vitest';
 import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { checklist, select } from '../src/tui.mjs';
+import { folder } from './support/folder.js';
 
 /** SGR sequences: colors and text styles, as opposed to cursor movement. */
 const SGR = /\x1b\[[0-9;]*m/;
@@ -109,7 +108,7 @@ it('shows the options around the cursor when not even one row each fits', () => 
 async function pickerColor(args: string[], env: Record<string, string | undefined>, isTTY = true) {
   const seen: (boolean | undefined)[] = [];
   const io: Io = {
-    cwd: mkdtempSync(join(tmpdir(), 'tg-color-')),
+    cwd: folder(),
     out: () => {},
     err: () => {},
     env: { TERM: 'xterm-256color', ...env },

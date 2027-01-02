@@ -1,17 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
-const dirs: string[] = [];
-afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
-
 function project(files: Record<string, string> = {}, docs = 'lat.md'): string {
-  const root = folder({
+  return folder({
     [`${docs}/${docs}`]: '# Index\n\nEverything.\n\n- [[decisions]]\n',
     [`${docs}/decisions.md`]: '# Decisions\n\nChoices.\n',
     'src/auth.ts': 'export {};\n',
@@ -28,8 +24,6 @@ function project(files: Record<string, string> = {}, docs = 'lat.md'): string {
     }),
     ...files,
   });
-  dirs.push(root);
-  return root;
 }
 
 const guard = (root: string, tool: string, input: object, extra: object = {}) => tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'], stdin: JSON.stringify({ tool_name: tool, tool_input: input, cwd: root, ...extra }) });
@@ -87,8 +81,7 @@ describe('read guard', () => {
       expect(r.err, input).toContain('blocked');
     }
     expect((await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'] })).code).toBe(2);
-    const nowhere = mkdtempSync(join(tmpdir(), 'tg-nowhere-'));
-    dirs.push(nowhere);
+    const nowhere = folder();
     expect((await guard(nowhere, 'Read', { file_path: 'a.ts' })).code).toBe(2);
     expect(await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse'], stdin: 'not json' })).toEqual(ALLOWED);
   });

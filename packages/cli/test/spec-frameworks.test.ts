@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ const TG = '@' + 'tg:';
 
 /** A PATH holding empty executables with these names, so `onPath` finds them. */
 function bin(...names: string[]): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-bin-'));
+  const dir = folder();
   for (const n of names) {
     writeFileSync(join(dir, n), '#!/bin/sh\n');
     chmodSync(join(dir, n), 0o755);
