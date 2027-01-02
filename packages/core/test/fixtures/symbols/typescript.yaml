@@ -1,0 +1,208 @@
+# Format: lat.md/tests/symbol-provider.md, "Symbol fixtures".
+language: typescript
+
+cases:
+  - name: class with methods and an arrow property
+    source: |
+      export class App {
+        private port = 80;
+
+        async listen(): Promise<void> {
+          log("}");
+        }
+
+        stop = () => {};
+      }
+
+      export const VERSION = '1';
+    symbols:
+      - { name: App, kind: class, lines: 1-9, signature: "export class App {" }
+      - { name: App#listen, kind: method, lines: 4-6, signature: "async listen(): Promise<void> {" }
+      - { name: App#stop, kind: method, lines: 8 }
+      - { name: VERSION, kind: const, lines: 11 }
+
+  - name: every kind of top-level declaration
+    source: |
+      export default async function main() {}
+      function* ids() {}
+      export abstract class Base {
+      }
+      export interface Options {
+        port: number;
+      }
+      export type Id = string;
+      type Box<T> = { value: T };
+      enum Color {
+        Red,
+      }
+      let count = 0;
+      var legacy = 1;
+      declare const GLOBAL: string;
+    symbols:
+      - { name: main, kind: function, lines: 1 }
+      - { name: ids, kind: function, lines: 2 }
+      - { name: Base, kind: class, lines: 3-4 }
+      - { name: Options, kind: interface, lines: 5-7 }
+      - { name: Id, kind: type, lines: 8 }
+      - { name: Box, kind: type, lines: 9 }
+      - { name: Color, kind: enum, lines: 10-12 }
+      - { name: count, kind: const, lines: 13 }
+      - { name: legacy, kind: variable, lines: 14 }
+      - { name: GLOBAL, kind: const, lines: 15 }
+
+  - name: class members with modifiers
+    source: |
+      class Store {
+        constructor(private path: string) {
+        }
+        static open(): Store {
+          return new Store('');
+        }
+        get size(): number {
+          return 0;
+        }
+        #flush() {
+        }
+        map<T>(f: (x: string) => T): T[] {
+          if (f) {
+            return [];
+          }
+        }
+        private onChange = async (e: Event) => {
+        };
+      }
+    symbols:
+      - { name: Store, kind: class, lines: 1-19 }
+      - { name: Store#constructor, kind: method, lines: 2-3 }
+      - { name: Store#open, kind: method, lines: 4-6 }
+      - { name: Store#size, kind: method, lines: 7-9 }
+      - { name: "Store##flush", kind: method, lines: 10-11 }
+      - { name: Store#map, kind: method, lines: 12-16 }
+      - { name: Store#onChange, kind: method, lines: 17-18 }
+
+  - name: parameters over several lines
+    source: |
+      export function connect(
+        host: string,
+        options = { retries: 3 },
+      ) {
+        return host;
+      }
+    symbols:
+      - { name: connect, kind: function, lines: 1-6, signature: "export function connect(" }
+
+  - name: every overload is a symbol of its own
+    source: |
+      function f(a: string): void;
+      function f(a: number): void;
+      function f(a: any) {
+      }
+    symbols:
+      - { name: f, kind: function, lines: 1 }
+      - { name: f, kind: function, lines: 2 }
+      - { name: f, kind: function, lines: 3-4 }
+
+  - name: declarations in comments and strings are text
+    source: |
+      // function no() {}
+      /*
+      class Neither {}
+      */
+      const text = "{ function never() {";
+      const open = /[{]/g;
+      function yes() {}
+    symbols:
+      - { name: text, kind: const, lines: 5 }
+      - { name: open, kind: const, lines: 6 }
+      - { name: "yes", kind: function, lines: 7 }
+
+  - name: declarations inside a template string are text
+    source: |
+      const w = `a ${x.map((y) => `'${y.replace(/'/g, `'\\''`)}'`)}
+      function fake() {}
+      `;
+      export function g() {}
+    symbols:
+      - { name: w, kind: const, lines: 1-3 }
+      - { name: g, kind: function, lines: 4 }
+
+  - name: nested declarations are not addressable
+    source: |
+      function outer() {
+        function inner() {}
+      }
+      namespace Util {
+        export function trim() {}
+      }
+    symbols:
+      - { name: outer, kind: function, lines: 1-3 }
+    lookup:
+      outer: found
+      inner: absent
+      outer#inner: absent
+      trim: absent
+
+  - name: class body on its declaration line
+    source: |
+      class A { m() {} }
+    symbols:
+      - { name: A, kind: class, lines: 1 }
+    reliable: false
+    lookup:
+      A: found
+      A#m: uncertain
+
+  - name: unclosed brace
+    source: |
+      function broken() {
+        if (x) {
+      }
+    symbols:
+      - { name: broken, kind: function, lines: 1-4 }
+    reliable: false
+    lookup:
+      broken: found
+      gone: uncertain
+
+  - name: nothing but a comment
+    source: |
+      // empty
+    symbols: []
+    lookup:
+      gone: absent
+
+  - name: destructured constants
+    gap: the finder only reads a plain name after const, let and var
+    source: |
+      export const { a, b } = load();
+    symbols:
+      - { name: a, kind: const, lines: 1 }
+      - { name: b, kind: const, lines: 1 }
+
+  - name: const enum
+    gap: read as a constant named "enum"
+    source: |
+      const enum Color {
+        Red,
+      }
+    symbols:
+      - { name: Color, kind: enum, lines: 1-3 }
+
+  - name: value over several lines without a semicolon
+    gap: a value without braces or a semicolon ends on its first line
+    source: |
+      const list = [
+        1,
+      ]
+    symbols:
+      - { name: list, kind: const, lines: 1-3 }
+
+  - name: no semicolon before the next declaration
+    gap: without a semicolon the range reaches into the next declaration
+    source: |
+      const first = 1
+      function second() {
+      }
+    symbols:
+      - { name: first, kind: const, lines: 1 }
+      - { name: second, kind: function, lines: 2-3 }

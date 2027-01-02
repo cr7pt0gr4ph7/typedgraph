@@ -1,0 +1,85 @@
+# Format: lat.md/tests/symbol-provider.md, "Symbol fixtures".
+language: rust
+
+cases:
+  - name: structs, impls and functions
+    source: |
+      pub struct Greeter { n: u8 }
+
+      impl Greeter {
+          pub fn greet(&self) -> &'static str { "hi" }
+      }
+
+      impl<T> Show for Wrapper<T> {
+          fn show(&self) {
+          }
+      }
+
+      pub fn free<'a>(x: &'a str) {}
+      fn weird() { let c = '{'; }
+    symbols:
+      - { name: Greeter, kind: struct, lines: 1 }
+      - { name: Greeter#greet, kind: method, lines: 4 }
+      - { name: Wrapper#show, kind: method, lines: 8-9 }
+      - { name: free, kind: function, lines: 12 }
+      - { name: weird, kind: function, lines: 13 }
+    # The struct has its body on one line.
+    reliable: false
+
+  - name: every kind of item
+    source: |
+      pub(crate) enum Color {
+          Red,
+      }
+      pub trait Shape {
+          fn area(&self) -> f64;
+          fn name(&self) -> String {
+              String::new()
+          }
+      }
+      type Id = u64;
+      const MAX: usize = 10;
+      static mut COUNT: u32 = 0;
+      mod tests {
+          fn hidden() {}
+      }
+      pub async unsafe fn run() {
+      }
+    symbols:
+      - { name: Color, kind: enum, lines: 1-3 }
+      - { name: Shape, kind: trait, lines: 4-9 }
+      - { name: Shape#area, kind: method, lines: 5 }
+      - { name: Shape#name, kind: method, lines: 6-8 }
+      - { name: Id, kind: type, lines: 10 }
+      - { name: MAX, kind: const, lines: 11 }
+      - { name: COUNT, kind: const, lines: 12 }
+      - { name: tests, kind: module, lines: 13-15 }
+      - { name: run, kind: function, lines: 16-17 }
+    lookup:
+      hidden: absent
+
+  - name: the last part of a type path is the parent
+    source: |
+      impl fmt::Display for shapes::Point {
+          fn fmt(&self) {
+          }
+      }
+    symbols:
+      - { name: Point#fmt, kind: method, lines: 2-3 }
+
+  - name: braces in a raw string
+    source: |
+      const T: &str = r#"fn no() { "{" "#;
+      fn after() {}
+    symbols:
+      - { name: T, kind: const, lines: 1 }
+      - { name: after, kind: function, lines: 2 }
+
+  - name: macro definition
+    gap: macro_rules! has no finder
+    source: |
+      macro_rules! square {
+          ($x:expr) => { $x * $x };
+      }
+    symbols:
+      - { name: square, kind: macro, lines: 1-3 }

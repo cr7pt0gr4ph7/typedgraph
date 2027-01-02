@@ -44,33 +44,12 @@ it.each([
   expect(scanFile('a.ts', src)!.reliable).toBe(true);
 });
 
-it('keeps a backslash before the closing backtick of a Go raw string plain', () => {
-  expect(names('a.go', 'package a\nconst p = `C:\\`\nfunc Run() {}\n')).toEqual(['p', 'Run']);
-});
-
 // @tg: verifies:: [[tests/symbol-provider#Symbol discovery#Python function]] {since: "2026-10-04", level: unit}
 // @lat: [[tests/symbol-provider#Symbol discovery#Python function]]
 // @tg: verifies:: [[openspec:symbol-provider#Symbol discovery#Python function]]
 it('finds Python functions, classes and methods', () => {
   const py = `import os\n\nCONST = 3\n\ndef parse_args():\n    """doc with def fake():"""\n    return 1\n\nclass Greeter:\n    def greet(self):\n        def inner(): pass\n    async def wave(self): ...\n\nasync def go(): pass\n`;
   expect(names('a.py', py)).toEqual(['CONST', 'parse_args', 'Greeter', 'Greeter#greet', 'Greeter#wave', 'go']);
-});
-
-it('treats one-line bodies as partial so absence is not an error', () => {
-  const r = scanFile('a.ts', 'class A { m() {} }\n')!;
-  expect(r.reliable).toBe(false);
-  expect(lookupSymbol('a.ts', 'class A { m() {} }\n', 'A#m').status).toBe('unresolvable');
-});
-
-it('finds Go, Rust and C symbols', () => {
-  const go = `package a\nfunc Run() {}\nfunc (s *Server) Start(a int) error { return nil }\ntype Server struct { x int }\nconst (\n  A = 1\n  B = 2\n)\n`;
-  expect(names('a.go', go)).toEqual(['Run', 'Server#Start', 'Server', 'A', 'B']);
-  const rs = `pub struct Greeter { n: u8 }\nimpl Greeter {\n    pub fn greet(&self) -> &'static str { "hi" }\n}\nimpl<T> Show for Wrapper<T> {\n    fn show(&self) {}\n}\npub fn free<'a>(x: &'a str) {}\nfn weird() { let c = '{'; }\n`;
-  expect(names('a.rs', rs)).toEqual(['Greeter', 'Greeter#greet', 'Wrapper#show', 'free', 'weird']);
-  const c = `#define MAX 10\nstruct point {\n  int x;\n  int y;\n};\nenum Color {\n  RED,\n  GREEN = 2\n};\nstatic int add(int a, int b)\n{\n  return a + b;\n}\nint proto(void);\ntypedef unsigned long ulong;\n`;
-  const cn = names('a.c', c);
-  expect(cn).toEqual(expect.arrayContaining(['MAX', 'point', 'point#x', 'point#y', 'Color', 'RED', 'Color#RED', 'GREEN', 'add', 'ulong']));
-  expect(cn).not.toContain('proto');
 });
 
 // @tg: verifies:: [[tests/symbol-provider#Symbol discovery#Node ES-module sources]] {since: "2026-10-04", level: unit}

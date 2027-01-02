@@ -1,0 +1,80 @@
+# Format: lat.md/tests/symbol-provider.md, "Symbol fixtures".
+language: c
+
+cases:
+  - name: macros, structs, enums, functions and typedefs
+    source: |
+      #define MAX 10
+      struct point {
+        int x;
+        int y[2];
+      };
+      enum Color {
+        RED,
+        GREEN = 2
+      };
+      static int add(int a, int b)
+      {
+        return a + b;
+      }
+      int proto(void);
+      typedef unsigned long ulong;
+    symbols:
+      - { name: MAX, kind: macro, lines: 1 }
+      - { name: point, kind: struct, lines: 2-5 }
+      - { name: point#x, kind: field, lines: 3 }
+      - { name: point#y, kind: field, lines: 4 }
+      - { name: Color, kind: enum, lines: 6-9 }
+      # An enum constant is found by its own name and below its enum.
+      - { name: RED, kind: constant, lines: 7 }
+      - { name: Color#RED, kind: constant, lines: 7 }
+      - { name: GREEN, kind: constant, lines: 8 }
+      - { name: Color#GREEN, kind: constant, lines: 8 }
+      - { name: add, kind: function, lines: 10-13, signature: "static int add(int a, int b)" }
+      - { name: ulong, kind: type, lines: 15 }
+    lookup:
+      proto: absent
+
+  - name: typedef of an unnamed struct
+    source: |
+      typedef struct {
+        int x;
+      } Point;
+      char *name(Point *p) {
+        return 0;
+      }
+    symbols:
+      - { name: Point, kind: type, lines: 1-3 }
+      - { name: name, kind: function, lines: 4-6 }
+
+  - name: struct body on its declaration line
+    source: |
+      struct pair { int a; int b; };
+    symbols:
+      - { name: pair, kind: struct, lines: 1 }
+    reliable: false
+    lookup:
+      pair#a: uncertain
+
+  - name: function with its body on one line
+    gap: the finder needs the line to end at the opening brace or parenthesis
+    source: |
+      int one(void) { return 1; }
+    symbols:
+      - { name: one, kind: function, lines: 1 }
+
+  - name: macro over several lines
+    gap: a macro always ends on its first line
+    source: |
+      #define SWAP(a, b) \
+        int t = a; \
+        a = b
+    symbols:
+      - { name: SWAP, kind: macro, lines: 1-3 }
+
+  - name: global variable
+    gap: variables have no finder
+    source: |
+      static int counter = 0;
+    symbols:
+      - { name: counter, kind: variable, lines: 1 }

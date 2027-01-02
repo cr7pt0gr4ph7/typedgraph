@@ -1,0 +1,85 @@
+# Format: lat.md/tests/symbol-provider.md, "Symbol fixtures".
+language: python
+
+cases:
+  - name: functions, classes, methods and variables
+    source: |
+      import os
+
+      LIMIT = 3
+      name: str = "x"
+
+      def parse_args():
+          """doc with
+      def fake():
+          """
+          return 1
+
+
+      class Greeter:
+          """Says hello."""
+
+          greeting = "hi"
+
+          def greet(self):
+              def inner():
+                  pass
+              return inner
+
+          async def wave(self): ...
+
+      async def go():
+          pass
+    symbols:
+      - { name: LIMIT, kind: variable, lines: 3 }
+      - { name: name, kind: variable, lines: 4 }
+      - { name: parse_args, kind: function, lines: 6-10, signature: "def parse_args():" }
+      - { name: Greeter, kind: class, lines: 13-23 }
+      - { name: Greeter#greet, kind: method, lines: 18-21 }
+      - { name: Greeter#wave, kind: method, lines: 23 }
+      - { name: go, kind: function, lines: 25-26 }
+    lookup:
+      inner: absent
+      fake: absent
+
+  - name: a decorator is not part of the range
+    source: |
+      @cache
+      def load():
+          return 1
+    symbols:
+      - { name: load, kind: function, lines: 2-3 }
+
+  - name: comparison is no assignment
+    source: |
+      x == 1
+      # y = 2
+    symbols: []
+
+  - name: unterminated docstring
+    source: |
+      def f():
+          """open
+    symbols:
+      - { name: f, kind: function, lines: 1-2 }
+    reliable: false
+    lookup:
+      gone: uncertain
+
+  - name: parameters over several lines
+    gap: a closing bracket at the indentation of def ends the function
+    source: |
+      def connect(
+          host,
+      ):
+          return host
+    symbols:
+      - { name: connect, kind: function, lines: 1-4 }
+
+  - name: several names in one assignment
+    gap: the finder only reads a single name before the equals sign
+    source: |
+      a, b = 1, 2
+    symbols:
+      - { name: a, kind: variable, lines: 1 }
+      - { name: b, kind: variable, lines: 1 }

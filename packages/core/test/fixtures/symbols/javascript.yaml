@@ -1,0 +1,43 @@
+# Format: lat.md/tests/symbol-provider.md, "Symbol fixtures".
+language: javascript
+
+cases:
+  - name: class and functions of a module
+    source: |
+      import { x } from './x.js';
+
+      export class Queue extends Base {
+        push(item) {
+          this.items.push(item);
+        }
+        drain = function () {
+        };
+      }
+
+      export const run = async () => {
+        x();
+      };
+
+      module.exports = { run };
+    symbols:
+      - { name: Queue, kind: class, lines: 3-9 }
+      - { name: Queue#push, kind: method, lines: 4-6 }
+      - { name: Queue#drain, kind: method, lines: 7-8 }
+      - { name: run, kind: const, lines: 11-13 }
+
+  - name: names with a dollar sign
+    source: |
+      const $el = 1;
+      function $find$() {}
+    symbols:
+      - { name: $el, kind: const, lines: 1 }
+      - { name: $find$, kind: function, lines: 2 }
+
+  - name: unterminated template string
+    source: |
+      function a() { return `open
+    symbols:
+      - { name: a, kind: function, lines: 1-2 }
+    reliable: false
+    lookup:
+      gone: uncertain

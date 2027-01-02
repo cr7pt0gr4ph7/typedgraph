@@ -27,6 +27,43 @@ Python top-level `def`, `class` and class methods are found, while a `def` insid
 
 Files ending `.mts` and `.cts` are TypeScript and `.mjs` and `.cjs` are JavaScript, even though lat.md rejects them.
 
+## Symbol fixtures
+
+Each language has a YAML file in `packages/core/test/fixtures/symbols/` with sources and the symbols a scan of them must return. `packages/core/test/symbol-fixtures.test.ts` runs every case as a test.
+
+```yaml
+language: typescript
+cases:
+  - name: class with a method
+    source: |
+      export class App {
+        listen() {
+        }
+      }
+    symbols:
+      - { name: App, kind: class, lines: 1-4 }
+      - { name: App#listen, kind: method, lines: 2-3, signature: "listen() {" }
+    lookup:
+      listen: absent
+```
+
+- `symbols` is the complete list in scanner order, `[]` for none. `name` is the path used in links, `lines` is `4-6` or `8`, counted from the first line of `source`; `signature` is compared only when given.
+- `reliable` says whether the scan may prove a symbol absent and is `true` when left out.
+- `lookup` maps a path to the answer of `lookupSymbol`: `found`, `absent` or `uncertain`.
+- `gap` gives the reason why the scanner does not return the expected result yet.
+
+### Fixture cases
+
+The kinds, paths, line ranges and order of all symbols of a source equal the fixture, and so do its reliability and lookups. A mismatch prints the source with line numbers.
+
+### Closed gap
+
+A case with `gap` states the right result, not today's, and passes while the scanner differs from it. Once the scanner returns that result, the case fails until `gap` is removed.
+
+### Malformed fixture
+
+Unknown or missing keys, unknown kinds or lookup answers and invalid line ranges are errors, so a typo never switches a check off.
+
 ## Honest lookup
 
 Three distinct answers for a symbol lookup.

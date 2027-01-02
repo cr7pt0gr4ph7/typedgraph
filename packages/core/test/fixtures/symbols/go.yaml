@@ -1,0 +1,96 @@
+# Format: lat.md/tests/symbol-provider.md, "Symbol fixtures".
+language: go
+
+cases:
+  - name: functions, methods, types and groups
+    source: |
+      package a
+
+      func Run() {}
+
+      type Server struct {
+      	port int
+      }
+
+      func (s *Server) Start(a int) error {
+      	return nil
+      }
+
+      const (
+      	A = 1
+      	// not B
+      	C = 2
+      )
+
+      var ready = false
+    symbols:
+      - { name: Run, kind: function, lines: 3 }
+      - { name: Server, kind: struct, lines: 5-7 }
+      - { name: Server#Start, kind: method, lines: 9-11, signature: "func (s *Server) Start(a int) error {" }
+      - { name: A, kind: const, lines: 14 }
+      - { name: C, kind: const, lines: 16 }
+      - { name: ready, kind: const, lines: 19 }
+    lookup:
+      Start: absent
+
+  - name: generic types and their receivers
+    source: |
+      type Stack[T any] struct {
+      	items []T
+      }
+
+      func (s Stack[T]) Len() int {
+      	return 0
+      }
+
+      func Map[T any](x T) T {
+      	return x
+      }
+
+      type Reader interface {
+      	Read() error
+      }
+
+      type (
+      	ID   int
+      	Name string
+      )
+    symbols:
+      - { name: Stack, kind: struct, lines: 1-3 }
+      - { name: Stack#Len, kind: method, lines: 5-7 }
+      - { name: Map, kind: function, lines: 9-11 }
+      - { name: Reader, kind: interface, lines: 13-15 }
+      - { name: ID, kind: type, lines: 18 }
+      - { name: Name, kind: type, lines: 19 }
+
+  - name: raw string that ends in a backslash
+    source: |
+      const (
+      	p = `C:\`
+      )
+
+      func Run() {}
+    symbols:
+      - { name: p, kind: const, lines: 2 }
+      - { name: Run, kind: function, lines: 5 }
+
+  - name: single constant before the next declaration
+    gap: Go has no semicolon to end the range, so it reaches into the next declaration
+    source: |
+      const p = 1
+
+      func Run() {}
+    symbols:
+      - { name: p, kind: const, lines: 1 }
+      - { name: Run, kind: function, lines: 3 }
+
+  - name: struct in a type group
+    gap: in a group only the first line of an entry is read
+    source: |
+      type (
+      	Point struct {
+      		X int
+      	}
+      )
+    symbols:
+      - { name: Point, kind: struct, lines: 2-4 }
