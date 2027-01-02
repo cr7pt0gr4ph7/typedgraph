@@ -2,6 +2,7 @@
 title: fix(cli): let tg sync fail without an ontology
 head: claude/fix-sync-no-ontology
 base: main
+pr: 106
 ---
 In a vault without schema notes, `tg sync` reported that there was nothing to do and exited 0. A wrong `--schema-folder` therefore looked like a vault in order.
 
