@@ -16,11 +16,23 @@ Pandoc attributes (`{#sec-setup .unnumbered}`) leave a heading, and other braces
 
 - motivated_by:: [[mdx#Converted before reading]] {since: "0.50"}
 
+## Ids written on headings
+
+The id in `## Install {#sec-install}` is a second name of the section, so `[[setup#sec-install]]` keeps working when the heading is renamed. The section keeps the id made of its titles in all output.
+
+Every link that can name a section can use it: wiki links, edge targets, Markdown links, annotations and the arguments of commands. In the graph a note is one node, so an edge through an id ends at the note, as one through a title does.
+
+A title wins over an id, so an id never changes where a working link goes. Letter case is ignored, as in titles. Two headings with one id in a file are an error in `tg check`, as for elements ([[elements#Addressing by id]]), and links reach the first. Ids that Pandoc derives from titles are not read: they change with the title, so a link gains nothing from them.
+
+[[packages/core/src/quarto.ts#quartoParts]] reads the ids and [[packages/core/src/latmd/index.ts#LatIndex#resolveRef]] looks them up after the titles.
+
+- motivated_by:: [[cli#Markdown notes]] {since: "0.50"}
+
 ## Nothing is run
 
 Code cells, inline code, shortcodes and cross references stay as written. tg runs no cell and follows no include, so text they produce is not in the graph.
 
-`@sec-setup` and `[@smith]` make no edge. An explicit heading id is no link target of its own: `[[setup#sec-setup]]` ends at the note, as a link to any section of a note does.
+`@sec-setup` and `[@smith]` make no edge.
 
 - motivated_by:: [[cli#Markdown notes]] {since: "0.50"}
 

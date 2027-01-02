@@ -21,6 +21,8 @@ export interface Section {
   firstParagraph: string;
   /** First and last line of that paragraph, 1-based, when the section has one. */
   firstParagraphLines?: [number, number];
+  /** The id written on the heading of a Quarto or R Markdown note (`{#sec-setup}`), another name for the section in links. */
+  anchor?: string;
 }
 
 export interface WikiRef {

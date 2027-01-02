@@ -31,10 +31,12 @@ install.packages("walrus")
 
 | Form | Meaning |
 | --- | --- |
-| `## Install {#sec-install}` | The section `Install`. The id is no link target: `[[setup#sec-install]]` ends at the note. |
+| `## Install {#sec-install}` | The section `Install`. `[[setup#sec-install]]` and `[Install](setup.qmd#sec-install)` reach it too, and still do when you rename the heading. |
 | `::: {.callout-tip}` | The lines of a div are left out and its text is read. The title of a callout or a tab is text, not a section. |
 | ```` ```{r} ```` | A code cell makes no section, link or edge. `tg` runs no code. |
 | `[[setup]]`, `[Setup](./setup)` | Finds `setup.qmd` or `setup.Rmd`. With `setup.md` in the same folder, `[[setup]]` is reported as ambiguous; write the extension. |
+
+An id works wherever a link to a section does, such as in `tg section setup#sec-install` or a code annotation. If another heading has the same text as an id, the heading wins. `tg check` fails when two headings of a file have one id. Ids that Quarto makes from titles are not link targets.
 
 A `README.md` generated from `README.Rmd` is such a pair; a `!README.md` entry leaves it out. Not read: cross references (`@sec-install`), citations, and what `{{< include >}}`, other shortcodes or inline code put in the page. Quarto shows a typed edge line as text. Obsidian, VS Code and the sidecar do not index these files, `tg export` leaves them out and says so, and the docs folder holds Markdown files only.
 

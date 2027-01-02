@@ -17,6 +17,20 @@ const SPAN = new RegExp(String.raw`(?<![\]\[!])\[([^[\]]*)\]${ATTRS}`, 'g');
 /** Heading text as the rendered page shows it: its attributes go, and `[New]{.badge}` is `New`. */
 const headingText = (text: string) => text.replace(SPAN, '$1').replace(TRAILING_ATTRS, '');
 
+/** The id a heading is given in its attributes, `{#sec-setup}` or `{id="sec-setup"}`; of several the last, as in Pandoc. */
+function headingId(text: string): string | null {
+  const attrs = TRAILING_ATTRS.exec(text.replace(SPAN, '$1'))?.[0].match(new RegExp(ATTR, 'g')) ?? [];
+  const ids = attrs.flatMap((a) => (a.startsWith('#') ? [a.slice(1)] : a.startsWith('id=') ? [a.slice(3).replace(/^(["'])(.*)\1$/, '$2')] : []));
+  return ids.at(-1) || null;
+}
+
+export interface QuartoParts {
+  /** The page as Markdown, line for line. */
+  text: string;
+  /** Ids written on headings, by the 1-based line of the heading. The titles of callouts and tabs have none. */
+  ids: Map<number, string>;
+}
+
 /**
  * A Quarto or R Markdown file as the Markdown its readers see: attributes leave the headings, the lines of fenced divs
  * (`:::`) are blank, and the headings that title a callout or the tabs of a tabset are text, since they start no section
@@ -26,12 +40,24 @@ const headingText = (text: string) => text.replace(SPAN, '$1').replace(TRAILING_
  */
 // @tg: implements:: [[openspec:tg-cli#Quarto syntax in notes]] {confidence: partial}
 export function quartoToMarkdown(text: string): string {
+  return quartoParts(text).text;
+}
+
+/** As {@link quartoToMarkdown}, with the ids of the headings. */
+export function quartoParts(text: string): QuartoParts {
+  const ids = new Map<number, string>();
+  /** A heading without its attributes, whose id is kept. */
+  const heading = (title: string, n: number): string => {
+    const id = headingId(title);
+    if (id) ids.set(n + 1, id);
+    return headingText(title);
+  };
   const lines = text.split(/\r?\n/);
   const start = frontmatterClose(lines) + 1;
   let fence: string | null = null;
   /** Open divs: the heading level that is a title there, 0 while the next heading decides it, -1 when none is. */
   const divs: { tabs: boolean; level: number }[] = [];
-  return lines
+  const out = lines
     .map((line, n) => {
       // The section reader takes no spaces after a fence, and Pandoc does.
       if (n < start) return n === 0 || n === start - 1 ? '---' : line;
@@ -57,8 +83,9 @@ export function quartoToMarkdown(text: string): string {
         else divs.push({ tabs: line.includes('panel-tabset'), level: TITLED.test(line) ? 0 : -1 });
         return '';
       }
-      if (h) return title ? headingText(h[3]!) : h[1]! + headingText(h[3]!);
-      return line.trim() && UNDERLINE.test(lines[n + 1] ?? '') && !UNDERLINE.test(line) ? headingText(line) : line;
+      if (h) return title ? headingText(h[3]!) : h[1]! + heading(h[3]!, n);
+      return line.trim() && UNDERLINE.test(lines[n + 1] ?? '') && !UNDERLINE.test(line) ? heading(line, n) : line;
     })
     .join('\n');
+  return { text: out, ids };
 }

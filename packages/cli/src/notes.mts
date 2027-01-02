@@ -25,12 +25,14 @@ export interface NoteCheck {
 
 /**
  * Check the notes matched by the `notes` entries: broken includes and cross references, ambiguous links, source
- * links that name a missing file or symbol, and unreadable property blocks are errors; edge syntax that would
- * render, property conflicts, links from a Markdown note to nothing (a note may be planned), entries that together
- * match no file, and AsciiDoc files inside the docs folder are warnings, as are `code` entries that together match no file.
+ * links that name a missing file or symbol, unreadable property blocks and two headings with one id are errors; edge
+ * syntax that would render, property conflicts, links from a Markdown note to nothing (a note may be planned), entries
+ * that together match no file, and AsciiDoc files inside the docs folder are warnings, as are `code` entries that
+ * together match no file.
  */
 // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]]
 // @tg: implements:: [[openspec:asciidoc-notes#lat.md folder stays Markdown-only]]
+// @tg: implements:: [[openspec:tg-cli#Heading ids in Quarto notes]] {confidence: partial}
 // @tg: implements:: [[openspec:tg-cli#Markdown notes outside the docs folder]] {confidence: partial}
 export function checkNotes(project: Project): NoteCheck {
   const findings: Finding[] = [];
@@ -47,6 +49,9 @@ export function checkNotes(project: Project): NoteCheck {
   const left = (exclude: string[] | undefined) => (exclude ? ' that "exclude" leaves in' : '');
   if (notes.include?.length && !paths.length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'notes-empty', message: `"notes" matches no Markdown or AsciiDoc file${left(notes.exclude)}: ${notes.include.join(', ')} (an MDX, reStructuredText, Quarto or R Markdown file needs an entry that ends in .mdx, .rst, .qmd or .Rmd)` });
   if (code.include?.length && !project.sourceFiles().length) warnings.push({ path: '.tg/config.json', line: 0, column: 0, code: 'code-empty', message: `"code" matches no code file${left(code.exclude)}: ${code.include.join(', ')}` });
+  for (const s of project.index().duplicateAnchors()) {
+    findings.push({ kind: 'element', file: s.filePath, line: s.startLine, target: `${s.file}#${s.anchor}`, message: `heading id "${s.anchor}" is used twice in ${s.filePath} — links to [[${s.file}#${s.anchor}]] reach only the first; give each heading its own id` });
+  }
   const resolver = pathResolver(() => paths, 'cli');
   const graph = new Graph(resolver, undefined, { linkEdges: true, noteScope: 'cli', parseYaml });
   for (const path of paths) {

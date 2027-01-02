@@ -457,17 +457,39 @@ describe('commands behind a role', () => {
     const root = project({ ...role(), select: ['MATCH (c:Chapter) RETURN c'] }, {
       '.tg/config.json': JSON.stringify({ notes: ['book/*.{qmd,Rmd}'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } }),
       'book/intro.qmd': '---\ntype: Chapter\n---\n\n# Intro {#sec-intro}\n\nOpening about walrus, see [[Zebranote|zebraalias]].\n\nMore in [Zebraheading](Zebranote.Rmd#zebra){.btn}, [Zebraheading](Zebranote) and [Zebraheading](zebranote.rmd).\n\n- relies_on:: [[Zebranote]]\n\nClosing.\n',
-      'book/Zebranote.Rmd': '---\ntype: Idea\n---\n\n# Zebraheading\n\nZebratext walrus.\n',
+      'book/Zebranote.Rmd': '---\ntype: Idea\n---\n\n# Zebraheading {#sec-stripes}\n\nZebratext walrus.\n',
+      'book/outro.qmd': '---\ntype: Chapter\n---\n\n# Outro {#sec-outro}\n\nA walrus, [Zebraheading](Zebranote.Rmd#sec-stripes) and [[Zebranote#sec-stripes|zebraalias]].\n',
     });
     const { call } = await connect(root);
     const seen = [
       await call('tg_section', { query: 'book/intro.qmd#Intro' }),
       await call('tg_search', { query: 'walrus' }),
       await call('tg_context', { targets: ['book/intro.qmd'] }),
+      await call('tg_section', { query: 'outro#sec-outro' }),
+      await call('tg_section', { query: 'sec-stripes' }),
+      await call('tg_locate', { query: 'sec-stripes' }),
+      await call('tg_refs', { query: 'sec-stripes' }),
+      await call('tg_search', { query: 'sec-stripes' }),
     ].map((r) => r.text);
     expect(seen[0]).toContain('Opening about walrus');
     expect(seen[0]).toContain('Closing.');
+    expect(seen[3]).toContain('A walrus, hidden:reviewer/');
     for (const text of seen) expect(text).not.toMatch(/zebra/i);
+  });
+
+  // @lat: [[tests/quarto-notes#Same title behind a role]]
+  it('shows the section a heading id names when another has its title', async () => {
+    const select = ['MATCH (c:Chapter) RETURN c'];
+    const root = project({ ...role(), select }, {
+      '.tg/config.json': JSON.stringify({ notes: ['book/*.{md,qmd}'], roles: { reviewer: { ...role(), select } } }),
+      'book/intro.qmd': '---\ntype: Chapter\n---\n\n# Intro\n\n## Example {#ex-one}\n\nFirst walrus.\n\n## Example {#ex-two}\n\nSecond walrus, see [Zebraheading](Zebranote.md).\n',
+      'book/Zebranote.md': '---\ntype: Idea\n---\n\n# Zebraheading\n\nText.\n',
+    });
+    const { call } = await connect(root);
+    for (const text of [(await call('tg_section', { query: 'intro#ex-two' })).text, (await call('tg_locate', { query: 'intro#ex-two' })).text, (await call('tg_search', { query: 'second' })).text]) {
+      expect(text).toContain('Second walrus, see hidden:reviewer/');
+      expect(text).not.toMatch(/zebra|First/i);
+    }
   });
 
   // @lat: [[tests/tg-roles#Role results#Search with hidden matches]]

@@ -2,6 +2,7 @@ import { flattenSections, parseMarkdown, type ParsedMarkdown, type Section, type
 import { flattenElements, type ElementOccurrence } from '../elements/scan.js';
 import { adocSections } from './adoc.js';
 import { noteMarkdown } from '../mdx.js';
+import { quartoParts } from '../quarto.js';
 import { isMarkdownNote, noteFile, noteFormat, noteStem, type NoteScope } from '../notes.js';
 import { splitFrontmatter } from '../schema/frontmatter.js';
 import { levenshtein } from './levenshtein.js';
@@ -71,8 +72,13 @@ function addSuffixes(index: Map<string, Set<string>>, file: string): void {
 
 /** The sections of a Markdown note, with lat.md ids; a note without headings is one section named after its file. */
 function markdownNoteSections(path: string, source: string): Section[] {
-  const text = noteMarkdown(path, source);
+  const quarto = noteFormat(path) === 'qmd' ? quartoParts(source) : null;
+  const text = quarto?.text ?? noteMarkdown(path, source);
   const flat = flattenSections(parseMarkdown(path, text).roots);
+  for (const s of flat) {
+    const anchor = quarto?.ids.get(s.startLine);
+    if (anchor) s.anchor = anchor;
+  }
   if (flat.length) return flat;
   const file = path.replace(/\.md$/i, '');
   const heading = file.slice(file.lastIndexOf('/') + 1);
@@ -102,6 +108,9 @@ export class LatIndex {
   private fileIdx = new Map<string, string[]>();
   /** Lower-cased file to the lower-cased headings of its root sections, in document order. */
   private rootHeadingIdx = new Map<string, string[]>();
+  /** `file#id`, lower-cased, to the section whose heading has the id. */
+  private anchorIdx = new Map<string, Section>();
+  private anchorDups: Section[] = [];
   private elementIdx = new Map<string, AddressedElement>();
   private elementDups: AddressedElement[] = [];
 
@@ -171,6 +180,14 @@ export class LatIndex {
       if (isMarkdownNote(s.file)) addBare(s.file.toLowerCase(), s.file);
     }
     this.fileIdx = new Map([...index].map(([k, v]) => [k, [...v]]));
+    this.anchorIdx = new Map();
+    this.anchorDups = [];
+    for (const s of this.noteSections) {
+      if (!s.anchor) continue;
+      const key = `${s.file}#${s.anchor}`.toLowerCase();
+      if (this.anchorIdx.has(key)) this.anchorDups.push(s);
+      else this.anchorIdx.set(key, s);
+    }
     this.elementIdx = new Map();
     this.elementDups = [];
     for (const [filePath, parsed] of this.files) {
@@ -194,6 +211,11 @@ export class LatIndex {
   /** Elements whose id repeats one earlier in the same file. */
   duplicateElements(): AddressedElement[] {
     return this.elementDups;
+  }
+
+  /** Sections whose heading id repeats one earlier in the same note. */
+  duplicateAnchors(): Section[] {
+    return this.anchorDups;
   }
 
   /** The element with a canonical id such as `lat.md/decisions#^redis`, ignoring case. */
@@ -233,9 +255,13 @@ export class LatIndex {
     return [...this.files.values()].flatMap((p) => p.refs);
   }
 
-  /** Expand a possibly short section ref to its canonical form; reports ambiguity instead of guessing. */
+  /**
+   * Expand a possibly short section ref to its canonical form; reports ambiguity instead of guessing. `section` is set
+   * for a ref by heading id, since sections that share their titles share their canonical form.
+   */
   // @tg: implements:: [[openspec:lat-resolver#Section ids]]
-  resolveRef(rawTarget: string): { resolved: string; ambiguous: string[] | null; suggested: string | null } {
+  // @tg: implements:: [[openspec:tg-cli#Heading ids in Quarto notes]] {confidence: partial}
+  resolveRef(rawTarget: string): { resolved: string; ambiguous: string[] | null; suggested: string | null; section?: Section } {
     const target = normalizeRefFilePath(rawTarget);
     if (this.ids.has(target.toLowerCase())) return { resolved: target, ambiguous: null, suggested: null };
     const { file: filePart, rest: restRaw } = splitTarget(target);
@@ -255,9 +281,12 @@ export class LatIndex {
     if (filePaths.length === 1) {
       const hit = tryFile(filePaths[0]!);
       if (hit) return { resolved: hit, ambiguous: null, suggested: null };
+      // A title wins over an id.
+      const section = this.anchorIdx.get((filePaths[0]! + rest).toLowerCase());
+      if (section) return { resolved: section.id, ambiguous: null, suggested: null, section };
     } else if (filePaths.length > 1) {
       const all = filePaths.map((c) => c + rest);
-      const valid = filePaths.filter((c) => tryFile(c) !== null);
+      const valid = filePaths.filter((c) => tryFile(c) !== null || this.anchorIdx.has((c + rest).toLowerCase()));
       return { resolved: target, ambiguous: all, suggested: valid.length === 1 ? valid[0]! + rest : null };
     }
     return { resolved: target, ambiguous: null, suggested: null };
@@ -269,7 +298,7 @@ export class LatIndex {
     if (target.includes(ELEMENT_MARK) && !isSourceTarget(target)) return this.resolveElement(target);
     const r = this.resolveRef(target);
     if (r.ambiguous) return { kind: 'ambiguous', candidates: r.ambiguous, suggested: r.suggested };
-    const hit = this.section(r.resolved);
+    const hit = r.section ?? this.section(r.resolved);
     if (hit) return { kind: 'section', id: hit.id, section: hit };
     if (isSourceTarget(target)) {
       const { file, rest } = splitTarget(target);
@@ -287,8 +316,8 @@ export class LatIndex {
   }
 
   /**
-   * lat.md's tiered locate: exact id, file stem, trailing segments, path subsequence, then fuzzy. With `among`, the
-   * answer is the one an index without the other sections gives.
+   * lat.md's tiered locate: exact id, file stem, heading id, trailing segments, path subsequence, then fuzzy. With
+   * `among`, the answer is the one an index without the other sections gives.
    */
   find(query: string, among?: (s: Section) => boolean): FindMatch[] {
     const flat = among ? this.allCache.filter(among) : this.allCache;
@@ -331,6 +360,9 @@ export class LatIndex {
         }
       }
       if (stemMatches.length > 0) return [...exactMatches, ...stemMatches];
+      const anchors = new Set(allPaths.map((p) => (p + rest).toLowerCase()));
+      const byAnchor = flat.filter((s) => s.anchor && anchors.has(`${s.file}#${s.anchor}`.toLowerCase()));
+      if (byAnchor.length > 0) return byAnchor.map((section) => ({ section, reason: 'exact match on heading id' }));
     } else {
       for (const p of this.fileIdx.get(q) ?? []) {
         for (const s of flat) {
@@ -344,6 +376,10 @@ export class LatIndex {
     const subsection: FindMatch[] = isFullPath
       ? []
       : flat.filter((s) => !seen.has(s.id) && tailSegments(s.id).some((t) => t.toLowerCase() === q)).map((section) => ({ section, reason: 'section name match' }));
+    if (!isFullPath) {
+      const named = new Set(subsection.map((m) => m.section));
+      subsection.push(...flat.filter((s) => s.anchor?.toLowerCase() === q && !seen.has(s.id) && !named.has(s)).map((section) => ({ section, reason: 'heading id match' })));
+    }
 
     const seenSub = new Set([...seen, ...subsection.map((m) => m.section.id)]);
     const qParts = q.split('#');

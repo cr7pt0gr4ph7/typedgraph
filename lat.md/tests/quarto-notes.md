@@ -12,6 +12,22 @@ Test specifications for `.qmd` and `.Rmd` files the CLI reads through the `notes
 
 Pandoc attributes leave ATX and setext headings, a bracketed span keeps its text, and braces that are no attributes stay.
 
+## Ids of headings
+
+The id of an ATX or setext heading is kept with its line, also written as `id=`. Ids of callout titles, divs, spans and code comments are not.
+
+## Titles before ids
+
+An id finds its section with a short or full file name in any letter case. A title wins over an equal id, and two sections with one title are told apart by their ids.
+
+## Links to heading ids
+
+Wiki links, edges, Markdown links, annotations and commands reach a section of a `.qmd` or `.Rmd` note by its id, before and after the heading is renamed, and a link to a removed id is reported.
+
+## Repeated heading ids
+
+`tg check` fails on the second heading with one id in a file and accepts the same id in two files.
+
 ## Fenced divs
 
 Div lines are blank, the titles of callouts and tabs are text, and other headings in a div stay headings.
@@ -48,6 +64,10 @@ Wiki links and Markdown links, with and without an extension, end at the page, a
 
 An edge in an HTML comment is there once with its properties, may end at a note without a heading, and is reported once when broken, with the page in or out of `code`. The same comment in a cell makes no edge of the note.
 
+## Same title behind a role
+
+With two sections of one title, a role that asks for the second by its heading id gets its text and not the first one's, with hidden links redacted in section, locate and search.
+
 ## Hidden links
 
-A role that hides a note does not show its name in the section, search or context output of a page that links it.
+A role that hides a note does not show its name in the section, search or context output of a page that links it, nor when it is asked for by a heading id.

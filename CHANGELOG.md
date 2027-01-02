@@ -10,7 +10,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 - **Sphinx links.** In `.rst` notes, `:doc:`, `:ref:` and `toctree` entries are links, and `:doc:` and `:ref:` can be the target of an edge line: ``- motivated_by:: :ref:`session-limit` {since: "2.3"}``.
 - **Edges in `.rst` comments.** `.. @tg: rel:: [[X]]` in an `.rst` file is an edge that the page does not show.
 - **Names that end in `_` in `.rst` notes.** `tg check` warns about `[[name_]]`, which breaks a Sphinx build, and suggests `[[name\_]]`.
-- **Quarto and R Markdown notes.** `.qmd` and `.Rmd` files are read like `.md` notes when an entry in `notes` ends in the extension, such as `docs/**/*.{md,qmd,Rmd}`. Heading attributes such as `{#sec-setup .unnumbered}` are no part of a title, and code cells make no section, link or edge. Edge properties need no escaping.
+- **Quarto and R Markdown notes.** `.qmd` and `.Rmd` files are read like `.md` notes when an entry in `notes` ends in the extension, such as `docs/**/*.{md,qmd,Rmd}`. Heading attributes such as `{#sec-setup .unnumbered}` are no part of a title, and `[[setup#sec-setup]]` reaches the section by its id. Code cells make no section, link or edge. Edge properties need no escaping.
 - **`.markdown` and `.asciidoc` notes.** Every command that reads `notes` reads these files as it reads `.md` and `.adoc` ones, and links find them with or without the extension. `tg init` proposes `.asciidoc` files too. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read them as well; the settings that turn `.adoc` off cover `.asciidoc`. The docs folder stays `.md` only.
 - **`.markdown` notes in `tg export`.** Both formats write them as `.md` and change the links to them. If `a.md` and `a.markdown` are in one folder, the second becomes `a-markdown.md`, and the report names it.
 - **`tg export` names every note it leaves out.** It writes only `.md` and `.markdown` notes. The report of both formats, which named only AsciiDoc notes, now also counts `.mdx`, `.rst`, `.qmd` and `.Rmd` files, and the error for a folder without Markdown notes names them too. In an OKF bundle, a link to such a note is plain text instead of a broken link. The exit code does not change.
@@ -25,6 +25,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.
+- **Sections with the same title behind a role.** `tg_section`, `tg_locate` and `tg_search` used the text of the first of them for all, and could show the text of a link to a hidden note in the summary of the others.
 
 ## 0.49.0 — 2027-01-02
 

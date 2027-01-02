@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isAsciidocNote, isCodeOnly, isMarkdownNote, isSessionTarget, isSpecTarget,
-  limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf, noteFormat, noteMarkdown, noteNames, otherSpellings, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkKind, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
+  limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf, noteFormat, noteMarkdown, noteNames, otherSpellings, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkKind, type LinkRedaction, type RoleConfig, type SchemaSet, type Section, type SourceLine,
 } from '@typedgraph/core';
 import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
@@ -323,21 +323,21 @@ export class RoleLens {
     return found;
   }
 
-  /** The whole text of a visible section, requirement, scenario or Markdown note; null for an AsciiDoc note, whose cross references are not redacted. */
+  /** The whole text of a visible section, requirement, scenario or Markdown note; null for an AsciiDoc note, whose cross references are not redacted. `line` tells sections with one title apart. */
   // @tg: implements:: [[openspec:tg-roles#Role content]]
-  text(id: string): string | null {
-    const s = this.source(id);
+  text(id: string, line?: number): string | null {
+    const s = this.source(id, line);
     return s && this.redact(this.cut(s).map((l) => l.text).join('\n').trim(), s.file);
   }
 
-  /** The leading paragraph of a visible node, given as it reads without a role; empty for an AsciiDoc note. */
-  lead(id: string, paragraph: string): string {
-    const s = this.source(id);
+  /** The leading paragraph of a visible node, given as it reads without a role; empty for an AsciiDoc note. `line` is as in {@link text}. */
+  lead(id: string, paragraph: string, line?: number): string {
+    const s = this.source(id, line);
     if (!s) return '';
     const lines = this.cut(s);
     // Taken from the text again when an element was cut, since the paragraph may hold it.
     if (lines.length === s.lines.length && lines.every((l, i) => l.text === s.lines[i]!.text)) {
-      const at = this.project.index().section(id)?.firstParagraphLines;
+      const at = this.sectionAt(id, line)?.firstParagraphLines;
       return at ? this.leadAt(s, at, paragraph) : this.redact(paragraph, s.file);
     }
     const body = this.redact(lines.slice(1).map((l) => l.text.trim()).join('\n'), s.file).split('\n');
@@ -376,19 +376,26 @@ export class RoleLens {
   /** The graph as the role sees it, for queries. */
   limited(): GraphView {
     return (this.limitedGraph ??= limitGraph(this.graph, this.seen, this.name, (text, node, property) => {
-      if (property === 'summary' || (property === 'text' && node.labels.includes('Requirement'))) return this.lead(node.id, text);
+      if (property === 'summary' || (property === 'text' && node.labels.includes('Requirement'))) return this.lead(node.id, text, typeof node.props.startLine === 'number' ? node.props.startLine : undefined);
       const file = typeof node.props.file === 'string' ? node.props.file : typeof node.props.path === 'string' ? node.props.path : node.id;
       return this.redact(text, file);
     }));
   }
 
-  private source(id: string): { file: string; lines: readonly SourceLine[] } | null {
+  /** The section with this id, and of several with the same titles the one that starts at `line`. */
+  private sectionAt(id: string, line?: number): Section | undefined {
+    const index = this.project.index();
+    const s = index.section(id);
+    return s && line !== undefined && s.startLine !== line ? (index.searchSections().find((x) => x.startLine === line && x.id.toLowerCase() === id.toLowerCase()) ?? s) : s;
+  }
+
+  private source(id: string, line?: number): { file: string; lines: readonly SourceLine[] } | null {
     if (isSpecTarget(id)) return this.project.specIndex()?.source(id) ?? null;
     if (isMarkdownNote(id) && this.graph.node(id)) {
       const note = this.project.text(id);
       return note === null ? null : { file: id, lines: note.split(/\r?\n/).map((t, i) => ({ line: i + 1, text: t })) };
     }
-    const s = this.project.index().section(id);
+    const s = this.sectionAt(id, line);
     if (!s || isAsciidocNote(s.filePath)) return null;
     const text = this.project.text(s.filePath);
     return typeof text === 'string' ? { file: s.filePath, lines: text.split(/\r?\n/).slice(s.startLine - 1, s.endLine).map((t, i) => ({ line: s.startLine + i, text: t })) } : null;

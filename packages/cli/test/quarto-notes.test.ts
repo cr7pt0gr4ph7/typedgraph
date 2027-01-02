@@ -200,3 +200,47 @@ it('reads an edge in an HTML comment once and none from a code cell, scanned as 
     }
   }
 });
+
+// @tg: verifies:: [[openspec:tg-cli#Heading ids in Quarto notes#Heading is renamed]] {level: integration}
+// @lat: [[tests/quarto-notes#Links to heading ids]]
+it('reaches a section by the id of its heading, also after the heading is renamed', async () => {
+  const page = (title: string) => `---\ntype: Guide\n---\n\n# Setup\n\nIntro.\n\n## ${title} {#sec-w}\n\nHow a walrus is installed.\n`;
+  for (const ext of ['qmd', 'Rmd']) {
+    const dir = project({
+      ...SITE,
+      'docs/setup.qmd': '# Other\n\nText.\n',
+      [`docs/guide.${ext}`]: page('Install'),
+      'docs/a.md': `# A\n\n[G](guide.${ext}#sec-w)\n`,
+      'docs/b.md': '# B\n\n- mentions:: [[guide#sec-w]]\n',
+      'lat.md/lat.md': `# Project\n\nDocs, see [[guide#sec-w]].\n\n- mentions:: [[docs/guide.${ext}#sec-w]]\n`,
+      'src/a.ts': `// ${TG} implements:: [[guide#sec-w]]\nexport function a() {}\n// @${'lat'}: [[docs/guide.${ext}#sec-w]]\nexport function b() {}\n`,
+    });
+    for (const title of ['Install', 'Getting started']) {
+      write(dir, { [`docs/guide.${ext}`]: page(title) });
+      const id = `docs/guide.${ext}#Setup#${title}`;
+      const check = await tg(dir, 'check');
+      expect([check.code, check.out], id).toEqual([0, expect.stringContaining('All checks passed')]);
+      for (const query of ['guide#sec-w', `docs/guide.${ext}#sec-w`, 'sec-w']) {
+        const section = (await tg(dir, 'section', query)).out;
+        for (const text of [`[[${id}]]`, 'walrus', '[[lat.md/lat#Project]]', 'src/a.ts:1', 'src/a.ts:3']) expect(section, query).toContain(text);
+        expect((await tg(dir, 'locate', query)).out, query).toMatch(new RegExp(`\\[\\[docs/guide\\.${ext}#Setup#${title}\\]\\] \\(.*heading id`));
+      }
+      expect((await tg(dir, 'refs', 'guide#sec-w')).out).toMatch(/lat\.md\/lat#Project[\s\S]*src\/a\.ts:1/);
+      const into = JSON.parse((await tg(dir, 'cypher', '--json', '--code', 'annotated', `MATCH (a)-[r]->(b {path: 'docs/guide.${ext}'}) RETURN DISTINCT a.path, type(r) ORDER BY a.path`)).out) as { rows: unknown[][] };
+      expect(into.rows).toEqual([['docs/a.md', 'links_to'], ['docs/b.md', 'mentions'], ['lat.md/lat#Project', 'mentions'], ['src/a.ts', 'implements'], ['src/a.ts', 'references']]);
+    }
+    write(dir, { [`docs/guide.${ext}`]: page('Install').replace('sec-w', 'sec-x') });
+    const broken = await tg(dir, 'check');
+    expect(broken.code).toBe(1);
+    expect(broken.out + broken.err).toMatch(/lat\.md\/lat\.md:3: broken link \[\[guide#sec-w\]\]/);
+  }
+});
+
+// @tg: verifies:: [[openspec:tg-cli#Heading ids in Quarto notes#Repeated id]] {level: integration}
+// @lat: [[tests/quarto-notes#Repeated heading ids]]
+it('reports two headings with one id', async () => {
+  const dir = project({ ...SITE, 'docs/b.qmd': '# B {#sec-a}\n\n## C {#sec-a}\n\n## D {#sec-d}\n', 'docs/c.Rmd': '# C {#sec-a}\n' });
+  const check = await tg(dir, 'check', '--json');
+  expect(check.code).toBe(1);
+  expect((JSON.parse(check.out) as { findings: unknown[] }).findings).toEqual([expect.objectContaining({ kind: 'element', file: 'docs/b.qmd', line: 3, message: expect.stringContaining('heading id "sec-a" is used twice') })]);
+});
