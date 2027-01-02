@@ -127,6 +127,10 @@ A kind before a colon, in full or shortened, limits the hits, `code:`, `symbol:`
 
 A word is found in the text of a requirement, a docs section and a decision record, as plain text with the word marked; names are not repeated, and code is not read.
 
+### Word with a hyphen
+
+A word with a hyphen or a sign that regular expressions use is found in the text like any other.
+
 ### Words apart
 
 Words in a row come before words apart, a passage without all of them is not found, and a long text is cut around the place with the most words.

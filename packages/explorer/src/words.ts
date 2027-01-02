@@ -1,4 +1,4 @@
-import { escapeHtml } from './escape.js';
+import { escapeHtml, escapeRegExp } from './escape.js';
 
 /** A word of the project's language. The explorer takes the list as given and does not decide which words belong on it. */
 export interface Word {
@@ -10,7 +10,6 @@ export interface Word {
   section?: string;
 }
 
-const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const written = (w: Word): string[] => [w.word, `${w.word}s`, ...(w.forms ?? [])];
 

@@ -438,6 +438,12 @@ describe('what the pages show', () => {
     expect(await search('zzz')).toEqual([]);
   });
 
+  // @lat: [[tests/tg-explorer#Content#Word with a hyphen]]
+  it('finds words with a hyphen and other signs', async () => {
+    const s = await serve(makeProject({ 'lat.md/signs.md': '# Signs\n\nA one-time code (see `a.b*c`) and 1/2 {x}.\n' }));
+    for (const q of ['one-time', '(see', 'a.b*c', '1/2', '{x}']) expect((await s.get<SearchGroup[]>(`/api/search?q=${encodeURIComponent(q)}`)).at(-1), q).toMatchObject({ name: 'In the text', hits: [{ title: 'Signs' }] });
+  });
+
   // @tg: verifies:: [[openspec:explorer#Full-text search#Words apart]]
   // @lat: [[tests/tg-explorer#Content#Words apart]]
   it('puts words in a row first and shows the place with the most words', () => {

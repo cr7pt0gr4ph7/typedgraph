@@ -1,3 +1,4 @@
+import { escapeRegExp } from './escape.js';
 import { asked, entryOf, KINDS, ofKind, type Entry } from './search.js';
 import type { SearchHit, TextHit, TextPart } from './types.js';
 
@@ -24,14 +25,13 @@ export const runningText = (lines: string[]): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const escaped = (s: string): string => s.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
 /** Characters before the first word found, and in a whole snippet: about two lines of the list. */
 const LEAD = 40;
 const LENGTH = 150;
 
 /** The part of a text with the most words of the query, or with all of it in a row, and those words marked. */
 export function snippet(text: string, query: string, terms: string[]): TextPart[] {
-  const matches = !terms.length ? [] : [...text.matchAll(new RegExp([...terms].sort((a, b) => b.length - a.length).map(escaped).join('|'), 'giu'))];
+  const matches = !terms.length ? [] : [...text.matchAll(new RegExp([...terms].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|'), 'giu'))];
   const phrase = terms.length ? text.toLowerCase().indexOf(query) : -1;
   const near = (i: number): number => new Set(matches.filter((m) => m.index >= i && m.index + m[0].length <= i + LENGTH - LEAD).map((m) => m[0].toLowerCase())).size;
   let first = matches[0]?.index ?? 0;
@@ -73,7 +73,7 @@ export class TextSearch {
     const { kind, text, terms } = asked(query);
     // A single letter is in every passage.
     if (!terms.some((t) => t.length > 1)) return { found: 0, hits: [] };
-    const starts = terms.map((t) => new RegExp(`(?<![\\p{L}\\p{N}])${escaped(t)}`, 'iu'));
+    const starts = terms.map((t) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(t)}`, 'iu'));
     const ranked = (kind === null ? this.passages : ofKind(this.passages, kind)).flatMap((p) => {
       if (!terms.some((t) => p.lower.includes(t)) || !terms.every((t) => p.lower.includes(t) || p.name.includes(t) || p.context.includes(t)) || known(p.hit)) return [];
       return [{ p, score: p.lower.includes(text) ? 0 : starts.every((s) => s.test(p.text)) ? 1 : 2 }];

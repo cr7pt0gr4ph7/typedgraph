@@ -7,6 +7,7 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 ### Fixed
 
 - **Text of hidden links in search results.** Behind a role, the first paragraph shown by `tg_search`, `tg_locate` and `summary` in `tg_cypher` kept the text of Markdown links to hidden sections, such as `[rotating tokens](decisions.md#token-rotation)`. So did the text of `<a href>` links in MDX pages. The link is now replaced by the marker, as in `tg_section`.
+- **Search in the explorer** failed for words with a hyphen, such as `sign-in`.
 
 ## 0.49.0 — 2027-01-02
 
