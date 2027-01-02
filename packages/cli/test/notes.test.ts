@@ -2,19 +2,16 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
+import { LAT, TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
-
-// Built from parts so the repository's own scanner does not read these fixtures as annotations.
-const TG = '@' + 'tg';
-const LAT = '@' + 'lat';
 
 function project(files: Record<string, string>): string {
   return folder({ 'lat.md/lat.md': '# Project\n\nDocs for the book.\n', 'Types/code-types.md': '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n', ...files });
 }
 
 const CONFIG = JSON.stringify({ notes: ['book/**/*.adoc'] });
-const CH03 = `////\ntype: Chapter\n////\n= Metagraphs\n\n// ${TG}: defines:: [[Metagraph]]\n== Definition\n\nA metagraph generalizes a hypergraph.\n\nSee xref:ch04.adoc[the next chapter].\n`;
+const CH03 = `////\ntype: Chapter\n////\n= Metagraphs\n\n// ${TG} defines:: [[Metagraph]]\n== Definition\n\nA metagraph generalizes a hypergraph.\n\nSee xref:ch04.adoc[the next chapter].\n`;
 const BOOK = {
   '.tg/config.json': CONFIG,
   'book/ch03.adoc': CH03,
@@ -36,7 +33,7 @@ it('checks the notes matched by the config globs and passes a clean book', async
 it('reports a broken include, cross reference and source link as errors', async () => {
   const dir = project({
     ...BOOK,
-    'book/ch06.adoc': `= Six\n\ninclude::missing.adoc[]\n\nSee xref:nowhere.adoc[x].\n\n// ${TG}: cites:: [[src/graph.ts#nothing]]\n// ${TG}: cites:: [[src/gone.ts#x]]\n`,
+    'book/ch06.adoc': `= Six\n\ninclude::missing.adoc[]\n\nSee xref:nowhere.adoc[x].\n\n// ${TG} cites:: [[src/graph.ts#nothing]]\n// ${TG} cites:: [[src/gone.ts#x]]\n`,
   });
   const r = await tg({ cwd: dir, args: ['check'] });
   expect(r.code).toBe(1);
@@ -50,7 +47,7 @@ it('reports a broken include, cross reference and source link as errors', async 
 it('reports an include with an unset attribute, an ambiguous link and bad properties', async () => {
   const dir = project({
     '.tg/config.json': JSON.stringify({ notes: ['**/*.adoc'] }),
-    'a.adoc': `////\nCopyright someone\n////\n= A\n\ninclude::{chapters}/x.adoc[]\n\n// ${TG}: see:: [[b]]\n`,
+    'a.adoc': `////\nCopyright someone\n////\n= A\n\ninclude::{chapters}/x.adoc[]\n\n// ${TG} see:: [[b]]\n`,
     'b.adoc': '= B\n',
   });
   const r = await tg({ cwd: dir, args: ['check'] });
@@ -62,7 +59,7 @@ it('reports an include with an unset attribute, an ambiguous link and bad proper
 // @tg: verifies:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes#CLI notes glob]] {level: integration}
 // @lat: [[tests/asciidoc-notes#Hosts#CLI never scans adoc as code]]
 it('never reads annotations from AsciiDoc files, with or without a glob', async () => {
-  const text = `= T\n\n// ${LAT}: [[nonexistent]]\n// ${TG}: implements:: [[openspec:nothing#Here]]\n`;
+  const text = `= T\n\n// ${LAT} [[nonexistent]]\n// ${TG} implements:: [[openspec:nothing#Here]]\n`;
   for (const files of [{ 'notes/a.adoc': text } as Record<string, string>, { 'notes/a.adoc': text, '.tg/config.json': JSON.stringify({ notes: ['notes/*.adoc'] }) }]) {
     const r = await tg({ cwd: project(files), args: ['check'] });
     expect(r.out).not.toContain('no matching section');

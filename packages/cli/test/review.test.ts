@@ -4,13 +4,11 @@ import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { handleOf, reviewSchema, type Review } from '../src/review.mjs';
 import { REVIEW_MARKER } from '../src/review-format.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read, write } from './support/folder.js';
 import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
-
-// Written from parts so this file's own fixtures are not read as annotations.
-const TG = '@' + 'tg:';
 
 async function review(cwd: string, ...args: string[]): Promise<{ code: number; r: Review }> {
   const x = await tg({ cwd, args: ['review', '--since', 'main', '--json', '--as-of', '2026-12-08', ...args] });

@@ -3,13 +3,13 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TRACE_MARKER } from '../src/trace-html.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 // jsdom ships no types, and the CLI is typechecked without the DOM library.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { JSDOM } = (await import('jsdom' as string)) as { JSDOM: new (html: string) => { window: { document: any } } };
-const TG = '@' + 'tg:';
 
 const AUTH = `# auth Specification
 

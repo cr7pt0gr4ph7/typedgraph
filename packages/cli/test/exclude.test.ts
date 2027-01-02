@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { Project } from '../src/project.mjs';
+import { TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
-const annotation = `// ${'@' + 'tg:'} implements:: [[lat]]\nexport function f() {}\n`;
+const annotation = `// ${TG} implements:: [[lat]]\nexport function f() {}\n`;
 const NOTE = '# T\n\nText.\n';
 const FILES: Record<string, string> = {
   '.gitignore': 'dist/\n.tg/cache/\n',
@@ -87,7 +88,7 @@ it('replaces the default list with one of its own', () => {
 
 // @lat: [[tests/exclude#Annotations in Markdown]]
 it('reads annotations in Markdown that code includes', async () => {
-  const page = `# T\n\n<!-- ${'@' + 'tg:'} implements:: [[lat]] -->\n\nText.\n`;
+  const page = `# T\n\n<!-- ${TG} implements:: [[lat]] -->\n\nText.\n`;
   const r = await tg({ cwd: project({ code: { include: ['guide'], exclude: [] } }, { 'guide/a.md': page }), args: ['edges'], merged: 'stdout+stderr' });
   expect(r.out).toContain('guide/a.md');
 });

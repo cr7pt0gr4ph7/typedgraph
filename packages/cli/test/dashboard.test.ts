@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, parseResult, refreshPatch } from '../src/dashboard.mjs';
 import { newDrawing, readDrawing } from '../src/drawing.mjs';
 import '../src/commands/index.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
@@ -49,7 +50,7 @@ describe('tg dashboard', () => {
   it('reads code as --code says, else TG_CODE, else annotated', async () => {
     const dir = project();
     const file = join(dir, 'lat.md/code.excalidraw.md');
-    writeFileSync(join(dir, 'token.ts'), `// ${'@' + 'tg:'} implements:: [[dec#Short tokens]]\nexport function token() {}\n`);
+    writeFileSync(join(dir, 'token.ts'), `// ${TG} implements:: [[dec#Short tokens]]\nexport function token() {}\n`);
     const draw = ['dashboard', file, '--query', 'MATCH (c:CodeSymbol)-[r:implements]->(d) RETURN c, r, d'];
     expect((await tg({ cwd: dir, args: draw })).code).toBe(0);
     expect((await tg({ cwd: dir, args: [...draw, '--code', 'off'] })).code).toBe(2);

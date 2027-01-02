@@ -1,7 +1,7 @@
-import { join } from 'node:path';
 import { withoutTgComments } from '@typedgraph/core';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
+import { TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
@@ -18,9 +18,6 @@ function project(files: Record<string, string>): string {
 
 const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 const decisions = (body: string) => ({ 'lat.md/decisions.md': `---\ntype: Decision\n---\n# Decisions\n\nIndex.\n\n${body}` });
-
-// Built here so the scanner does not read the samples below as annotations of this file.
-const TG = ['@', 'tg:'].join('');
 
 // @tg: verifies:: [[openspec:edge-parsing#Edges in tg comments#Hidden edge in an element]] {level: integration}
 // @lat: [[tests/edge-parsing#Hidden edge in an element]]

@@ -2,6 +2,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
+import { LAT } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
@@ -19,9 +20,6 @@ async function tg(cwd: string, args: string[], picked?: string, stdin = '') {
   }
   return { ...(await runTg({ cwd, args, stdin, merged: 'stdout+stderr' }, ctx)), asked };
 }
-
-// Split so `tg check` on this repository does not read the fixture as an annotation.
-const LAT = '@' + 'lat:';
 
 const TG_DOCS = {
   'tg.md/tg.md': '# Docs\n\nIndex.\n\n- [[auth]] — auth\n',

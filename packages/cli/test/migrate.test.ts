@@ -2,13 +2,10 @@ import { existsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
+import { LAT, TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
-
-// Split so tg check on this repository does not read fixtures as annotations.
-const LAT = '@' + 'lat:';
-const TG = '@' + 'tg:';
 
 /** A committed lat.md project. */
 function latProject(files: Record<string, string>, committed = true): string {

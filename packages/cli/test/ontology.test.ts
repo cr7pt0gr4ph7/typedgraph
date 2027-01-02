@@ -3,6 +3,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { getRules } from '../src/commands/openspec-config.mjs';
+import { LAT } from './support/annotations.js';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
@@ -259,11 +260,10 @@ it('reports an edge whose source type the edge type does not allow, and undeclar
 // @lat: [[tests/tg-ontology#Ontology check#Clean ontology use]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Clean ontology use]]
 it('passes when every typed edge fits, ignoring references and @lat links', async () => {
-  const AT = '@';
   const dir = folder({
     ...ONTOLOGY,
     ...decisions('- motivated_by:: [[constraints#GDPR]] {since: "2.3", weight: primary}\n\nSee also [[glossary#Session]].\n'),
-    'src/store.ts': `// ${AT}lat: [[decisions#Regional storage]]\nexport function store() {}\n`,
+    'src/store.ts': `// ${LAT} [[decisions#Regional storage]]\nexport function store() {}\n`,
   });
   const r = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(r.out).toContain('All typed edges agree with the ontology');

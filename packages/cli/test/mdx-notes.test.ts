@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
+import { LAT, TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
 
@@ -104,8 +105,7 @@ it('reports findings at their line in the MDX file', async () => {
 // @tg: verifies:: [[openspec:tg-cli#MDX notes#MDX page with code annotations]] {level: integration}
 // @lat: [[tests/mdx-notes#Annotations in MDX]]
 it('scans MDX files for annotations, also when they are notes', async () => {
-  const at = '@' + 'tg:';
-  const annotated = `# Page\n\n{/* ${at} {audience: admins} */}\n\n{/* ${at} implements:: [[lat]] {since: "2.3"} */}\n\n// ${'@' + 'lat:'} [[nowhere]]\n`;
+  const annotated = `# Page\n\n{/* ${TG} {audience: admins} */}\n\n{/* ${TG} implements:: [[lat]] {since: "2.3"} */}\n\n// ${LAT} [[nowhere]]\n`;
   const dir = folder({ ...SITE, 'docs/page.mdx': annotated, 'web/page.mdx': annotated });
   const check = await tg({ cwd: dir, args: ['check'] });
   expect(check.code).toBe(1);
@@ -121,8 +121,7 @@ it('scans MDX files for annotations, also when they are notes', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Edge properties and comments in MDX notes#Edge in a comment]] {level: integration}
 // @lat: [[tests/mdx-notes#Edges in comments]]
 it('reads an edge in an MDX comment once', async () => {
-  const at = '@' + 'tg:';
-  const page = `${SETUP}\n{/* ${at} explains:: [[docs/limits.md]] {since: "3"} */}\n\n{/* ${at}\n- explains:: [[quota]] {since: "4"}\n*/}\n`;
+  const page = `${SETUP}\n{/* ${TG} explains:: [[docs/limits.md]] {since: "3"} */}\n\n{/* ${TG}\n- explains:: [[quota]] {since: "4"}\n*/}\n`;
   const query = "MATCH (a)-[r:explains]->(l) WHERE r.since IN ['3', '4'] RETURN a.path, l.path, r.since ORDER BY r.since";
   const withCode = async (dir: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', '--code', 'annotated', query] })).out) as { rows: unknown[][] }).rows;
   const edges = [

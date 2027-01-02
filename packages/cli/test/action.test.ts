@@ -5,12 +5,11 @@ import { runAction } from '../../../action/check/action.mjs';
 import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchName, MARKER, planComment, pullRequestOf, upsertComment, verdict } from '../../../action/check/lib.mjs';
 import '../src/commands/index.mjs';
 import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read, write } from './support/folder.js';
 import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { tg } from './support/tg.js';
 
-// Written from parts so this file's own fixtures are not read as annotations.
-const TG = '@' + 'tg:';
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 const ACTION_YML = read(ROOT, 'action/check/action.yml');
 const TEMPLATE = read(ROOT, 'packages/cli/templates/integrations/github-action.md');

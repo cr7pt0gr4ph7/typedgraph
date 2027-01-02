@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { expandBraces } from '../src/globs.mjs';
 import { Project } from '../src/project.mjs';
+import { TG } from './support/annotations.js';
 import { folder, write } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
@@ -34,7 +35,7 @@ it('reads MDX only through an entry that ends in .mdx', () => {
   expect(notes('guide/**/*.mdx', '!guide/drafts')).toEqual(['guide/three.mdx']);
 });
 
-const annotation = (target: string) => `// ${'@' + 'tg:'} implements:: [[${target}]]\nexport function f() {}\n`;
+const annotation = (target: string) => `// ${TG} implements:: [[${target}]]\nexport function f() {}\n`;
 const CODE = { 'src/a.ts': annotation('lat'), 'src/generated/b.ts': annotation('nowhere'), 'docs/setup.mdx': annotation('nowhere'), 'docs/plain.md': annotation('nowhere') };
 
 // @tg: verifies:: [[openspec:tg-cli#Code files setting#Only listed files are code]] {level: integration}

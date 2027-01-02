@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../src/commands/index.mjs';
+import { TG } from './support/annotations.js';
 import { latCheck } from './support/lat.js';
 import { useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
@@ -357,7 +358,6 @@ it('prints nodes by id and edges by type and properties in the cypher table', as
 });
 
 describe('tg edges', () => {
-  const TG = '@' + 'tg:';
   const project = (files: Record<string, string>): string => {
     return folder(files);
   };
@@ -387,7 +387,6 @@ describe('tg edges', () => {
 });
 
 describe('spec ids in the reading commands', () => {
-  const TG = '@' + 'tg:';
   const FILES: Record<string, string> = {
     'lat.md/lat.md': '# Index\n\nEverything.\n\n- [[auth]]\n',
     'lat.md/auth.md': '# Auth\n\nLogging in.\n\n## Token refresh\n\nHow [[openspec:auth#Token refresh]] works here.\n',

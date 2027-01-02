@@ -1,14 +1,13 @@
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { scanAnnotations, SpecIndex } from '@typedgraph/core';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { TG } from './support/annotations.js';
 import { useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
 import { tg } from './support/tg.js';
-
-const TG = '@' + 'tg:';
 
 const AUTH_SPEC = `# auth Specification
 

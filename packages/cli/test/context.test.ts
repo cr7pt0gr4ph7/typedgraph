@@ -11,12 +11,11 @@ import { Project } from '../src/project.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
-
-const TG = '@' + 'tg:';
 
 async function contextJson(cwd: string, ...args: string[]): Promise<Context> {
   const r = await tg({ cwd, args: ['context', '--format', 'json', ...args] });

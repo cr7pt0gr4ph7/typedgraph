@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { parseEdges } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
@@ -10,8 +11,6 @@ const bundled = (name: string) => read(ONTOLOGY, name).replaceAll('{{templates-f
 
 
 
-// Built here so the scanner does not read the samples below as annotations of this file.
-const TG = ['@', 'tg:'].join('');
 
 const SERVER = `export class App {
   /** Start listening. */

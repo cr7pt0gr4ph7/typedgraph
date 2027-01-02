@@ -5,11 +5,10 @@ import { type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createRoleMcpServer } from '../src/commands/mcp-server.mjs';
 import { servedRole, type RoleScope } from '../src/role-scope.mjs';
+import { TG } from './support/annotations.js';
 import { folder, write } from './support/folder.js';
 import { connectClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
-
-const TG = '@' + 'tg:';
 
 const TYPES = `---
 schemas:

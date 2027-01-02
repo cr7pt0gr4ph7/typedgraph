@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEdges } from '@typedgraph/core';
 import '../src/commands/index.mjs';
 import { claudeSlug } from '../src/sessions-cache.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { latCheck } from './support/lat.js';
 import { tg } from './support/tg.js';
@@ -113,7 +114,7 @@ describe('evidence blocks', () => {
   it('adds sessions and episodes to the graph only with --sessions', async () => {
     const { root, env } = await setup({ cached: true });
     mkdirSync(join(root, 'src/auth'), { recursive: true });
-    writeFileSync(join(root, 'src/auth/token.ts'), `// ${'@' + 'tg:'} [[decisions#Keep refresh tokens in memory]]\nexport const token = 1;\n`);
+    writeFileSync(join(root, 'src/auth/token.ts'), `// ${TG} [[decisions#Keep refresh tokens in memory]]\nexport const token = 1;\n`);
     const without = await tg({ cwd: root, args: ['--json', 'cypher', 'MATCH (e:Episode) RETURN count(e) AS n'] }, { env });
     expect(JSON.parse(without.out).rows).toEqual([[0]]);
     const touched = await tg({ cwd: root, args: ['--json', 'cypher', '--sessions', "MATCH (e:Episode)-[:touched]->(f:CodeFile {path: 'src/auth/token.ts'}) RETURN e.prompt AS prompt"] }, { env });

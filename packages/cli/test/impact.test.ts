@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read, write } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
-
-// Written from parts so this file's own fixtures are not read as annotations.
-const TG = '@' + 'tg:';
 
 async function impactJson(cwd: string, ...args: string[]): Promise<Impact> {
   const r = await tg({ cwd, args: ['impact', '--json', ...args] });

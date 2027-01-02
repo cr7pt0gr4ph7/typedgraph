@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { servedRole } from '../src/role-scope.mjs';
+import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
-const AT = '@' + 'tg:';
 const TYPES = `---
 schemas:
   Guide: {}
@@ -22,14 +22,14 @@ const PAGE = `# Login
 
 How to get in.
 
-{/* ${AT} implements:: [[reqs#Lockout]] {since: "2.3"} */}
+{/* ${TG} implements:: [[reqs#Lockout]] {since: "2.3"} */}
 
 ## Sign in
 
 Text.
 
 <Form id="form">
-  {/* ${AT} implements:: [[reqs#Speed]] */}
+  {/* ${TG} implements:: [[reqs#Speed]] */}
 </Form>
 `;
 const note = (text: string) => `---\ntype: Guide\n---\n${text}`;
@@ -85,14 +85,14 @@ it('joins an annotated note with its code node', async () => {
   expect(context).not.toContain('Speed');
 
   // An edge line is written by the note, which may not implement anything; the file-level comment may.
-  writeFileSync(join(dir, 'docs/login.mdx'), note(`{/* ${AT} implements:: [[reqs#Speed]] */}\n\nIntro.\n\n# Login\n\nText.\n\n- implements:: [[reqs#Lockout]]\n`));
+  writeFileSync(join(dir, 'docs/login.mdx'), note(`{/* ${TG} implements:: [[reqs#Speed]] */}\n\nIntro.\n\n# Login\n\nText.\n\n- implements:: [[reqs#Lockout]]\n`));
   const ontology = await tg({ cwd: dir, args: ['ontology', 'check'] });
   expect(ontology.code).toBe(1);
   expect(ontology.out).toContain('docs/login.mdx:12');
   expect(ontology.out).not.toContain('docs/login.mdx:4');
 
   // A contradiction the note writes is reported once, as is one from a comment.
-  writeFileSync(join(dir, 'docs/login.mdx'), note(`# Login\n\nText.\n\n- -contradicts:: [[reqs#Lockout]] \\{until: "2020-01-01"\\}\n\n{/* ${AT} -contradicts:: [[reqs#Speed]] {until: "2020-01-01"} */}\n`));
+  writeFileSync(join(dir, 'docs/login.mdx'), note(`# Login\n\nText.\n\n- -contradicts:: [[reqs#Lockout]] \\{until: "2020-01-01"\\}\n\n{/* ${TG} -contradicts:: [[reqs#Speed]] {until: "2020-01-01"} */}\n`));
   const drift = JSON.parse((await tg({ cwd: dir, args: ['drift', '--json'] })).out) as { findings: { target: string }[] };
   expect(drift.findings.map((f) => f.target).sort()).toEqual(['lat.md/reqs#Reqs#Lockout', 'lat.md/reqs#Reqs#Speed']);
 });
@@ -118,7 +118,7 @@ it('writes and removes MDX comments', async () => {
   const page = () => read(dir, 'docs/login.mdx');
   const args = ['docs/login.mdx#Login#Sign in', 'implements', 'reqs#Lockout', '--write'];
   expect((await tg({ cwd: dir, args: ['link', ...args] })).code).toBe(0);
-  expect(page()).toBe(plain.replace('## Sign in', `{/* ${AT} implements:: [[reqs#Lockout]] */}\n## Sign in`));
+  expect(page()).toBe(plain.replace('## Sign in', `{/* ${TG} implements:: [[reqs#Lockout]] */}\n## Sign in`));
   expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
   expect((await rows(dir, EDGES)).map((r) => r[0])).toEqual(['docs/login.mdx#Login#Sign in']);
   expect((await tg({ cwd: dir, args: ['unlink', ...args] })).code).toBe(0);
