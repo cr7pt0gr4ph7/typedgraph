@@ -82,6 +82,22 @@ test('create shows the pull request, and with --write opens and records it', () 
   assert.equal(q.upstream().length, 1);
 });
 
+test('create leaves out quotes around a setting, but not those inside', () => {
+  const titled = (title) => `---\ntitle: ${title}\nhead: "a"\n---\nText.\n`;
+  const cases = [
+    ['"fix(site): say \\"hi\\""', 'fix(site): say "hi"'],
+    ["'fix: it''s done'", "fix: it's done"],
+    ['"one" and "two"', '"one" and "two"'],
+  ];
+  for (const [written, title] of cases) {
+    const q = setup({ one: titled(written) });
+    const r = q.run('create', 'one', '--write');
+    assert.equal(r.code, 0, r.out);
+    assert.equal(q.upstream()[0].title, title);
+  }
+  assert.match(setup({ one: titled('"a \\q"') }).run('check').out, /prs\/one\.md: cannot read the quoted value/);
+});
+
 test('create opens nothing when the worktree is not clean or the branch is missing', () => {
   const q = setup({ one: entry('a'), gone: entry('nowhere') });
   assert.match(q.run('create', 'gone', '--write').out, /nowhere is not in/);

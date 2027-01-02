@@ -64,6 +64,17 @@ function exec(cmd, args, input, { cwd = ROOT, ok = [0] } = {}) {
 
 // ---- entries ------------------------------------------------------------------------
 
+/** The value of a setting, without the quotes YAML allows around it. Quotes inside a value are part of it. */
+function unquote(value, name) {
+  if (/^'([^']|'')*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
+  if (!/^"([^"\\]|\\.)*"$/.test(value)) return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fail(`prs/${name}.md: cannot read the quoted value ${value}`);
+  }
+}
+
 function parse(name) {
   const text = readFileSync(join(DIR, `${name}.md`), 'utf8').replaceAll('\r\n', '\n');
   const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text) ?? fail(`prs/${name}.md: no settings between --- lines`);
@@ -72,7 +83,7 @@ function parse(name) {
     const at = line.indexOf(':');
     const key = line.slice(0, at).trim();
     if (at < 0 || !KEYS.includes(key)) fail(`prs/${name}.md: unknown setting in "${line}"`);
-    entry[key] = line.slice(at + 1).trim();
+    entry[key] = unquote(line.slice(at + 1).trim(), name).trim();
   }
   for (const key of ['title', 'head', 'description']) if (!entry[key]) fail(`prs/${name}.md: ${key} is missing`);
   if (entry.pr && !/^\d+$/.test(entry.pr)) fail(`prs/${name}.md: pr is not a number`);
