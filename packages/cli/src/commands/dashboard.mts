@@ -31,7 +31,7 @@ export const dashboard = command({
   name: 'dashboard',
   group: EDIT_GROUP,
   summary: st`Draw what a query returns as an Excalidraw drawing, or refresh one: a dry run first, written with ${st.flag('--write')}`,
-  description: 'The nodes become boxes and the relations arrows, in a file that Obsidian opens with its Excalidraw plugin. Given alone, an existing dashboard is refreshed: your layout and additions stay, and what the query no longer returns is dashed.',
+  description: st`The nodes become boxes and the relations arrows, in a file that Obsidian opens with its Excalidraw plugin. Given alone, an existing dashboard is refreshed: your layout and additions stay, and what the query no longer returns is dashed. The drawing remembers the query but not ${st.flag('--code')}, so give a refresh the same one.`,
   seeAlso: [{ type: 'command', target: ['cypher'] }, { type: 'command', target: ['ontology'] }],
   args: [{ name: 'file', kind: 'string', required: true, complete: 'file', description: st`the drawing, a ${st.loc('.md')} file in an existing folder of the project, such as ${st.loc('tg.md/why.excalidraw.md')}` }],
   flags: {
