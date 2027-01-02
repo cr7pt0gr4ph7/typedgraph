@@ -5,11 +5,9 @@ import '../src/commands/index.mjs';
 import { getRules } from '../src/commands/openspec-config.mjs';
 import { LAT } from './support/annotations.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg, tgJson } from './support/tg.js';
 
 const NO_ONTOLOGY = 'No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.';
-
-const rows = (out: string) => (JSON.parse(out) as { rows: unknown[][] }).rows;
 
 const doc = (type: string, title: string, body: string) => `---\ntype: ${type}\n---\n# ${title}\n\nIndex of ${title.toLowerCase()}.\n\n${body}`;
 const DOCS = {
@@ -58,10 +56,8 @@ function decisions(body: string): Record<string, string> {
 it('turns a typed edge line in a doc into a named edge with properties, replacing the plain reference', async () => {
   const dir = folder(decisions('- motivated_by:: [[constraints#GDPR]] {since: 2}\n'));
   expect((await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' })).out).toContain('All checks passed');
-  const typed = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (d)-[r:motivated_by]->(c) RETURN d.title, c.title, r.since'], merged: 'stdout+stderr' });
-  expect(rows(typed.out)).toEqual([['Regional storage', 'GDPR', 2]]);
-  const plain = await tg({ cwd: dir, args: ['cypher', '--json', "MATCH (d {title: 'Regional storage'})-[r:references]->(c {title: 'GDPR'}) RETURN count(r)"], merged: 'stdout+stderr' });
-  expect(rows(plain.out)).toEqual([[0]]);
+  expect(await rows(dir, 'MATCH (d)-[r:motivated_by]->(c) RETURN d.title, c.title, r.since')).toEqual([['Regional storage', 'GDPR', 2]]);
+  expect(await rows(dir, "MATCH (d {title: 'Regional storage'})-[r:references]->(c {title: 'GDPR'}) RETURN count(r)")).toEqual([[0]]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Typed edges in docs#Negative edge to a requirement]] {since: "2026-10-14", level: unit}
@@ -72,8 +68,7 @@ it('makes a negative typed edge to an OpenSpec requirement', async () => {
     ...decisions('- -contradicts:: [[openspec:auth#Token expiry]] {ticket: "PLAT-481"}\n'),
     'openspec/specs/auth/spec.md': '# auth\n\n## Requirements\n\n### Requirement: Token expiry\nTokens SHALL expire.\n\n#### Scenario: Old token\n- **WHEN** a token is old\n- **THEN** it is rejected\n',
   });
-  const r = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (d)-[r:contradicts]->(q:Requirement) RETURN d.title, q.name, r.sign, r.ticket'], merged: 'stdout+stderr' });
-  expect(rows(r.out)).toEqual([['Regional storage', 'Token expiry', -1, 'PLAT-481']]);
+  expect(await rows(dir, 'MATCH (d)-[r:contradicts]->(q:Requirement) RETURN d.title, q.name, r.sign, r.ticket')).toEqual([['Regional storage', 'Token expiry', -1, 'PLAT-481']]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Typed edges in docs#Code fence ignored]] {since: "2026-10-14", level: unit}
@@ -81,8 +76,7 @@ it('makes a negative typed edge to an OpenSpec requirement', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Typed edges in docs#Code fence ignored]]
 it('ignores typed edge lines inside code fences', async () => {
   const dir = folder(decisions('```markdown\n- motivated_by:: [[constraints#GDPR]]\n```\n'));
-  const r = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH ()-[r:motivated_by]->() RETURN count(r)'], merged: 'stdout+stderr' });
-  expect(rows(r.out)).toEqual([[0]]);
+  expect(await rows(dir, 'MATCH ()-[r:motivated_by]->() RETURN count(r)')).toEqual([[0]]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology listing#Code ontology listed]] {since: "2026-10-14", level: unit}
@@ -91,8 +85,7 @@ it('ignores typed edge lines inside code fences', async () => {
 it('lists the ontology tg init installs', async () => {
   const dir = folder({});
   await tg({ cwd: dir, args: ['init', '--agent', 'claude'], merged: 'stdout+stderr' });
-  const r = await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' });
-  const o = JSON.parse(r.out) as { types: { type: string; properties: { name: string }[] }[]; edgeTypes: { type: string; from: string[]; to: string[] }[] };
+  const o = await tgJson<{ types: { type: string; properties: { name: string }[] }[]; edgeTypes: { type: string; from: string[]; to: string[] }[] }>({ cwd: dir, args: ['ontology'] });
   expect(o.types).toHaveLength(6);
   expect(o.types.find((t) => t.type === 'Decision')!.properties.map((p) => p.name)).toContain('status');
   // Ten from the code ontology, three (contradicts, derived_from, cites) from the shared core.
@@ -111,7 +104,7 @@ it('lists each schema file with the types and edge types it declares', async () 
   const text = await tg({ cwd: dir, args: ['ontology'], merged: 'stdout+stderr' });
   expect(text.out).toContain('Ontology from Types/: 3 schema files, 4 types, 3 edge types\n\nSchema files\n');
   expect(text.out).toContain('  Types/code-types.md (3 types, 2 edge types)\n  Types/extra.md (1 type, 0 edge types)\n  Types/links.md (0 types, 1 edge type)\n\nTypes\n');
-  const o = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { files: unknown[] };
+  const o = await tgJson<{ files: unknown[] }>({ cwd: dir, args: ['ontology'] });
   expect(o.files).toEqual([
     { relativePath: 'Types/code-types.md', types: ['Decision', 'Constraint', 'Concept'], edgeTypes: ['motivated_by', 'supersedes'] },
     { relativePath: 'Types/extra.md', types: ['Risk'], edgeTypes: [] },
@@ -187,8 +180,8 @@ it('lists type and edge type names, under edgeTypes and its alias, plain and as 
       expect(r.out).toBe('motivated_by\nsupersedes\n');
     }
   }
-  const full = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { types: unknown; edgeTypes: unknown };
-  expect(JSON.parse((await tg({ cwd: dir, args: ['ontology', 'types', '--json'], merged: 'stdout+stderr' })).out)).toEqual(full.types);
+  const full = await tgJson<{ types: unknown; edgeTypes: unknown }>({ cwd: dir, args: ['ontology'] });
+  expect(await tgJson({ cwd: dir, args: ['ontology', 'types'] })).toEqual(full.types);
   const edges = await tg({ cwd: dir, args: ['ontology', 'edgetypes', '--json'], merged: 'stdout+stderr' });
   expect(edges.out).toBe(`${JSON.stringify(full.edgeTypes, null, 2)}\n`);
   expect((await tg({ cwd: dir, args: ['ontology', 'types', '--plain', '--json'], merged: 'stdout+stderr' })).code).toBe(2);
@@ -213,7 +206,7 @@ it('fails when no ontology is declared', async () => {
   const named = await tg({ cwd: unreadable, args: ['ontology'] });
   expect(named.code).toBe(2);
   expect(named.err).toBe('No ontology declared: Types/ has 2 markdown notes, but none of them is a schema note: broken.md has frontmatter that is not valid YAML, plain.md has no frontmatter. A schema note declares its types in YAML frontmatter: fix the notes meant as schema notes, or run tg init to install one of the packaged ontologies.\n');
-  expect(JSON.parse((await tg({ cwd: unreadable, args: ['ontology', 'check', '--json'] })).out).findings[0].message).toBe(named.err.trimEnd());
+  expect((await tgJson({ cwd: unreadable, args: ['ontology', 'check'], code: 1 })).findings[0].message).toBe(named.err.trimEnd());
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology listing#Listing without an ontology on purpose]] {since: "2026-12-09", level: unit}
@@ -221,9 +214,8 @@ it('fails when no ontology is declared', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Ontology listing#Listing without an ontology on purpose]]
 it('lists an empty ontology with --ignore missing-ontology', async () => {
   expect(await tg({ cwd: folder(DOCS), args: ['ontology', '--ignore', 'missing-ontology'] })).toEqual({ code: 0, out: 'No types or edge types declared in Types/.\n', err: '' });
-  const json = await tg({ cwd: folder(DOCS), args: ['ontology', '--json', '--ignore', 'missing-ontology'] });
-  expect(json.code).toBe(0);
-  expect(JSON.parse(json.out).types).toEqual([]);
+  const json = await tgJson({ cwd: folder(DOCS), args: ['ontology', '--ignore', 'missing-ontology'] });
+  expect(json.types).toEqual([]);
   // Schema notes that declare nothing are an ontology, if an empty one.
   expect(await tg({ cwd: folder({ ...DOCS, 'Types/empty.md': '---\nschemas: {}\n---\n' }), args: ['ontology'] })).toEqual({ code: 0, out: 'No types or edge types declared in Types/.\n', err: '' });
   expect((await tg({ cwd: folder(DOCS), args: ['ontology', '--ignore', 'unknown-edge'] })).code).toBe(2);
@@ -248,12 +240,11 @@ it('reports an edge whose source type the edge type does not allow, and undeclar
     ...decisions('- motivated_by:: [[constraints#GDPR]] {weight: decisive, owner: "ops"}\n'),
     'lat.md/glossary.md': doc('Concept', 'Glossary', '## Session\n\nA signed-in period of use.\n\n- supersedes:: [[decisions#Regional storage]]\n'),
   });
-  const r = await tg({ cwd: dir, args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' });
-  const messages = (JSON.parse(r.out) as { findings: { kind: string; message: string }[] }).findings.map((f) => `${f.kind}: ${f.message}`);
+  const r = await tgJson<{ findings: { kind: string; message: string }[] }>({ cwd: dir, args: ['ontology', 'check'], code: 1 });
+  const messages = r.findings.map((f) => `${f.kind}: ${f.message}`);
   expect(messages).toContain("wrong-source: 'supersedes' starts at Decision, not Concept");
   expect(messages).toContain("value-not-allowed: 'motivated_by' property 'weight' is decisive; allowed: primary, secondary");
   expect(messages).toContain("undeclared-property: 'motivated_by' declares no property 'owner' (declared: since, weight)");
-  expect(r.code).toBe(1);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology check#Clean ontology use]] {since: "2026-10-14", level: unit}
@@ -279,9 +270,8 @@ it('reports a missing ontology as the first finding of the check', async () => {
   const dir = folder(bareDecisions('- madeUp:: [[constraints#GDPR]]\n'));
   const text = await tg({ cwd: dir, args: ['ontology', 'check'] });
   expect(text).toEqual({ code: 1, out: `- Types: ${NO_ONTOLOGY}\n\n1 finding.\n`, err: '' });
-  const json = await tg({ cwd: dir, args: ['ontology', 'check', '--json'] });
-  expect(json.code).toBe(1);
-  expect(JSON.parse(json.out).findings).toEqual([{ kind: 'missing-ontology', file: 'Types', line: null, edge: '', message: NO_ONTOLOGY }]);
+  const json = await tgJson({ cwd: dir, args: ['ontology', 'check'], code: 1 });
+  expect(json.findings).toEqual([{ kind: 'missing-ontology', file: 'Types', line: null, edge: '', message: NO_ONTOLOGY }]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology check#Selecting findings by code]] {since: "2026-12-09", level: unit}
@@ -289,7 +279,7 @@ it('reports a missing ontology as the first finding of the check', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Selecting findings by code]]
 it('selects check findings with --only and --ignore', async () => {
   const dir = folder({ ...ONTOLOGY, ...DOCS, 'lat.md/decisions.md': doc('Decison', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivatedBy:: [[constraints#GDPR]]\n') });
-  const kinds = async (...flags: string[]) => JSON.parse((await tg({ cwd: dir, args: ['ontology', 'check', '--json', ...flags] })).out).findings.map((f: { kind: string }) => f.kind);
+  const kinds = async (...flags: string[]) => (await tgJson({ cwd: dir, args: ['ontology', 'check', ...flags], code: 1 })).findings.map((f: { kind: string }) => f.kind);
   expect(await kinds()).toEqual(['unknown-type', 'unknown-edge']);
   expect(await kinds('--only', 'unknown-edge')).toEqual(['unknown-edge']);
   expect(await kinds('--ignore', 'unknown-edge')).toEqual(['unknown-type']);
@@ -380,13 +370,12 @@ const parts = (body: string) => ({ ...PARTS, 'lat.md/parts.md': `---\ntype: Conc
 it('accepts an inverse name in tg ontology check and reports ends that disagree', async () => {
   const ok = await tg({ cwd: folder(parts('- part_of:: [[parts#Car]] {count: 4}\n')), args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(ok.out).toContain('All typed edges agree with the ontology');
-  const bad = await tg({ cwd: folder(parts('- part_of:: [[parts#Car]] {count: 3}\n')), args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' });
-  const findings = (JSON.parse(bad.out) as { findings: { kind: string; file: string }[] }).findings;
+  const { findings } = await tgJson<{ findings: { kind: string; file: string }[] }>({ cwd: folder(parts('- part_of:: [[parts#Car]] {count: 3}\n')), args: ['ontology', 'check'], code: 1 });
   expect(findings.map((f) => [f.kind, f.file])).toEqual([['inverse-mismatch', 'lat.md/parts.md']]);
   const listed = await tg({ cwd: folder(parts('')), args: ['ontology'], merged: 'stdout+stderr' });
   expect(listed.out).toContain('inverse: part_of (Concept → Concept)');
   expect(listed.out).toContain('symmetric: holds in both directions');
-  const json = JSON.parse((await tg({ cwd: folder(parts('')), args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { edgeTypes: { type: string; inverseEdge: unknown }[] };
+  const json = await tgJson<{ edgeTypes: { type: string; inverseEdge: unknown }[] }>({ cwd: folder(parts('')), args: ['ontology'] });
   expect(json.edgeTypes.find((e) => e.type === 'has_part')?.inverseEdge).toMatchObject({ name: 'part_of' });
   expect(json.edgeTypes.find((e) => e.type === 'related_to')?.inverseEdge).toMatchObject({ name: 'related_to' });
 });
@@ -395,21 +384,19 @@ it('accepts an inverse name in tg ontology check and reports ends that disagree'
 // @lat: [[tests/inverse-edges#Queries match either name]]
 it('matches an inverse name in tg cypher', async () => {
   const dir = folder(parts(''));
-  const r = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (w)-[:part_of]->(c) RETURN w.title, c.title'], merged: 'stdout+stderr' });
-  expect(rows(r.out)).toEqual([['Wheel', 'Car']]);
+  expect(await rows(dir, 'MATCH (w)-[:part_of]->(c) RETURN w.title, c.title')).toEqual([['Wheel', 'Car']]);
 });// @tg: verifies:: [[tests/tg-ontology#Ontology check#Unknown type]] {level: unit}
 // @lat: [[tests/tg-ontology#Ontology check#Unknown type]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Unknown type]]
 it('reports a doc typed with an undeclared type and an endpoint that names one', async () => {
   const types = ONTOLOGY['Types/code-types.md'].replace('to: [Constraint, Concept, Decision]', 'to: [Constraint, Concept, Decison]');
   const dir = folder({ ...DOCS, 'Types/code-types.md': types, 'lat.md/constraints.md': doc('Constriant', 'Constraints', '## GDPR\n\nPersonal data stays in the EU.\n\n## Retention\n\nLogs go after 30 days.\n') });
-  const r = await tg({ cwd: dir, args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' });
-  const findings = (JSON.parse(r.out) as { findings: { kind: string; file: string; message: string }[] }).findings.filter((f) => f.kind === 'unknown-type');
+  const r = await tgJson<{ findings: { kind: string; file: string; message: string }[] }>({ cwd: dir, args: ['ontology', 'check'], code: 1 });
+  const findings = r.findings.filter((f) => f.kind === 'unknown-type');
   expect(findings.map((f) => `${f.file}: ${f.message}`)).toEqual([
     "lat.md/constraints.md: type 'Constriant' is not in the ontology; did you mean 'Constraint'?",
     "Types/code-types.md: Edge type 'motivated_by': `to` names 'Decison', which is not a declared type",
   ]);
-  expect(r.code).toBe(1);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology listing#Type aliases listed and resolved]] {since: "0.33.0", level: unit}
@@ -417,7 +404,7 @@ it('reports a doc typed with an undeclared type and an endpoint that names one',
 it('lists type aliases and checks and queries docs typed with an alias as the primary type', async () => {
   const ontology = ONTOLOGY['Types/code-types.md'].replace('  Decision:\n', '  Decision:\n    aliases: [ADR, Choice]\n');
   const dir = folder({ ...DOCS, 'Types/code-types.md': ontology, 'lat.md/decisions.md': doc('ADR', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivated_by:: [[constraints#GDPR]] {weight: primary}\n') });
-  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { types: { type: string; aliases: string[] }[] };
+  const json = await tgJson<{ types: { type: string; aliases: string[] }[] }>({ cwd: dir, args: ['ontology'] });
   expect(json.types.map((t) => [t.type, t.aliases])).toEqual([
     ['Decision', ['ADR', 'Choice']],
     ['Constraint', []],
@@ -427,8 +414,7 @@ it('lists type aliases and checks and queries docs typed with an alias as the pr
   const check = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(check.out).toContain('All typed edges agree with the ontology');
   expect(check.code).toBe(0);
-  const r = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (d:Decision)-[:motivated_by]->(c:Constraint) RETURN d.title, c.title'], merged: 'stdout+stderr' });
-  expect(rows(r.out)).toEqual([['Regional storage', 'GDPR']]);
+  expect(await rows(dir, 'MATCH (d:Decision)-[:motivated_by]->(c:Constraint) RETURN d.title, c.title')).toEqual([['Regional storage', 'GDPR']]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology as a graph#Schema graph queried]] {level: unit}
@@ -436,14 +422,12 @@ it('lists type aliases and checks and queries docs typed with an alias as the pr
 // @tg: verifies:: [[openspec:schema-graph#Querying the ontology from the CLI#Ontology alone]]
 it('queries the ontology as a graph with tg ontology cypher', async () => {
   const dir = folder({ ...ONTOLOGY, ...decisions('') });
-  const r = await tg({ cwd: dir, args: ['ontology', 'cypher', '--json', "MATCH (e:`tgs:SchemaEdgeType` {name: 'motivated_by'})-[:`tgs:edge_to`]->(t) RETURN t.name ORDER BY t.name"], merged: 'stdout+stderr' });
-  expect(r.code).toBe(0);
-  expect(rows(r.out)).toEqual([['Concept'], ['Constraint'], ['Decision']]);
+  expect((await tgJson({ cwd: dir, args: ['ontology', 'cypher', "MATCH (e:`tgs:SchemaEdgeType` {name: 'motivated_by'})-[:`tgs:edge_to`]->(t) RETURN t.name ORDER BY t.name"] })).rows).toEqual([['Concept'], ['Constraint'], ['Decision']]);
   const text = await tg({ cwd: dir, args: ['ontology', 'cypher', 'MATCH (:`tgs:SchemaEdgeType` {name: "motivated_by"})-[:`tgs:has_property`]->(p) RETURN p.name, p.values ORDER BY p.name'], merged: 'stdout+stderr' });
   expect(text.out).toContain('weight | ["primary","secondary"]');
   expect(text.out).toContain('2 rows');
   // Docs are not in the ontology graph.
-  expect(rows((await tg({ cwd: dir, args: ['ontology', 'cypher', '--json', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' })).out)).toEqual([[0]]);
+  expect((await tgJson({ cwd: dir, args: ['ontology', 'cypher', 'MATCH (s:Section) RETURN count(s)'] })).rows).toEqual([[0]]);
   const bad = await tg({ cwd: dir, args: ['ontology', 'cypher', 'MATCH (n RETURN n'], merged: 'stdout+stderr' });
   expect(bad.code).toBe(2);
 });
@@ -454,14 +438,11 @@ it('queries the ontology as a graph with tg ontology cypher', async () => {
 it('joins the ontology with the docs in tg cypher --ontology', async () => {
   const dir = folder({ ...ONTOLOGY, ...decisions('- motivated_by:: [[constraints#GDPR]]\n') });
   const q = "MATCH (s:Section)-[:`tgs:instance_of`]->(t:`tgs:SchemaType` {declared: true}) RETURN t.name, count(s) ORDER BY t.name";
-  const r = await tg({ cwd: dir, args: ['cypher', '--json', '--ontology', q], merged: 'stdout+stderr' });
-  expect(r.code).toBe(0);
-  expect(rows(r.out)).toEqual([['Concept', 1], ['Constraint', 1], ['Decision', 1]]);
+  expect(await rows(dir, q, '--ontology')).toEqual([['Concept', 1], ['Constraint', 1], ['Decision', 1]]);
   // The edge a section wrote, checked against the edge type's declared ends.
-  const fit = await tg({ cwd: dir, args: ['cypher', '--json', '--ontology', "MATCH (a)-[r:motivated_by]->(b), (a)-[:`tgs:instance_of`]->(ta), (e:`tgs:SchemaEdgeType` {name: 'motivated_by'})-[:`tgs:edge_from`]->(ta) RETURN a.title, b.title, ta.name"], merged: 'stdout+stderr' });
-  expect(rows(fit.out)).toEqual([['Regional storage', 'GDPR', 'Decision']]);
+  expect(await rows(dir, "MATCH (a)-[r:motivated_by]->(b), (a)-[:`tgs:instance_of`]->(ta), (e:`tgs:SchemaEdgeType` {name: 'motivated_by'})-[:`tgs:edge_from`]->(ta) RETURN a.title, b.title, ta.name", '--ontology')).toEqual([['Regional storage', 'GDPR', 'Decision']]);
   // Without the flag the schema graph is not there.
-  expect(rows((await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (t:`tgs:SchemaType`) RETURN count(t)'], merged: 'stdout+stderr' })).out)).toEqual([[0]]);
+  expect(await rows(dir, 'MATCH (t:`tgs:SchemaType`) RETURN count(t)')).toEqual([[0]]);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology as a graph#Query without schema notes]] {level: unit}
@@ -473,8 +454,7 @@ it('runs tg ontology cypher without schema notes as tg cypher does', async () =>
   const r = await tg({ cwd: dir, args: ['ontology', 'cypher', '--json', q] });
   expect([r.code, r.out, r.err]).toEqual([2, '', `${NO_ONTOLOGY}\n`]);
   expect((await tg({ cwd: dir, args: ['cypher', q] })).err).toBe(r.err);
-  const ignored = await tg({ cwd: dir, args: ['ontology', 'cypher', '--ignore', 'missing-ontology', '--json', q] });
-  expect([ignored.code, rows(ignored.out)]).toEqual([0, [['CodeFile'], ['CodeSymbol'], ['Element'], ['Section']]]);
+  expect((await tgJson({ cwd: dir, args: ['ontology', 'cypher', '--ignore', 'missing-ontology', q] })).rows).toEqual([['CodeFile'], ['CodeSymbol'], ['Element'], ['Section']]);
   // --json takes a layout, as on every other command.
   const pretty = await tg({ cwd: dir, args: ['ontology', 'cypher', '--ignore', 'missing-ontology', '--json=pretty', q], merged: 'stdout+stderr' });
   expect(pretty.out).toContain('\n  "columns"');

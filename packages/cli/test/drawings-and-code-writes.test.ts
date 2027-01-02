@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => read(ONTOLOGY, name).replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
@@ -109,10 +109,8 @@ describe('link from a code symbol', () => {
   it('previews, then writes the comment under the doc comment with its indentation', async () => {
     const dir = project();
     const args = ['link', 'src/server.ts#App#listen', 'implements', 'reqs#Token expiry'];
-    const dry = await tg({ cwd: dir, args: [...args, '--json'] });
-    expect(dry.code).toBe(0);
+    const r = await tgJson({ cwd: dir, args });
     expect(read(dir, 'src/server.ts')).toBe(SERVER);
-    const r = JSON.parse(dry.out);
     expect(r.files[0].path).toBe('src/server.ts');
     expect(r.added).toMatchObject([{ type: 'implements', source: 'src/server.ts#App#listen' }]);
     expect((await tg({ cwd: dir, args: [...args, '--write', '--base', r.files[0].base] })).code).toBe(0);

@@ -8,7 +8,7 @@ import { servedRole, type RoleScope } from '../src/role-scope.mjs';
 import { TG } from './support/annotations.js';
 import { folder, write } from './support/folder.js';
 import { connectClient } from './support/mcp.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -163,7 +163,7 @@ describe('commands behind a role', () => {
     const shown = { marker: { hidden: true, id: markerOf('reviewer', HIDDEN), type: 'Decision' }, title: { hidden: true, id: markerOf('reviewer', HIDDEN), type: 'Decision', title: 'Zebratitle tokens' }, silent: null };
     for (const [outside, end] of Object.entries(shown)) {
       const root = project(role({ outside }), { 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']!}\nSee [[decisions#Zebragone]].\n` });
-      const section = async (id: string) => JSON.parse((await tg({ cwd: root, args: ['section', '--json', id] }, { role: servedRole(root, 'reviewer') })).out);
+      const section = async (id: string) => tgJson({ cwd: root, args: ['section', id] }, { role: servedRole(root, 'reviewer') });
       const limit = await section(LIMIT);
       const ends = end ? [end] : [];
       expect(limit.outgoingLinks, outside).toEqual([...ends, { id: 'openspec:auth#Login', file: 'openspec/specs/auth/spec.md', line: 5 }]);
@@ -181,8 +181,8 @@ describe('commands behind a role', () => {
         'book/plan.mdx': '---\ntype: Idea\n---\n# Zebraplan\n\nexport const Budget = "zebratext";\n',
         'lat.md/more.md': '---\ntype: Constraint\n---\n# More\n\nRules.\n\n## Money\n\nSee [[book/plan.mdx#Budget]].\n',
       });
-      const r = await tg({ cwd: root, args: ['section', '--json', 'more#Money'] }, { role: servedRole(root, 'reviewer') });
-      expect(JSON.parse(r.out).outgoingLinks, outside).toEqual(outside === 'silent' ? [] : [{ hidden: true, id: markerOf('reviewer', 'book/plan.mdx'), type: 'Idea' }]);
+      const r = await tgJson({ cwd: root, args: ['section', 'more#Money'] }, { role: servedRole(root, 'reviewer') });
+      expect(r.outgoingLinks, outside).toEqual(outside === 'silent' ? [] : [{ hidden: true, id: markerOf('reviewer', 'book/plan.mdx'), type: 'Idea' }]);
     }
   });
 

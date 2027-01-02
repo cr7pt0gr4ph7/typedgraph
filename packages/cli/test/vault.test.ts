@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 function vault(): string {
   return folder({
@@ -53,8 +53,7 @@ it('writes a project that tg check and lat check both accept', async () => {
 // @lat: [[tests/tg-vault#Loss report#Report shown]]
 // @tg: verifies:: [[openspec:lat-vault-integration#Loss report#Report shown]]
 it('reports each dropped construct by kind', async () => {
-  const r = await tg({ cwd: vault(), args: ['export', folder(), '--json'] });
-  const json = JSON.parse(r.out) as { report: { kind: string; count: number }[] };
+  const json = await tgJson<{ report: { kind: string; count: number }[] }>({ cwd: vault(), args: ['export', folder()] });
   const count = (k: string) => json.report.find((e) => e.kind === k)?.count ?? 0;
   expect(count('typed-edge')).toBe(2);
   expect(count('edge-properties')).toBe(1);

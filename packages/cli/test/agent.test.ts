@@ -7,7 +7,7 @@ import '../src/commands/index.mjs';
 import { folder, read } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 function project(): string {
   return folder({
@@ -275,9 +275,8 @@ it('the stop hook counts only the project folder of a monorepo, docs as docs', a
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Cursor init]]
 it('writes Cursor rules and skills and no Cursor hook configuration', async () => {
   const dir = project();
-  const r = await tg({ cwd: dir, args: ['init', '--agent', 'cursor', '--write', '--json'] });
-  expect(r.code).toBe(0);
-  const paths = (JSON.parse(r.out) as { changes: { path: string }[] }).changes.map((c) => c.path);
+  const r = await tgJson<{ changes: { path: string }[] }>({ cwd: dir, args: ['init', '--agent', 'cursor', '--write'] });
+  const paths = r.changes.map((c) => c.path);
   expect(paths).toContain('.cursor/rules/tg.mdc');
   expect(paths.filter((p) => p.startsWith('.cursor/') && !p.startsWith('.cursor/skills/'))).toEqual(['.cursor/rules/tg.mdc']);
   expect(paths).toContain('.cursor/skills/tg-trace/SKILL.md');
@@ -466,8 +465,8 @@ it('leaves OpenSpec files alone with --no-openspec', async () => {
 it('writes only skills and OpenSpec patches with --skills-only', async () => {
   const dir = withOpenspec();
   writeFileSync(join(dir, 'CLAUDE.md'), '%% lat:begin %%\nlat block\n%% lat:end %%\n');
-  const r = await tg({ cwd: dir, args: ['init', '--skills-only', '--write', '--json'] });
-  const paths = (JSON.parse(r.out) as { changes: { path: string }[] }).changes.map((c) => c.path);
+  const r = await tgJson<{ changes: { path: string }[] }>({ cwd: dir, args: ['init', '--skills-only', '--write'] });
+  const paths = r.changes.map((c) => c.path);
   expect(paths.length).toBe(10);
   expect(paths.every((p) => p.startsWith('.claude/skills/') || p.startsWith('.claude/commands/'))).toBe(true);
   expect(read(dir, 'CLAUDE.md')).toBe('%% lat:begin %%\nlat block\n%% lat:end %%\n');
@@ -500,8 +499,7 @@ it('installs the ontology note, schema in Types/ and templates, and the project 
   const checked = await tg({ cwd: dir, args: ['check'] });
   expect(checked.err + checked.out).not.toContain('broken');
   expect(checked.code).toBe(0);
-  const exported = await tg({ cwd: dir, args: ['ontology', 'export', 'shapes.ttl', '--json'] });
-  const report = JSON.parse(exported.out) as { types: number; edgeTypes: number; diagnostics: unknown[] };
+  const report = await tgJson<{ types: number; edgeTypes: number; diagnostics: unknown[] }>({ cwd: dir, args: ['ontology', 'export', 'shapes.ttl'] });
   // Ten edge types of the code ontology and three of the shared core it uses.
   expect(report).toMatchObject({ types: 6, edgeTypes: 13, diagnostics: [] });
 });

@@ -15,13 +15,10 @@ import { TG } from './support/annotations.js';
 import { folder, read, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 async function contextJson(cwd: string, ...args: string[]): Promise<Context> {
-  const r = await tg({ cwd, args: ['context', '--format', 'json', ...args] });
-  expect(r.err).toBe('');
-  expect(r.code).toBe(0);
-  return contextSchema.parse(JSON.parse(r.out));
+  return contextSchema.parse(await tgJson({ cwd, args: ['context', ...args] }));
 }
 
 const DECISIONS = `---

@@ -7,7 +7,7 @@ import { createFormatter, EMPTY_STYLE_OPTIONS, resolveStyleOption, type StyleKey
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const SGR = /\x1b\[[0-9;]*m/;
 
@@ -82,7 +82,7 @@ it('colors locations, edge, type and property names, values and the count of ont
   expect(r.out).toContain(`'${F.edgeTypeRef('constrains')}' property '${F.propertyName('strength')}' is ${F.propertyValue('medium')}; allowed: ${F.propertyValue('must')}, ${F.propertyValue('should')}`);
   expect(r.out).toContain(`${F.error('4 findings.')} ${F.instructions('Run tg ontology to see the declared types and edges.')}`);
   // JSON keeps its shape: plain messages, no styled parts.
-  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' }, { env: FORCED })).out) as { findings: Record<string, unknown>[] };
+  const json = await tgJson<{ findings: Record<string, unknown>[] }>({ cwd: dir, args: ['ontology', 'check'], code: 1 }, { env: FORCED });
   expect(json.findings.every((f) => !('messageParts' in f) && typeof f.message === 'string')).toBe(true);
 });
 
@@ -119,7 +119,7 @@ it('colors severities, codes, the names in messages and the summary of validate'
   expect(r.out).toContain(`Type '${F.nodeTypeRef('Robot')}': \`is\` names '${F.nodeTypeRef('Machine')}', which is not a declared type; ignored`);
   expect(r.out).toContain(F.error('2 errors and 4 warnings in 5 notes.'));
   // JSON keeps its shape: plain messages, no styled parts.
-  const json = JSON.parse((await tg({ cwd: dir, args: ['validate', '--json'], merged: 'stdout+stderr' }, { env: FORCED })).out) as { findings: Record<string, unknown>[] };
+  const json = await tgJson<{ findings: Record<string, unknown>[] }>({ cwd: dir, args: ['validate'], code: 1 }, { env: FORCED });
   expect(json.findings.every((f) => !('messageParts' in f) && typeof f.message === 'string')).toBe(true);
 });
 

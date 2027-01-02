@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -35,8 +35,6 @@ const BOOK: Record<string, string> = {
   'manuscript/drafts/old.md': '---\ntype: Chapter\nstatus: dropped\n---\n# Old\n',
   'resources/ideas/Specs first.md': '---\ntype: Idea\n---\nA spec outlives the code.\n',
 };
-
-const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Typed note with properties]] {level: integration}
 // @lat: [[tests/markdown-notes#Typed note with properties]]

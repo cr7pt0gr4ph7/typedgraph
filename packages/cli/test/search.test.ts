@@ -6,7 +6,7 @@ import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { minSimilarity } from '../src/embed.mjs';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 function project(): string {
   return folder({
@@ -54,8 +54,8 @@ it('searches lexically with no configuration and no network', async () => {
 // @lat: [[tests/tg-search#Lexical default#Title outranks body]]
 // @tg: verifies:: [[openspec:tg-search#Lexical default#Title outranks body]]
 it('ranks the section titled with the query above one that only mentions it', async () => {
-  const r = await tg({ cwd: project(), args: ['search', 'edge syntax', '--json'] });
-  const ids = (JSON.parse(r.out) as { hits: { id: string }[] }).hits.map((h) => h.id);
+  const r = await tgJson<{ hits: { id: string }[] }>({ cwd: project(), args: ['search', 'edge syntax'] });
+  const ids = r.hits.map((h) => h.id);
   expect(ids[0]).toBe('lat.md/syntax#Edge Syntax');
   expect(ids).toContain('lat.md/notes#Notes#Misc');
 });
@@ -66,10 +66,9 @@ it('ranks the section titled with the query above one that only mentions it', as
 it('fuses lexical and vector ranks when a provider is configured', async () => {
   const dir = project();
   const f = fakeFetch();
-  const lexicalOnly = await tg({ cwd: dir, args: ['search', 'login', '--json'] });
-  expect((JSON.parse(lexicalOnly.out) as { hits: unknown[] }).hits).toHaveLength(0);
-  const r = await tg({ cwd: dir, args: ['search', 'login', '--json'] }, { env: { TG_EMBED_PROVIDER: 'ollama' }, fetch: f.impl });
-  const j = JSON.parse(r.out) as { mode: string; hits: { id: string }[] };
+  const lexicalOnly = await tgJson<{ hits: unknown[] }>({ cwd: dir, args: ['search', 'login'], code: 1 });
+  expect(lexicalOnly.hits).toHaveLength(0);
+  const j = await tgJson<{ mode: string; hits: { id: string }[] }>({ cwd: dir, args: ['search', 'login'] }, { env: { TG_EMBED_PROVIDER: 'ollama' }, fetch: f.impl });
   expect(j.mode).toBe('hybrid');
   expect(j.hits[0]!.id).toBe('lat.md/access#Access');
   expect(f.calls.some((c) => c.url.endsWith('/api/embed'))).toBe(true);
@@ -91,8 +90,8 @@ it('falls back to lexical results with a notice when the provider fails', async 
 // @tg: verifies:: [[openspec:tg-search#Key variable aliases#Alias honored]]
 it('uses LAT_LLM_KEY as the provider key', async () => {
   const f = fakeFetch();
-  const r = await tg({ cwd: project(), args: ['search', 'login', '--json'] }, { env: { LAT_LLM_KEY: 'sk-test-123' }, fetch: f.impl });
-  expect((JSON.parse(r.out) as { mode: string }).mode).toBe('hybrid');
+  const r = await tgJson<{ mode: string }>({ cwd: project(), args: ['search', 'login'] }, { env: { LAT_LLM_KEY: 'sk-test-123' }, fetch: f.impl });
+  expect(r.mode).toBe('hybrid');
   expect(f.calls[0]!.url).toBe('https://api.openai.com/v1/embeddings');
   expect(f.calls[0]!.headers.authorization).toBe('Bearer sk-test-123');
 });
@@ -224,7 +223,7 @@ it('puts exact identifier hits first in the prompt hook', async () => {
 // @tg: verifies:: [[openspec:tg-search#Search output#JSON output]]
 it('reports tier, per-list ranks and similarity in JSON output', async () => {
   const dir = project();
-  const lexical = JSON.parse((await tg({ cwd: dir, args: ['search', 'edge syntax', '--json', '--lexical'] })).out) as { mode: string; hits: (Hit & { file: string; startLine: number; endLine: number; score: number })[] };
+  const lexical = await tgJson<{ mode: string; hits: (Hit & { file: string; startLine: number; endLine: number; score: number })[] }>({ cwd: dir, args: ['search', 'edge syntax', '--lexical'] });
   expect(lexical.mode).toBe('lexical');
   expect(lexical.hits.length).toBeLessThanOrEqual(5);
   expect(lexical.hits.map((h) => h.ranks.lexical)).toEqual(lexical.hits.map((_, i) => i + 1));
@@ -275,8 +274,8 @@ it('returns nothing when no list has a hit', async () => {
     const { input } = JSON.parse(String(init?.body)) as { input: string[] };
     return new Response(JSON.stringify({ embeddings: input.map((t) => (t === 'zxqv flurb' ? [1, 0] : [0.1, 1])) }), { status: 200 });
   }) as typeof fetch;
-  const r = await tg({ cwd: project(), args: ['search', 'zxqv flurb', '--json'] }, { env: OLLAMA, fetch: impl });
-  expect(JSON.parse(r.out)).toMatchObject({ mode: 'hybrid', hits: [] });
+  const r = await tgJson({ cwd: project(), args: ['search', 'zxqv flurb'], code: 1 }, { env: OLLAMA, fetch: impl });
+  expect(r).toMatchObject({ mode: 'hybrid', hits: [] });
 });
 
 // @tg: verifies:: [[tests/tg-search#Similarity floor#Override]] {since: "2026-12-26", level: unit}

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { LAT, TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg, tgJson } from './support/tg.js';
 
 function project(files: Record<string, string>): string {
   return folder({ 'lat.md/lat.md': '# Project\n\nDocs for the book.\n', 'Types/code-types.md': '---\nschemas:\n  Decision: {}\n---\n# Code types\n\nThe ontology the graph commands read.\n', ...files });
@@ -76,7 +76,7 @@ it('warns about edge syntax that renders and about conflicting properties', asyn
   expect(r.code).toBe(0);
   expect(r.out).toContain('warning book/ch.adoc:7: Edge syntax outside a comment renders as a description list');
   expect(r.out).toContain("Property 'status' is set by the leading block");
-  const json = JSON.parse((await tg({ cwd: dir, args: ['--json', 'check'] })).out) as { warnings: { code: string }[] };
+  const json = await tgJson<{ warnings: { code: string }[] }>({ cwd: dir, args: ['check'] });
   expect(json.warnings.map((w) => w.code).sort()).toEqual(['adoc-meta-conflict', 'adoc-visible-edge']);
 });
 
@@ -150,10 +150,10 @@ it('puts AsciiDoc notes in the graph, with includes ending at the code node', as
     ...BOOK,
     'book/ch05.adoc': '= Five\n\ninclude::ch04.adoc[]\n\ninclude::../src/graph.ts[tags=upsert]\n',
   });
-  const nodes = JSON.parse((await tg({ cwd: dir, args: ['--json', 'cypher', 'MATCH (c:Chapter)-[r:defines]->(m) RETURN c.title, m.title, r.section'] })).out) as { rows: unknown[][] };
-  expect(nodes.rows).toEqual([['Metagraphs', 'Metagraph', 'book/ch03.adoc#Definition']]);
-  const inc = JSON.parse((await tg({ cwd: dir, args: ['--json', 'cypher', 'MATCH (b {title: "Five"})-[r:includes]->(t) RETURN t.title, labels(t), r.order, r.tags'] })).out) as { rows: unknown[][] };
-  expect(inc.rows).toEqual([
+  const nodes = await rows(dir, 'MATCH (c:Chapter)-[r:defines]->(m) RETURN c.title, m.title, r.section');
+  expect(nodes).toEqual([['Metagraphs', 'Metagraph', 'book/ch03.adoc#Definition']]);
+  const inc = await rows(dir, 'MATCH (b {title: "Five"})-[r:includes]->(t) RETURN t.title, labels(t), r.order, r.tags');
+  expect(inc).toEqual([
     ['Reification', [], 1, null],
     ['graph.ts', ['CodeFile'], 2, 'upsert'],
   ]);

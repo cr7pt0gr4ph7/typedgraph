@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg } from './support/tg.js';
 
 const BASE: Record<string, string> = {
   'lat.md/lat.md': '# Project\n\nDocs.\n\n- [[decisions]] — decisions\n',
@@ -16,7 +16,6 @@ function project(files: Record<string, string>): string {
   return folder({ ...BASE, ...files });
 }
 
-const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 const decisions = (body: string) => ({ 'lat.md/decisions.md': `---\ntype: Decision\n---\n# Decisions\n\nIndex.\n\n${body}` });
 
 // @tg: verifies:: [[openspec:edge-parsing#Edges in tg comments#Hidden edge in an element]] {level: integration}

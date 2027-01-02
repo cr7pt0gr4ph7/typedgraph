@@ -5,7 +5,7 @@ import '../src/commands/index.mjs';
 import { LAT, TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 /** A committed lat.md project. */
 function latProject(files: Record<string, string>, committed = true): string {
@@ -19,13 +19,13 @@ function latProject(files: Record<string, string>, committed = true): string {
   return dir;
 }
 
-const plan = async (dir: string, ...extra: string[]) =>
-  JSON.parse((await tg({ cwd: dir, args: ['migrate', '--dry-run', '--json', '--no-setup', ...extra], merged: 'stdout+stderr' })).out) as {
+const plan = (dir: string, ...extra: string[]) =>
+  tgJson<{
     typed: { file: string; type: string }[];
     edges: { type: string; target: string; props: Record<string, string> }[];
     upgraded: { file: string; type: string }[];
     unresolved: { file: string; line: number; section: string; target: string; reason: string; candidates: string[]; text: string }[];
-  };
+  }>({ cwd: dir, args: ['migrate', '--dry-run', '--no-setup', ...extra] });
 
 const BASE = {
   'lat.md/constraints.md': '# Constraints\n\nRules we did not choose.\n\n## Session limit\n\nEvery session MUST end after 15 minutes, see [[requirements#Token expiry]].\n',

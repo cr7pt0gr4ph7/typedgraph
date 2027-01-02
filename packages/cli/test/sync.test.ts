@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const VAULT = {
   'Types/Edges.md': '---\nedgeTypes:\n  worksAt: {inverseEdge: hasEmployee}\n---\n',
@@ -34,8 +34,7 @@ it('takes the placement and the two sources of truth at run time', async () => {
   utimesSync(join(dir, 'Ada.md'), 1000, 1000);
   utimesSync(join(dir, 'Bob.md'), 1000, 1000);
   utimesSync(join(dir, 'Acme.md'), 2000, 2000);
-  const r = await tg({ cwd: dir, args: ['--json', 'sync', '--property-winner', 'last-edited', '--deletion-winner', 'last-edited', '--placement', 'frontmatter'] });
-  const actions = (JSON.parse(r.out) as { actions: { kind: string; path: string }[] }).actions;
+  const { actions } = await tgJson<{ actions: { kind: string; path: string }[] }>({ cwd: dir, args: ['sync', '--property-winner', 'last-edited', '--deletion-winner', 'last-edited', '--placement', 'frontmatter'], code: 1 });
   expect(actions.map((a) => [a.kind, a.path]).sort()).toEqual([
     ['add', 'Bob.md'],
     ['update', 'Ada.md'],
@@ -76,7 +75,7 @@ it('takes placement, heading and both sources of truth from the config unless a 
   const config = { sync: { inverseEdges: { heading: 'Links', deletionWinner: 'declared' } } };
   const dir = folder({ ...VAULT, 'Acme.md': '- hasEmployee:: [[Bob]]\n', 'Bob.md': '', '.tg/config.json': JSON.stringify(config) });
   // The config's deletion winner removes Bob's lone end; --deletion-winner keep completes it instead.
-  const kinds = async (...a: string[]) => (JSON.parse((await tg({ cwd: dir, args: ['--json', 'inverses', ...a] })).out) as { actions: { kind: string; path: string }[] }).actions.map((x) => [x.kind, x.path]).sort();
+  const kinds = async (...a: string[]) => (await tgJson<{ actions: { kind: string; path: string }[] }>({ cwd: dir, args: ['inverses', ...a], code: 1 })).actions.map((x) => [x.kind, x.path]).sort();
   expect(await kinds()).toEqual([['add', 'Acme.md'], ['remove', 'Acme.md']]);
   expect(await kinds('--deletion-winner', 'keep')).toEqual([['add', 'Acme.md'], ['add', 'Bob.md']]);
   await tg({ cwd: dir, args: ['inverses', '--write', '--deletion-winner', 'keep'] });

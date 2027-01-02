@@ -7,7 +7,7 @@ import { claudeSlug } from '../src/sessions-cache.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { latCheck } from './support/lat.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
 
@@ -75,9 +75,7 @@ describe('evidence blocks', () => {
   // @lat: [[tests/tg-sessions#Uncached anchor is info]]
   it('passes tg check with info when the cited session is not cached here, and shows the quote', async () => {
     const { root, env } = await setup();
-    const r = await tg({ cwd: root, args: ['--json', 'check'] }, { env });
-    const out = JSON.parse(r.out);
-    expect(r.code).toBe(0);
+    const out = await tgJson({ cwd: root, args: ['check'] }, { env });
     expect(out.findings).toEqual([]);
     expect(out.info).toHaveLength(1);
     expect(out.info[0].message).toContain('session:claude/5f1c2a9e#t11');
@@ -86,7 +84,7 @@ describe('evidence blocks', () => {
 
   it('warns about a turn past the end of a cached session', async () => {
     const { root, env } = await setup({ cached: true, evidence: BLOCK.replace('#t11', '#t999') });
-    const out = JSON.parse((await tg({ cwd: root, args: ['--json', 'check'] }, { env })).out);
+    const out = await tgJson({ cwd: root, args: ['check'] }, { env });
     expect(out.findings).toEqual([]);
     expect(out.warnings.some((w: { message: string }) => /has \d+ turns/.test(w.message))).toBe(true);
   });
@@ -115,13 +113,13 @@ describe('evidence blocks', () => {
     const { root, env } = await setup({ cached: true });
     mkdirSync(join(root, 'src/auth'), { recursive: true });
     writeFileSync(join(root, 'src/auth/token.ts'), `// ${TG} [[decisions#Keep refresh tokens in memory]]\nexport const token = 1;\n`);
-    const without = await tg({ cwd: root, args: ['--json', 'cypher', 'MATCH (e:Episode) RETURN count(e) AS n'] }, { env });
-    expect(JSON.parse(without.out).rows).toEqual([[0]]);
+    const without = await tgJson({ cwd: root, args: ['cypher', 'MATCH (e:Episode) RETURN count(e) AS n'] }, { env });
+    expect(without.rows).toEqual([[0]]);
     const touched = await tg({ cwd: root, args: ['--json', 'cypher', '--sessions', "MATCH (e:Episode)-[:touched]->(f:CodeFile {path: 'src/auth/token.ts'}) RETURN e.prompt AS prompt"] }, { env });
     expect(touched.code).toBe(0);
     expect(touched.out).toContain('make refresh tokens rotate');
-    const ev = await tg({ cwd: root, args: ['--json', 'cypher', '--sessions', 'MATCH (d)-[r:evidenced_by]->(e:Episode)-[:episode_of]->(s:Session) RETURN r.turn AS turn, s.agent AS agent'] }, { env });
-    expect(JSON.parse(ev.out).rows).toEqual([[11, 'claude']]);
+    const ev = await tgJson({ cwd: root, args: ['cypher', '--sessions', 'MATCH (d)-[r:evidenced_by]->(e:Episode)-[:episode_of]->(s:Session) RETURN r.turn AS turn, s.agent AS agent'] }, { env });
+    expect(ev.rows).toEqual([[11, 'claude']]);
   });
 
   // @tg: verifies:: [[openspec:tg-sessions#Evidence writes#Record routes evidence]]
@@ -203,8 +201,7 @@ describe('evidence blocks', () => {
     const { root, env } = await setup();
     writeFileSync(join(root, 'lat.md/tests.md'), `---\ntype: Scenario\n---\n# Tests\n\nTest specs.\n\n## Login\n\nIt logs in.\n\n${BLOCK}\n`);
     writeFileSync(join(root, 'lat.md/lat.md'), '- [[decisions]] — Decision sections\n- [[tests]] — Scenario sections\n');
-    const ok = await tg({ cwd: root, args: ['--json', 'ontology', 'check'] }, { env });
-    const findings = JSON.parse(ok.out).findings as { message: string; file: string }[];
+    const { findings } = await tgJson<{ findings: { message: string; file: string }[] }>({ cwd: root, args: ['ontology', 'check'], code: 1 }, { env });
     expect(findings.filter((f) => f.file.endsWith('decisions.md'))).toEqual([]);
     expect(findings.some((f) => f.file.endsWith('tests.md') && /evidenced_by/.test(f.message) && /Scenario/.test(f.message))).toBe(true);
   });

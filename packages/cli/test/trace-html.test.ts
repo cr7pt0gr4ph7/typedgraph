@@ -5,7 +5,7 @@ import '../src/commands/index.mjs';
 import { TRACE_MARKER } from '../src/trace-html.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 // jsdom ships no types, and the CLI is typechecked without the DOM library.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -76,7 +76,7 @@ describe('HTML report', () => {
         if (anchor) expect(dom(site[page!]!).getElementById(anchor)).not.toBeNull();
       }
     }
-    expect(JSON.parse(site['trace.json']!)).toEqual(JSON.parse((await tg({ cwd: root, args: ['trace', '--json'] })).out));
+    expect(JSON.parse(site['trace.json']!)).toEqual(await tgJson({ cwd: root, args: ['trace'] }));
   });
 
   // @tg: verifies:: [[tests/tg-trace#HTML report#Same bytes]] {level: unit}

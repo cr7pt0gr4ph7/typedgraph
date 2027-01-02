@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 // @tg: verifies:: [[tests/shacl-interop#Schema commands]] {since: "2026-10-06", level: unit}
 // @lat: [[tests/shacl-interop#Schema commands]]
@@ -48,9 +48,8 @@ it('exports schema notes as SHACL and imports them into another vault with a rep
   expect(read(target, 'Types/Org.md')).toBe('---\nschemas:\n  Company: {}\n  Person:\n    properties:\n      email: {required: true}\n    edges: {worksAt: Company}\n---\n');
 
   writeFileSync(join(target, 'bad.ttl'), '@prefix sh: <http://www.w3.org/ns/shacl#> .\n<urn:x:S> sh:targetClass <urn:x:T> ; sh:closed true .\n');
-  const d = await tg({ cwd: target, args: ['ontology', 'import', 'bad.ttl', '--json'] });
-  expect(d.code).toBe(0);
-  expect(JSON.parse(d.out).dropped).toEqual([{ shape: 'T', construct: 'sh:closed' }]);
+  const d = await tgJson({ cwd: target, args: ['ontology', 'import', 'bad.ttl'] });
+  expect(d.dropped).toEqual([{ shape: 'T', construct: 'sh:closed' }]);
   expect((await tg({ cwd: target, args: ['ontology', 'import', 'missing.ttl'] })).code).toBe(2);
   expect((await tg({ cwd: target, args: ['ontology', 'convert', 'x'] })).code).toBe(2);
 });
@@ -69,7 +68,7 @@ it('runs tg schema and its sub-commands as tg ontology', async () => {
     const viaName = await tg({ cwd: v, args: ['ontology', ...sub, '--json'] });
     expect(viaAlias).toEqual(viaName);
   }
-  expect(JSON.parse((await tg({ cwd: v, args: ['schema', '--json'] })).out).types.map((t: { type: string }) => t.type)).toEqual(['Company', 'Person']);
+  expect((await tgJson({ cwd: v, args: ['schema'] })).types.map((t: { type: string }) => t.type)).toEqual(['Company', 'Person']);
   expect((await tg({ cwd: v, args: ['schema', 'export', 'a.ttl'] })).code).toBe(0);
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'b.ttl'] })).code).toBe(0);
   expect(read(v, 'a.ttl')).toBe(read(v, 'b.ttl'));
@@ -106,8 +105,8 @@ it('exports schema notes as OWL with a loss report', async () => {
   const ttl = read(v, 'out/ontology.ttl');
   expect(ttl).toContain('<https://example.org/people>\n    a owl:Ontology ;\n    rdfs:label "Types" ;');
   expect(ttl).toContain(':Person\n    a owl:Class ;');
-  const j = await tg({ cwd: v, args: ['ontology', 'export', 'o.ttl', '--format', 'owl', '--json'] });
-  expect(JSON.parse(j.out).losses.map((l: { code: string }) => l.code)).toEqual(['owl-closed-edges', 'owl-default']);
+  const j = await tgJson({ cwd: v, args: ['ontology', 'export', 'o.ttl', '--format', 'owl'] });
+  expect(j.losses.map((l: { code: string }) => l.code)).toEqual(['owl-closed-edges', 'owl-default']);
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'x.ttl', '--format', 'owl2'] })).code).toBe(2);
   // The ontology IRI follows the base IRI, without its trailing # or :.
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'b.ttl', '--format', 'owl', '--base', 'https://example.org/people#'] })).code).toBe(0);
@@ -147,8 +146,8 @@ it('imports an OWL ontology into schema notes with a loss report', async () => {
   expect(p.code).toBe(0);
   expect(p.out).toContain('created Types/Ontology.md (Food, Pizza)');
   expect(p.out).toContain('Loss report (1 thing TGS does not express):\n  owl-unsupported Pizza: owl:disjointWith has no TGS counterpart and is not imported\n');
-  const j = await tg({ cwd: target, args: ['ontology', 'import', 'pizza.ttl', '--format', 'owl', '--json'] });
-  expect(JSON.parse(j.out).losses).toEqual([{ code: 'owl-unsupported', subject: 'Pizza', message: 'owl:disjointWith has no TGS counterpart and is not imported' }]);
+  const j = await tgJson({ cwd: target, args: ['ontology', 'import', 'pizza.ttl', '--format', 'owl'] });
+  expect(j.losses).toEqual([{ code: 'owl-unsupported', subject: 'Pizza', message: 'owl:disjointWith has no TGS counterpart and is not imported' }]);
   expect((await tg({ cwd: target, args: ['ontology', 'import', 'pizza.ttl', '--format', 'rdfxml'] })).code).toBe(2);
 });
 

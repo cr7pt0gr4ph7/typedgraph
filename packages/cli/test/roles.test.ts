@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { markerOf } from '@typedgraph/core';
 import '../src/commands/index.mjs';
 import { folder, write } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -101,7 +101,7 @@ describe('tg role list', () => {
     expect([r.code, r.err]).toEqual([0, '']);
     expect(r.out).toMatch(/reviewer {2}Review designs\n {2}sees \d+ sections, 2 requirements, 2 scenarios; about \d+ tokens, budget 20000\n/);
     expect(r.out).toMatch(/security {2}Check limits\n {2}sees 1 section, 0 requirements, 0 scenarios; about \d+ tokens, budget 1500\n/);
-    const { roles } = JSON.parse((await tg({ cwd: root, args: ['role', 'list', '--json'] })).out);
+    const { roles } = await tgJson({ cwd: root, args: ['role', 'list'] });
     expect(roles[1]).toEqual({ name: 'security', purpose: 'Check limits', sections: 1, requirements: 0, scenarios: 0, notes: 0, tokens: expect.any(Number), budget: 1500, error: null });
   });
 
@@ -318,7 +318,7 @@ describe('roles in tg ontology check', () => {
   // @tg: verifies:: [[openspec:tg-roles#Roles checked against the ontology#Empty role]] {level: integration}
   it('reports a role that sees nothing and a broken one, which --ignore leaves out', async () => {
     const root = project({ none: { purpose: 'x', select: [`MATCH (c:Constraint {title: 'No such'}) RETURN c`] }, bad: { purpose: 'x', selct: [] } });
-    const { findings } = JSON.parse((await tg({ cwd: root, args: ['ontology', 'check', '--json'] })).out) as { findings: { kind: string; file: string; message: string }[] };
+    const { findings } = await tgJson<{ findings: { kind: string; file: string; message: string }[] }>({ cwd: root, args: ['ontology', 'check'], code: 1 });
     expect(findings.map((f) => [f.kind, f.file])).toEqual([['role-invalid', '.tg/config.json'], ['role-empty', '.tg/config.json']]);
     expect((await tg({ cwd: root, args: ['ontology', 'check'] })).code).toBe(1);
     expect((await tg({ cwd: root, args: ['ontology', 'check', '--ignore', 'role-empty,role-invalid'] })).code).toBe(0);
@@ -331,7 +331,7 @@ describe('roles in tg ontology check', () => {
   // @tg: verifies:: [[openspec:tg-roles#Roles checked against the ontology#Nothing of the type yet]] {level: integration}
   it('accepts an empty role while the project has nothing of a type it selects', async () => {
     const root = project({ early: { purpose: 'x', select: ['MATCH (c:Scenario) RETURN c'] } });
-    const roleKinds = async () => (JSON.parse((await tg({ cwd: root, args: ['ontology', 'check', '--json'] })).out) as { findings: { kind: string }[] }).findings.map((f) => f.kind).filter((k) => k.startsWith('role-'));
+    const roleKinds = async () => (await tgJson<{ findings: { kind: string }[] }>({ cwd: root, args: ['ontology', 'check'] })).findings.map((f) => f.kind).filter((k) => k.startsWith('role-'));
     write(root, { 'openspec/specs/auth/spec.md': '## Requirements\n\n### Requirement: Login\nUsers SHALL log in.\n' });
     expect(await roleKinds()).toEqual([]);
   });

@@ -8,7 +8,7 @@ import { TG } from './support/annotations.js';
 import { latCheck } from './support/lat.js';
 import { useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 // Standard input is file descriptor 0; here it is always empty.
 vi.mock('node:fs', async (original) => {
@@ -48,7 +48,7 @@ it('lists incoming references and the referencing code under a section', async (
 // @lat: [[tests/tg-check#Locate and section#Text in the JSON]]
 // @tg: verifies:: [[openspec:tg-check#Locate and section#Text in the JSON]] {level: integration}
 it('section --json holds the text of the section, as it does for a requirement', async () => {
-  const r = JSON.parse((await tg({ cwd: SEEDED, args: ['section', '--json', 'login#Checks token'] })).out) as { text: string };
+  const r = await tgJson<{ text: string }>({ cwd: SEEDED, args: ['section', 'login#Checks token'] });
   expect(r.text).toBe('## Checks token\n\nCovered by a code reference.');
 });
 
@@ -60,7 +60,7 @@ it('section lists links to requirements, elements and missing targets among its 
     'openspec/specs/auth/spec.md': '# auth\n\n## Requirements\n\n### Requirement: Login\nIt SHALL log in.\n\n#### Scenario: Good\n- **WHEN** good\n- **THEN** in\n',
     'src/a.ts': 'export function f() {}\n',
   });
-  const r = JSON.parse((await tg({ cwd: dir, args: ['section', 'notes#Cache', '--json'] })).out) as { outgoing: string[] };
+  const r = await tgJson<{ outgoing: string[] }>({ cwd: dir, args: ['section', 'notes#Cache'] });
   expect(r.outgoing).toEqual([
     '* [[openspec:auth#Login]] — It SHALL log in.',
     '* [[openspec:auth#Login#Good]] — - **WHEN** good - **THEN** in',
@@ -81,7 +81,7 @@ it('section --json lists links as objects with id, file and line', async () => {
     'src/a.ts': '// A.\nexport function f() {}\n',
   });
   const links = async (...args: string[]) => {
-    const { outgoingLinks, incomingLinks, outgoing, referencedBy } = JSON.parse((await tg({ cwd: dir, args: ['section', '--json', ...args] })).out);
+    const { outgoingLinks, incomingLinks, outgoing, referencedBy } = await tgJson({ cwd: dir, args: ['section', ...args] });
     return { outgoingLinks, incomingLinks, outgoing, referencedBy };
   };
   const r = await links('notes#Cache');
@@ -189,14 +189,13 @@ it('prints exactly one JSON document and exits 1 when nothing matches under --js
     expect(pretty.code, args.join(' ')).toBe(1);
     expect(pretty.out, args.join(' ')).toBe(`${JSON.stringify(JSON.parse(r.out), null, 2)}\n`);
   }
-  const section = JSON.parse((await tg({ cwd: SEEDED, args: ['section', 'no-such#Section', '--json'] })).out);
+  const section = await tgJson({ cwd: SEEDED, args: ['section', 'no-such#Section'], code: 1 });
   expect(section).toMatchObject({ query: 'no-such#Section', found: false });
-  const expand = JSON.parse((await tg({ cwd: SEEDED, args: ['expand', 'see [[zzzqqq]] and [[login#Checks token]]', '--json'] })).out);
+  const expand = await tgJson({ cwd: SEEDED, args: ['expand', 'see [[zzzqqq]] and [[login#Checks token]]'], code: 1 });
   expect(expand.unresolved).toEqual(['zzzqqq']);
   expect(expand.refs[0].id).toBe('lat.md/tests/login#Login#Checks token');
-  const plain = await tg({ cwd: SEEDED, args: ['expand', 'no refs here', '--json'] });
-  expect(plain.code).toBe(0);
-  expect(JSON.parse(plain.out)).toEqual({ text: 'no refs here', refs: [], unresolved: [] });
+  const plain = await tgJson({ cwd: SEEDED, args: ['expand', 'no refs here'] });
+  expect(plain).toEqual({ text: 'no refs here', refs: [], unresolved: [] });
 });
 
 // @tg: verifies:: [[tests/tg-check#Check#Uncovered test spec]] {since: "2026-10-04", level: unit}
@@ -370,8 +369,8 @@ describe('tg edges', () => {
       'lat.md/notes.md': NOTES,
       'src/a.ts': `// ${TG} implements:: [[notes#Retry]]\nexport function f() {}\n// ${TG} implements:: [[notes#^redis]]\nexport function g() {}\n`,
     });
-    const r = await tg({ cwd: dir, args: ['edges', '--json'] });
-    expect((JSON.parse(r.out) as { target: string }[]).map((e) => e.target)).toEqual(['lat.md/notes#My Notes#Retry', 'lat.md/notes#^redis']);
+    const r = await tgJson<{ target: string }[]>({ cwd: dir, args: ['edges'] });
+    expect(r.map((e) => e.target)).toEqual(['lat.md/notes#My Notes#Retry', 'lat.md/notes#^redis']);
   });
 
   // @lat: [[tests/cli-core#Edge listing#Files under a path]]
@@ -379,10 +378,10 @@ describe('tg edges', () => {
   it('takes --file as a path and matches whole file and folder names', async () => {
     const source = `// ${TG} implements:: [[notes#Retry]]\nexport function f() {}\n`;
     const dir = project({ 'lat.md/notes.md': NOTES, 'src/auth/a.ts': source, 'src/authority.ts': source });
-    const sources = async (file: string) => (JSON.parse((await tg({ cwd: dir, args: ['edges', '--json', '--file', file] })).out) as { source: string }[]).map((e) => e.source);
+    const sources = async (file: string, code = 0) => (await tgJson<{ source: string }[]>({ cwd: dir, args: ['edges', '--file', file], code })).map((e) => e.source);
     for (const file of ['src/auth', 'src/auth/', './src/auth', join(dir, 'src/auth'), 'src/auth/a.ts', 'src/auth/a.ts#f']) expect(await sources(file), file).toEqual(['src/auth/a.ts#f']);
     expect(await sources('.')).toHaveLength(2);
-    expect(await sources('src/au')).toEqual([]);
+    expect(await sources('src/au', 1)).toEqual([]);
   });
 });
 
@@ -420,7 +419,7 @@ It SHALL also rotate them.
     expect(r.code).toBe(0);
     expect(r.out).toContain('[[openspec:auth#Token refresh]] (openspec/specs/auth/spec.md:5-8)');
     for (const text of ['It SHALL also rotate them.', 'the token is expired', 'the session ends', '[[lat.md/auth#Auth#Token refresh]]', '* src/auth.ts:1']) expect(r.out).toContain(text);
-    const json = JSON.parse((await tg({ cwd: project(), args: ['section', '--json', '[[openspec:auth#token refresh]]'] })).out);
+    const json = await tgJson({ cwd: project(), args: ['section', '[[openspec:auth#token refresh]]'] });
     expect(json).toMatchObject({ id: 'openspec:auth#Token refresh', file: 'openspec/specs/auth/spec.md', startLine: 5, scenarios: [{ startLine: 10 }, { startLine: 14 }], referencedByCode: [{ file: 'src/auth.ts', line: 1 }] });
   });
 
@@ -438,7 +437,7 @@ It SHALL also rotate them.
   // @tg: verifies:: [[openspec:tg-check#Spec ids in locate and section#Locate by name]] {level: integration}
   it('locates the section first, then the requirement of the same name', async () => {
     const root = project();
-    const ids = async (...args: string[]) => (JSON.parse((await tg({ cwd: root, args: ['locate', '--json', ...args] })).out) as { id: string }[]).map((m) => m.id);
+    const ids = async (...args: string[]) => (await tgJson<{ id: string }[]>({ cwd: root, args: ['locate', ...args] })).map((m) => m.id);
     expect(await ids('Token refresh')).toEqual(['lat.md/auth#Auth#Token refresh', 'openspec:auth#Token refresh']);
     expect(await ids('openspec:auth#Token refresh')).toEqual(['openspec:auth#Token refresh']);
     expect(await ids('stolen')).toEqual(['openspec:auth#Token refresh#Stolen token']);
@@ -469,7 +468,7 @@ It SHALL also rotate them.
     expect(r.out).toContain('* src/auth.ts:1');
     expect((await tg({ cwd: root, args: ['refs', '--scope', 'md', 'openspec:auth#Token refresh'] })).out).not.toContain('src/auth.ts');
     expect((await tg({ cwd: root, args: ['refs', '--scope', 'code', 'openspec:auth#Token refresh'] })).out).not.toContain('lat.md/auth');
-    expect(JSON.parse((await tg({ cwd: root, args: ['refs', '--json', 'openspec:auth#Token refresh'] })).out)).toMatchObject({ id: 'openspec:auth#Token refresh', sections: ['lat.md/auth#Auth#Token refresh'], code: [{ file: 'src/auth.ts', line: 1, edges: ['implements'] }] });
+    expect(await tgJson({ cwd: root, args: ['refs', 'openspec:auth#Token refresh'] })).toMatchObject({ id: 'openspec:auth#Token refresh', sections: ['lat.md/auth#Auth#Token refresh'], code: [{ file: 'src/auth.ts', line: 1, edges: ['implements'] }] });
     expect((await tg({ cwd: root, args: ['refs', 'openspec:auth#Token refresh#Expired token'] })).out).toContain('No references found.');
     const near = await tg({ cwd: root, args: ['refs', 'openspec:auth#Token refrsh'] });
     expect([near.code, near.out.includes('did you mean "openspec:auth#Token refresh"?')]).toEqual([1, true]);
@@ -483,7 +482,7 @@ It SHALL also rotate them.
     expect(r.code).toBe(0);
     expect(r.out).toContain('see [[openspec:auth#Token refresh]] and [[lat.md/auth#Auth#Token refresh]]');
     expect(r.out).toContain('    * openspec/specs/auth/spec.md:5-8\n    * The system SHALL refresh tokens.\n');
-    const json = JSON.parse((await tg({ cwd: root, args: ['expand', '--json', '[[openspec:auth#Token refresh#Expired token]]'] })).out);
+    const json = await tgJson({ cwd: root, args: ['expand', '[[openspec:auth#Token refresh#Expired token]]'] });
     expect(json).toMatchObject({ refs: [{ id: 'openspec:auth#Token refresh#Expired token', location: 'openspec/specs/auth/spec.md:10-12' }], unresolved: [] });
   });
 

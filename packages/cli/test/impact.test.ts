@@ -7,13 +7,10 @@ import { TG } from './support/annotations.js';
 import { folder, read, write } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 async function impactJson(cwd: string, ...args: string[]): Promise<Impact> {
-  const r = await tg({ cwd, args: ['impact', '--json', ...args] });
-  expect(r.err).toBe('');
-  expect(r.code).toBe(0);
-  return impactSchema.parse(JSON.parse(r.out));
+  return impactSchema.parse(await tgJson({ cwd, args: ['impact', ...args] }));
 }
 
 const TOKEN_TS = `import { clock } from './clock';
@@ -340,7 +337,7 @@ describe('tg impact', () => {
       const since = await impactJson(dir, '--since', 'main');
       expect(since.units.map((u) => [u.id, u.status])).toEqual(ids.map((id) => [id, 'changed']));
       expect(since.lost).toEqual([]);
-      const review = JSON.parse((await tg({ cwd: dir, args: ['review', '--since', 'main', '--json'] })).out) as { lost: unknown[]; touched: { id: string }[] };
+      const review = await tgJson<{ lost: unknown[]; touched: { id: string }[] }>({ cwd: dir, args: ['review', '--since', 'main'] });
       expect(review.lost).toEqual([]);
       expect(review.touched.map((t) => t.id)).toEqual(['openspec:auth#Token expiry']);
       git(top, 'add', '-A');
@@ -429,8 +426,7 @@ describe('tg impact', () => {
     // @tg: verifies:: [[openspec:tg-impact#Stable JSON output#Versioned output]]
     // @lat: [[tests/tg-impact#Stable JSON output]]
     it('carries version 1 and matches the schema', async () => {
-      const r = await tg({ cwd: repo(), args: ['impact', 'src/auth/token.ts', '--json'] });
-      const json = JSON.parse(r.out) as { version: number };
+      const json = await tgJson<{ version: number }>({ cwd: repo(), args: ['impact', 'src/auth/token.ts'] });
       expect(json.version).toBe(1);
       expect(impactSchema.safeParse(json).success).toBe(true);
     });
@@ -462,8 +458,8 @@ describe('tg impact', () => {
       const dir = repo();
       const c = await mcpClient(dir);
       const r = await c.callTool({ name: 'tg_impact', arguments: { targets: ['src/auth/token.ts#Session#refresh'] } });
-      const cli = await tg({ cwd: dir, args: ['impact', '--json', 'src/auth/token.ts#Session#refresh'] });
-      expect(r.structuredContent).toEqual(JSON.parse(cli.out));
+      const cli = await tgJson({ cwd: dir, args: ['impact', 'src/auth/token.ts#Session#refresh'] });
+      expect(r.structuredContent).toEqual(cli);
       await c.close();
     });
   });

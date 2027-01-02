@@ -6,7 +6,7 @@ import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from '../src/
 import { forSchema } from '../src/commands/init.mjs';
 import { forTemplates } from '../src/commands/gen.mjs';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const SCHEMA = `---
 schemas:
@@ -85,7 +85,7 @@ describe('commands that read the schema', () => {
     expect(JSON.parse(ontology.out).types.map((t: { type: string }) => t.type)).toEqual(['Decision', 'Constraint', 'Concept']);
     // The schema declares the <term> element as a Concept node, so only the right folder finds it.
     const query = 'MATCH (c:Concept) RETURN count(c) AS n';
-    const count = async (...flags: string[]) => JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', ...flags, query] })).out).rows;
+    const count = async (...flags: string[]) => (await tgJson({ cwd: dir, args: ['cypher', ...flags, query] })).rows;
     expect(await count()).toEqual([[1]]);
     expect(await count('--schema-folder', 'Ontology')).toEqual([[1]]);
     expect((await tg({ cwd: dir, args: ['cypher', '--json', '--schema-folder', 'Nothing', query] })).code).toBe(2);
@@ -96,12 +96,11 @@ describe('commands that read the schema', () => {
     expect((await tg({ cwd: broken, args: ['validate', '--schema-only'] })).code).toBe(1);
     expect((await tg({ cwd: broken, args: ['validate', '--schema-only', '--schema-folder', 'Ontology'] })).code).toBe(1);
     expect((await tg({ cwd: broken, args: ['validate', '--schema-only', '--schema-folder', 'Types', '--ignore', 'missing-ontology'] })).code).toBe(0);
-    const exported = await tg({ cwd: dir, args: ['ontology', 'export', join(dir, 'out.ttl'), '--json'] });
-    expect(JSON.parse(exported.out)).toMatchObject({ types: 3, edgeTypes: 1 });
+    const exported = await tgJson({ cwd: dir, args: ['ontology', 'export', join(dir, 'out.ttl')] });
+    expect(exported).toMatchObject({ types: 3, edgeTypes: 1 });
     expect((await tg({ cwd: dir, args: ['ontology', 'export', join(dir, 'empty.ttl'), '--schema-folder', 'Nothing', '--json'] })).code).toBe(2);
-    const migrated = await tg({ cwd: dir, args: ['migrate', '--dry-run', '--json', '--no-setup', '--no-since', '--force'] });
-    expect(migrated.code).toBe(0);
-    expect(JSON.parse(migrated.out).edges).toEqual([expect.objectContaining({ type: 'motivated_by' })]);
+    const migrated = await tgJson({ cwd: dir, args: ['migrate', '--dry-run', '--no-setup', '--no-since', '--force'] });
+    expect(migrated.edges).toEqual([expect.objectContaining({ type: 'motivated_by' })]);
   });
 
   // @tg: verifies:: [[tests/cli-core#Schema folder#Bad flag value]] {level: integration}
@@ -139,8 +138,8 @@ describe('init and upgrade', () => {
 
     // The recorded folder carries over: a second init and an upgrade change nothing and never create Types/.
     expect((await tg({ cwd: dir, args: ['init', '--yes', '--agent', 'claude', '--spec', 'adr', '--roles', 'none', '--no-update-check'] })).out).toContain('already set up');
-    const up = await tg({ cwd: dir, args: ['upgrade', '--yes', '--json', '--no-update-check'] });
-    expect(JSON.parse(up.out)).toMatchObject({ changes: [], setup: { schemaFolder: 'Ontology/' } });
+    const up = await tgJson({ cwd: dir, args: ['upgrade', '--yes', '--no-update-check'] });
+    expect(up).toMatchObject({ changes: [], setup: { schemaFolder: 'Ontology/' } });
     expect(existsSync(join(dir, 'Types'))).toBe(false);
   });
 
@@ -168,13 +167,13 @@ describe('init and upgrade', () => {
     await tg({ cwd: dir, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--schema-folder', 'Ontology', '--no-update-check'] });
     // An older core is replaced in the folder it lives in.
     writeFileSync(join(dir, 'Ontology/core-types.md'), '---\nedgeTypes: {}\n---\n# Core\n\nOld.\n');
-    const up = await tg({ cwd: dir, args: ['upgrade', '--yes', '--json', '--no-update-check'] });
-    expect(JSON.parse(up.out).changes).toEqual([{ path: 'Ontology/core-types.md', created: false }]);
+    const up = await tgJson({ cwd: dir, args: ['upgrade', '--yes', '--no-update-check'] });
+    expect(up.changes).toEqual([{ path: 'Ontology/core-types.md', created: false }]);
 
     const moved = folder({});
     await tg({ cwd: moved, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--no-update-check'] });
-    const r = await tg({ cwd: moved, args: ['upgrade', '--yes', '--json', '--schema-folder', 'Ontology', '--no-update-check'] });
-    const paths = JSON.parse(r.out).changes.map((c: { path: string }) => c.path);
+    const r = await tgJson({ cwd: moved, args: ['upgrade', '--yes', '--schema-folder', 'Ontology', '--no-update-check'] });
+    const paths = r.changes.map((c: { path: string }) => c.path);
     expect(paths).toContain('.tg/config.json');
     expect(paths).toContain('Ontology/core-types.md');
     // The project's own code ontology is never created by an upgrade; it stays where the project keeps it.
@@ -234,8 +233,8 @@ describe('templates folder', () => {
 
     // The recorded folder carries over: a second init and an upgrade change nothing and never create Templates/.
     expect((await tg({ cwd: dir, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--no-update-check'] })).out).toContain('already set up');
-    const up = await tg({ cwd: dir, args: ['upgrade', '--yes', '--json', '--no-update-check'] });
-    expect(JSON.parse(up.out)).toMatchObject({ changes: [], setup: { templatesFolder: 'Blueprints/' } });
+    const up = await tgJson({ cwd: dir, args: ['upgrade', '--yes', '--no-update-check'] });
+    expect(up).toMatchObject({ changes: [], setup: { templatesFolder: 'Blueprints/' } });
     expect(existsSync(join(dir, 'Templates'))).toBe(false);
 
     // Without the flag, or with the default folder, no config is written.

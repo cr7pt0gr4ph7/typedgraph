@@ -5,7 +5,7 @@ import { Project } from '../src/project.mjs';
 import { TG } from './support/annotations.js';
 import { folder, write } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 function project(config: object, files: Record<string, string>): string {
   return folder({ 'lat.md/lat.md': '# Project\n\nDocs.\n', '.tg/config.json': JSON.stringify(config), ...files });
@@ -72,7 +72,7 @@ it('reports lost coverage only for code files', async () => {
     initRepo(dir);
     commit(dir, 'base');
     write(dir, { 'docs/setup.mdx': 'export function f() {}\n' });
-    const impact = JSON.parse((await tg({ cwd: dir, args: ['impact', '--since', 'HEAD', '--json'], merged: 'stdout+stderr' })).out) as { lost: { file: string }[] };
+    const impact = await tgJson<{ lost: { file: string }[] }>({ cwd: dir, args: ['impact', '--since', 'HEAD'] });
     expect(impact.lost.map((l) => l.file)).toEqual(lost ? ['docs/setup.mdx'] : []);
   }
 });

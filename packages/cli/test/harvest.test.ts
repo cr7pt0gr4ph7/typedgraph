@@ -7,7 +7,7 @@ import type { Harvest } from '../src/harvest.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { read, removeAfterTests } from './support/folder.js';
 import { mcpClient } from './support/mcp.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 async function setup(config: object = {}) {
   const p = await setupHarvestProject(config);
@@ -15,12 +15,7 @@ async function setup(config: object = {}) {
   return p;
 }
 
-async function harvestJson(root: string, env: Record<string, string>, ...args: string[]): Promise<Harvest> {
-  const r = await tg({ cwd: root, args: ['harvest', '--format', 'json', '--since', '2026-01-01', ...args] }, { env });
-  expect(r.err).toBe('');
-  expect(r.code).toBe(0);
-  return JSON.parse(r.out) as Harvest;
-}
+const harvestJson = (root: string, env: Record<string, string>, ...args: string[]) => tgJson<Harvest>({ cwd: root, args: ['harvest', '--since', '2026-01-01', ...args] }, { env });
 
 const bySession = (h: Harvest, prefix: string) => h.candidates.filter((c) => c.anchor.includes(`/${prefix}`));
 

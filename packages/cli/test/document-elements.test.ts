@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg, tgJson } from './support/tg.js';
 
 const TYPES = `---
 tgs: "0.4"
@@ -55,7 +55,7 @@ it('lists descriptions, elements and sections, and includes them in JSON', async
   expect(r.out).toContain('      <option> — An option that was considered.\n        attributes:\n          outcome (text, chosen|rejected)');
   expect(r.out).toContain('      <when_to_use>  (required) — When an agent should load the skill.\n        elements:\n          <trigger>  (at most one) — The words that load it.');
   expect(r.out).toContain('motivated_by: Decision → Constraint  (Types/types.md)\n    The reason behind a decision.');
-  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { types: { type: string; description: string | null; elements: { tag: string }[] }[] };
+  const json = await tgJson<{ types: { type: string; description: string | null; elements: { tag: string }[] }[] }>({ cwd: dir, args: ['ontology'] });
   const decision = json.types.find((t) => t.type === 'Decision')!;
   expect(decision.description).toBe('A choice that was made.');
   expect(decision.elements.map((e) => e.tag)).toEqual(['option']);
@@ -67,8 +67,8 @@ it('checks element links from code and reaches element nodes in cypher', async (
   const dir = folder(FILES);
   const c = await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' });
   expect(c.out).toContain('All checks passed');
-  const q = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (c:CodeSymbol)-[:implements]->(e:Element) RETURN c.symbol, e.element ORDER BY c.symbol'], merged: 'stdout+stderr' });
-  expect((JSON.parse(q.out) as { rows: unknown[][] }).rows).toEqual([
+  const q = await rows(dir, 'MATCH (c:CodeSymbol)-[:implements]->(e:Element) RETURN c.symbol, e.element ORDER BY c.symbol');
+  expect(q).toEqual([
     ['cache', 'lat.md/decisions#^redis'],
     ['store', 'adr:0003#^mysql'],
   ]);
@@ -92,8 +92,7 @@ it('reports document findings in tg ontology check', async () => {
 // @lat: [[tests/document-elements#CLI#Validate checks typed notes]]
 it('checks typed vault notes in tg validate', async () => {
   const dir = folder({ 'Types/types.md': TYPES, 'Skills/Review.md': '---\ntype: Skill\n---\n# Review\n\nNo trigger.\n' });
-  const r = await tg({ cwd: dir, args: ['validate', '--json'], merged: 'stdout+stderr' });
-  const findings = (JSON.parse(r.out) as { findings: { code: string; path: string }[] }).findings;
+  const { findings } = await tgJson<{ findings: { code: string; path: string }[] }>({ cwd: dir, args: ['validate'] });
   expect(findings.map((f) => [f.code, f.path])).toEqual([['missing-element', 'Skills/Review.md']]);
 });
 
@@ -102,11 +101,11 @@ it('checks typed vault notes in tg validate', async () => {
 it('installs a code ontology that describes every type and edge type', async () => {
   const dir = folder({ 'lat.md/lat.md': '# Docs\n\nIndex.\n' });
   await tg({ cwd: dir, args: ['init', '--write', '--spec', 'adr'], merged: 'stdout+stderr' });
-  const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as {
+  const json = await tgJson<{
     types: { type: string; description: string | null; elements: { tag: string }[]; sections: { heading: string }[] }[];
     edgeTypes: { type: string; description: string | null }[];
     diagnostics: unknown[];
-  };
+  }>({ cwd: dir, args: ['ontology'] });
   expect(json.diagnostics).toEqual([]);
   expect(json.types.filter((t) => !t.description).map((t) => t.type)).toEqual([]);
   expect(json.edgeTypes.filter((e) => !e.description).map((e) => e.type)).toEqual([]);
@@ -120,7 +119,7 @@ it('installs a code ontology that describes every type and edge type', async () 
 // @tg: verifies:: [[openspec:document-elements#Addressing by id#Look up an element]] {level: integration}
 it('finds an element by its id in locate, section, refs and expand', async () => {
   const dir = folder({ ...FILES, 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']}\n## Storage\n\nSee [[decisions#^redis]].\n` });
-  const json = async (...args: string[]) => JSON.parse((await tg({ cwd: dir, args: [...args, '--json'], merged: 'stdout+stderr' })).out);
+  const json = async (...args: string[]) => tgJson({ cwd: dir, args });
   const holder = 'lat.md/decisions#Decisions#Tokens';
   expect(await json('locate', 'decisions#^redis')).toMatchObject([{ id: holder, reason: 'holds <option id="redis"> at line 12' }]);
   const shown = { id: holder, referencedBy: ['* [[lat.md/constraints#Constraints#Storage]] — See [[decisions#^redis]].'], referencedByCode: [{ file: 'src/store.ts', line: 3 }] };

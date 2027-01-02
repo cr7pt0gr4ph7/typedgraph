@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 /** A folder `work/` to run in, next to the folders of `files`. */
 function beside(files: Record<string, string>): { top: string; work: string } {
@@ -29,10 +29,10 @@ describe('--dir in commands that need no project', () => {
   // @tg: verifies:: [[openspec:tg-cli#Project root discovery#Explicit directory without a project]]
   it('reads the folder --dir names in validate, sync, export, ontology export and import, and okf check', async () => {
     const { top, work } = vaults();
-    const notes = async (...a: string[]) => (JSON.parse((await tg({ cwd: work, args: ['validate', '--json', ...a] })).out) as { notes: number }).notes;
+    const notes = async (...a: string[]) => (await tgJson<{ notes: number }>({ cwd: work, args: ['validate', ...a] })).notes;
     expect(await notes('--dir', '../a')).toBe(3);
     expect((await tg({ cwd: work, args: ['sync', '--dir', '../a'] })).out).toContain('add    Acme.md: - hasEmployee:: [[Ada]]');
-    expect((JSON.parse((await tg({ cwd: work, args: ['okf', 'check', '--json', '--dir', '../a'] })).out) as { files: number }).files).toBe(3);
+    expect((await tgJson<{ files: number }>({ cwd: work, args: ['okf', 'check', '--dir', '../a'], code: 1 })).files).toBe(3);
 
     // Paths given as arguments stay relative to the current directory.
     await tg({ cwd: work, args: ['export', 'out', '--dir', '../a'] });
@@ -50,12 +50,12 @@ describe('--dir in commands that need no project', () => {
   // @lat: [[tests/cli-core#Project root discovery#Folder of a command without a project]]
   it('lets --vault or the folder argument win over --dir, relative to the current directory', async () => {
     const { top, work } = vaults();
-    expect((JSON.parse((await tg({ cwd: work, args: ['validate', '--json', '--dir', '../a', '--vault', '../b'] })).out) as { notes: number }).notes).toBe(2);
-    expect((JSON.parse((await tg({ cwd: work, args: ['okf', 'check', '../b', '--json', '--dir', '../a'] })).out) as { files: number }).files).toBe(2);
+    expect((await tgJson<{ notes: number }>({ cwd: work, args: ['validate', '--dir', '../a', '--vault', '../b'] })).notes).toBe(2);
+    expect((await tgJson<{ files: number }>({ cwd: work, args: ['okf', 'check', '../b', '--dir', '../a'], code: 1 })).files).toBe(2);
     // Without either the command works on the current directory, never on a project above it.
     mkdirSync(join(top, 'b/.tg'));
     mkdirSync(join(top, 'b/sub'));
     writeFileSync(join(top, 'b/sub/Cy.md'), '# Cy\n');
-    expect((JSON.parse((await tg({ cwd: join(top, 'b/sub'), args: ['validate', '--json'] })).out) as { notes: number }).notes).toBe(1);
+    expect((await tgJson<{ notes: number }>({ cwd: join(top, 'b/sub'), args: ['validate'], code: 1 })).notes).toBe(1);
   });
 });

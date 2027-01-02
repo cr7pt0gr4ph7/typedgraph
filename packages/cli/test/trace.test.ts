@@ -7,7 +7,7 @@ import '../src/commands/index.mjs';
 import { TG } from './support/annotations.js';
 import { useTestTheme } from './support/test-theme.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const AUTH_SPEC = `# auth Specification
 
@@ -142,8 +142,8 @@ describe('Docs frontmatter and check', () => {
     const q = await tg({ cwd: root, args: ['cypher', 'MATCH (s:Section)-[:references]->(r:Requirement) RETURN r.name ORDER BY r.name'] });
     expect(q.out).toContain('Login');
     expect(q.out).toContain('Logout');
-    const t = await tg({ cwd: root, args: ['trace', '--json'] });
-    expect(JSON.parse(t.out)[0].documentedIn).toEqual(['lat.md/auth.md']);
+    const t = await tgJson({ cwd: root, args: ['trace'] });
+    expect(t[0].documentedIn).toEqual(['lat.md/auth.md']);
   });
 
   // @tg: verifies:: [[tests/tg-trace#Check#Broken requirement target]] {since: "2026-10-08", level: unit}

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 // @tg: verifies:: [[tests/okf-compat#Check#Check command exit codes]] {since: "2026-10-06", level: unit}
 // @lat: [[tests/okf-compat#Check#Check command exit codes]]
@@ -20,9 +20,7 @@ it('exits 0 on a conformant bundle and 1 on conformance errors', async () => {
   expect(ok.out).toContain('1 warning');
 
   const bad = folder({ 'a.md': '# No frontmatter\n', 'b.md': '---\ntitle: B\n---\n' });
-  const r = await tg({ cwd: bad, args: ['okf', 'check', '--json'] });
-  expect(r.code).toBe(1);
-  const json = JSON.parse(r.out) as { ok: boolean; errors: { kind: string }[] };
+  const json = await tgJson<{ ok: boolean; errors: { kind: string }[] }>({ cwd: bad, args: ['okf', 'check'], code: 1 });
   expect(json.ok).toBe(false);
   expect(json.errors.map((e) => e.kind)).toEqual(['missing-frontmatter', 'missing-type']);
   expect((await tg({ cwd: bad, args: ['okf'] })).code).toBe(2);
@@ -39,9 +37,7 @@ it('exports a vault as a verified OKF bundle with a change report', async () => 
     '.obsidian/app.json': '{}',
   });
   const out = folder();
-  const r = await tg({ cwd: v, args: ['export', out, '--format', 'okf', '--default-type', 'Concept', '--json'] });
-  expect(r.code).toBe(0);
-  const json = JSON.parse(r.out) as { format: string; attachments: number; report: { kind: string; count: number }[]; errors: unknown[] };
+  const json = await tgJson<{ format: string; attachments: number; report: { kind: string; count: number }[]; errors: unknown[] }>({ cwd: v, args: ['export', out, '--format', 'okf', '--default-type', 'Concept'] });
   expect(json.format).toBe('okf');
   expect(json.errors).toEqual([]);
   expect(json.attachments).toBe(1);
@@ -69,9 +65,8 @@ it('exports a vault as a verified OKF bundle with a change report', async () => 
 // @tg: verifies:: [[openspec:okf-compat#OKF conformance check#Frontmatter that is not a mapping]]
 it('rejects a concept whose frontmatter is not a YAML mapping, and says "not valid YAML" only when it does not parse', async () => {
   const dir = folder({ 'a.md': '---\n- a\n- b\n---\n# A\n', 'b.md': '---\ntype: [unclosed\n---\n# B\n' });
-  const r = await tg({ cwd: dir, args: ['okf', 'check', '--json'] });
-  expect(r.code).toBe(1);
-  const errors = JSON.parse(r.out).errors as { file: string; kind: string; message: string }[];
+  const r = await tgJson({ cwd: dir, args: ['okf', 'check'], code: 1 });
+  const errors = r.errors as { file: string; kind: string; message: string }[];
   expect(errors).toHaveLength(2);
   expect(errors[0]).toEqual(expect.objectContaining({ file: 'a.md', kind: 'invalid-frontmatter', message: 'frontmatter is not a YAML mapping' }));
   expect(errors[1]).toEqual(expect.objectContaining({ file: 'b.md', kind: 'invalid-frontmatter', message: expect.stringMatching(/^frontmatter is not valid YAML: \S/) }));

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { LAT, TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg, tgJson } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -47,8 +47,6 @@ const SITE: Record<string, string> = {
   'docs/limits.md': '---\ntype: Limit\n---\n# Limits\n\nWhat holds.\n',
   'docs/quota.mdx': '---\ntype: Limit\n---\n# Quota\n\nHow much.\n',
 };
-
-const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 
 // @tg: verifies:: [[openspec:tg-cli#MDX notes#MDX page is a note]] {level: integration}
 // @tg: verifies:: [[openspec:tg-cli#MDX syntax in notes#Markdown inside components]] {level: integration}
@@ -123,7 +121,7 @@ it('scans MDX files for annotations, also when they are notes', async () => {
 it('reads an edge in an MDX comment once', async () => {
   const page = `${SETUP}\n{/* ${TG} explains:: [[docs/limits.md]] {since: "3"} */}\n\n{/* ${TG}\n- explains:: [[quota]] {since: "4"}\n*/}\n`;
   const query = "MATCH (a)-[r:explains]->(l) WHERE r.since IN ['3', '4'] RETURN a.path, l.path, r.since ORDER BY r.since";
-  const withCode = async (dir: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', '--code', 'annotated', query] })).out) as { rows: unknown[][] }).rows;
+  const withCode = (dir: string) => rows(dir, query, '--code', 'annotated');
   const edges = [
     ['docs/setup.mdx', 'docs/limits.md', '3'],
     ['docs/setup.mdx', 'docs/quota.mdx', '4'],

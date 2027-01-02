@@ -10,7 +10,7 @@ import { AGENTS } from '../src/commands/agents.mjs';
 import { folder, read } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
 
@@ -119,9 +119,7 @@ describe('tg sessions', () => {
   // @lat: [[tests/tg-sessions#Discovery and index]]
   it('indexes the project transcripts of both agents and skips other projects and session subfolders', async () => {
     const { root, env } = setup({ enabled: true });
-    const r = await tg({ cwd: root, args: ['--json', 'sessions', 'index'] }, { env });
-    expect(r.code).toBe(0);
-    const out = JSON.parse(r.out);
+    const out = await tgJson({ cwd: root, args: ['sessions', 'index'] }, { env });
     expect(out.added.sort()).toEqual(['claude/5f1c2a9e-0000-4000-8000-000000000001', 'claude/7b3d4e5f-0000-4000-8000-000000000004', 'codex/01a2479d-b22d-74d1-ad7b-000000000002']);
     const m = readManifest(root);
     expect(Object.values(m.sessions).some((e) => e.cwd?.includes('other'))).toBe(false);
@@ -135,9 +133,8 @@ describe('tg sessions', () => {
     const only = join(home, 'only');
     mkdirSync(only);
     cpSync(join(home, '.claude/projects', claudeSlug(root), 'truncated.jsonl'), join(only, 'truncated.jsonl'));
-    const r = await tg({ cwd: root, args: ['--json', 'sessions', 'index', '--sessions-dir', `claude=${only}`] }, { env });
-    expect(r.code).toBe(0);
-    expect(JSON.parse(r.out).added).toHaveLength(1);
+    const r = await tgJson({ cwd: root, args: ['sessions', 'index', '--sessions-dir', `claude=${only}`] }, { env });
+    expect(r.added).toHaveLength(1);
     expect(Object.keys(readManifest(root).sessions)).toHaveLength(1);
   });
 
@@ -147,13 +144,13 @@ describe('tg sessions', () => {
   it('reads only changed transcripts and keeps sessions whose source is gone', async () => {
     const { root, env, home } = setup({ enabled: true });
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
-    const again = JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'index'] }, { env })).out);
+    const again = await tgJson({ cwd: root, args: ['sessions', 'index'] }, { env });
     expect(again.added).toEqual([]);
     expect(again.updated).toEqual([]);
     const file = join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl');
     const line = JSON.stringify({ type: 'user', sessionId: '5f1c2a9e-0000-4000-8000-000000000001', cwd: root, uuid: 'u99', timestamp: '2026-12-10T11:00:00.000Z', message: { content: 'one more prompt' } });
     writeFileSync(file, `${readFileSync(file, 'utf8')}${line}\n`);
-    const grown = JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'index'] }, { env })).out);
+    const grown = await tgJson({ cwd: root, args: ['sessions', 'index'] }, { env });
     expect(grown.updated).toEqual(['claude/5f1c2a9e-0000-4000-8000-000000000001']);
     rmSync(file);
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
@@ -203,10 +200,10 @@ describe('tg sessions', () => {
   it('lists the sessions that edited a file and finds a correction by its words', async () => {
     const { root, env } = setup({ enabled: true });
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
-    const listed = JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'list', '--file', 'src/auth/token.ts'] }, { env })).out).sessions;
+    const listed = (await tgJson({ cwd: root, args: ['sessions', 'list', '--file', 'src/auth/token.ts'] }, { env })).sessions;
     expect(listed.map((s: { agent: string }) => s.agent)).toEqual(['codex', 'claude']);
-    expect(JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'list', '--file', 'src/nothing.ts'] }, { env })).out).sessions).toEqual([]);
-    const found = JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'search', 'store', 'tokens', 'disk'] }, { env })).out).results;
+    expect((await tgJson({ cwd: root, args: ['sessions', 'list', '--file', 'src/nothing.ts'] }, { env })).sessions).toEqual([]);
+    const found = (await tgJson({ cwd: root, args: ['sessions', 'search', 'store', 'tokens', 'disk'] }, { env })).results;
     expect(found[0].anchor).toMatch(/^session:claude\/5f1c2a9e#t\d+$/);
     expect(found[0].snippet).toContain("don't store tokens on disk");
   });
@@ -216,7 +213,7 @@ describe('tg sessions', () => {
   it('reads --since of list as a date, and refuses one that is not', async () => {
     const { root, env } = setup({ enabled: true });
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
-    const since = async (date: string) => JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'list', '--since', date] }, { env })).out).sessions.map((s: { agent: string }) => s.agent);
+    const since = async (date: string) => (await tgJson({ cwd: root, args: ['sessions', 'list', '--since', date] }, { env })).sessions.map((s: { agent: string }) => s.agent);
     expect(await since('2026-12-11')).toEqual(['codex']);
     expect(await since('Dec 11 2026 UTC')).toEqual(['codex']);
     for (const sub of ['list', 'index']) {
@@ -286,7 +283,7 @@ describe('tg sessions', () => {
   // @lat: [[tests/tg-sessions#Index by id prefix]]
   it('indexes the sessions whose id starts with --session, whatever else their path holds', async () => {
     const { root, env } = setup({ enabled: true });
-    const added = async (session: string) => JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'index', '--session', session] }, { env })).out).added;
+    const added = async (session: string) => (await tgJson({ cwd: root, args: ['sessions', 'index', '--session', session] }, { env })).added;
     for (const text of ['work-app', '0000-4000', 'rollout', 'nope']) expect(await added(text), text).toEqual([]);
     expect(await added('5f1c2a9e')).toEqual(['claude/5f1c2a9e-0000-4000-8000-000000000001']);
     expect(await added('01a2479d-b22d-74d1-ad7b-000000000002')).toEqual(['codex/01a2479d-b22d-74d1-ad7b-000000000002']);
@@ -407,7 +404,7 @@ describe('tg sessions', () => {
     expect((await tg({ cwd: root, args: ['sessions', 'index'] }, { env })).out).toContain('Left out because pruned: 3');
 
     for (const named of [['--session', '5f1c2a9e'], ['--source', path]]) {
-      expect(JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'index', ...named] }, { env })).out).added).toEqual([key]);
+      expect((await tgJson({ cwd: root, args: ['sessions', 'index', ...named] }, { env })).added).toEqual([key]);
       expect(readManifest(root).pruned).toEqual(all.filter((k) => k !== key));
       expect((await hookRun(root, env, 'claude', 'SessionEnd', { transcript_path: path })).started).toHaveLength(1);
       await tg({ cwd: root, args: ['sessions', 'prune', '--older-than', '0'] }, { env });
@@ -571,7 +568,7 @@ describe('tg sessions', () => {
     const rec = (id: string, uuid: string, content: string) => JSON.stringify({ type: 'user', sessionId: id, cwd: root, uuid, timestamp: '2026-12-10T12:00:00Z', message: { content } });
     writeFileSync(join(dir, 'secret.jsonl'), `${rec('bbbbbbbb-0000-4000-8000-000000000005', 'n1', 'tg:no-index personal work')}\n`);
     writeFileSync(join(dir, 'private.jsonl'), `${rec('cccccccc-0000-4000-8000-000000000006', 'p1', 'tg:private: salary export')}\n${rec('cccccccc-0000-4000-8000-000000000006', 'p2', 'public question')}\n`);
-    const r = JSON.parse((await tg({ cwd: root, args: ['--json', 'sessions', 'index'] }, { env })).out);
+    const r = await tgJson({ cwd: root, args: ['sessions', 'index'] }, { env });
     expect(r.excluded).toHaveLength(1);
     expect(readManifest(root).sessions['claude/bbbbbbbb-0000-4000-8000-000000000005']).toBeUndefined();
     const cached = allText(join(root, '.tg/sessions'));

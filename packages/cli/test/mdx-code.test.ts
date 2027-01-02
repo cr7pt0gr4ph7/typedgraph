@@ -5,7 +5,7 @@ import '../src/commands/index.mjs';
 import { servedRole } from '../src/role-scope.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
-import { tg } from './support/tg.js';
+import { rows, tg, tgJson } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -44,7 +44,7 @@ function project(files: Record<string, string>): string {
   return folder({ ...SITE, ...files });
 }
 
-const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', '--code', 'annotated', query] })).out) as { rows: unknown[][] }).rows;
+const annotatedRows = (dir: string, query: string) => rows(dir, query, '--code', 'annotated');
 const EDGES = 'MATCH (a)-[r:implements]->(b) RETURN id(a), id(b), r.since ORDER BY id(a) DESC';
 const CONTAINS = "MATCH (a)-[:contains]->(b:CodeSymbol) RETURN id(a), id(b) ORDER BY id(b)";
 
@@ -54,16 +54,16 @@ it('makes code nodes of an annotated page and its parts', async () => {
   const dir = project({ 'web/login.mdx': PAGE, 'docs/a.md': 'See [[web/login.mdx#Login#Sign in]] and [[web/login.mdx#^form]].\n' });
   expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
   expect(await tg({ cwd: dir, args: ['ontology', 'check'] })).toMatchObject({ code: 0 });
-  expect(await rows(dir, EDGES)).toEqual([
+  expect(await annotatedRows(dir, EDGES)).toEqual([
     ['web/login.mdx#^form', 'lat.md/reqs#Reqs#Speed', null],
     ['web/login.mdx#Login#Sign in', 'lat.md/reqs#Reqs#Lockout', '2.3'],
   ]);
-  expect(await rows(dir, CONTAINS)).toEqual([
+  expect(await annotatedRows(dir, CONTAINS)).toEqual([
     ['web/login.mdx', 'web/login.mdx#Login'],
     ['web/login.mdx#Login', 'web/login.mdx#Login#Sign in'],
     ['web/login.mdx', 'web/login.mdx#^form'],
   ]);
-  expect((await rows(dir, "MATCH ({path: 'docs/a.md'})-[]->(b) RETURN id(b) ORDER BY id(b)")).flat()).toEqual(['web/login.mdx#Login#Sign in', 'web/login.mdx#^form']);
+  expect((await annotatedRows(dir, "MATCH ({path: 'docs/a.md'})-[]->(b) RETURN id(b) ORDER BY id(b)")).flat()).toEqual(['web/login.mdx#Login#Sign in', 'web/login.mdx#^form']);
   writeFileSync(join(dir, 'docs/a.md'), 'See [[web/login.mdx#^gone]].\n');
   const broken = await tg({ cwd: dir, args: ['check'] });
   expect(broken.code).toBe(1);
@@ -76,10 +76,10 @@ it('joins an annotated note with its code node', async () => {
   const dir = project({ 'docs/login.mdx': note(PAGE), 'docs/a.md': 'See [[login#Sign in]] and [[docs/login.mdx#^form]].\n' });
   expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
   expect(await tg({ cwd: dir, args: ['ontology', 'check'] })).toMatchObject({ code: 0 });
-  expect(await rows(dir, "MATCH (n) WHERE n.path = 'docs/login.mdx' AND NOT n:CodeSymbol RETURN labels(n), n.type")).toEqual([[['Guide', 'CodeFile'], 'Guide']]);
-  expect((await rows(dir, EDGES)).map((r) => r[0]).sort()).toEqual(['docs/login.mdx#Login#Sign in', 'docs/login.mdx#^form']);
-  expect(await rows(dir, CONTAINS)).toContainEqual(['docs/login.mdx', 'docs/login.mdx#Login']);
-  expect(await rows(dir, "MATCH ({path: 'docs/a.md'})-[]->(b) RETURN DISTINCT id(b)")).toEqual([['docs/login.mdx']]);
+  expect(await annotatedRows(dir, "MATCH (n) WHERE n.path = 'docs/login.mdx' AND NOT n:CodeSymbol RETURN labels(n), n.type")).toEqual([[['Guide', 'CodeFile'], 'Guide']]);
+  expect((await annotatedRows(dir, EDGES)).map((r) => r[0]).sort()).toEqual(['docs/login.mdx#Login#Sign in', 'docs/login.mdx#^form']);
+  expect(await annotatedRows(dir, CONTAINS)).toContainEqual(['docs/login.mdx', 'docs/login.mdx#Login']);
+  expect(await annotatedRows(dir, "MATCH ({path: 'docs/a.md'})-[]->(b) RETURN DISTINCT id(b)")).toEqual([['docs/login.mdx']]);
   const context = (await tg({ cwd: dir, args: ['context', 'docs/login.mdx#Login#Sign in'] })).out;
   expect(context).toContain('Lockout');
   expect(context).not.toContain('Speed');
@@ -93,7 +93,7 @@ it('joins an annotated note with its code node', async () => {
 
   // A contradiction the note writes is reported once, as is one from a comment.
   writeFileSync(join(dir, 'docs/login.mdx'), note(`# Login\n\nText.\n\n- -contradicts:: [[reqs#Lockout]] \\{until: "2020-01-01"\\}\n\n{/* ${TG} -contradicts:: [[reqs#Speed]] {until: "2020-01-01"} */}\n`));
-  const drift = JSON.parse((await tg({ cwd: dir, args: ['drift', '--json'] })).out) as { findings: { target: string }[] };
+  const drift = await tgJson<{ findings: { target: string }[] }>({ cwd: dir, args: ['drift'], code: 1 });
   expect(drift.findings.map((f) => f.target).sort()).toEqual(['lat.md/reqs#Reqs#Lockout', 'lat.md/reqs#Reqs#Speed']);
 });
 
@@ -101,7 +101,7 @@ it('joins an annotated note with its code node', async () => {
 // @lat: [[tests/mdx-notes#Comment edge from note or code]]
 it('takes the edge of a comment from the code layer, else from the note', async () => {
   const dir = project({ 'docs/login.mdx': note(PAGE) });
-  const ends = async (...flags: string[]) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', ...flags, EDGES] })).out) as { rows: unknown[][] }).rows;
+  const ends = (...flags: string[]) => rows(dir, EDGES, ...flags);
   const page = 'docs/login.mdx';
   const sources = [`${page}#^form`, `${page}#Login#Sign in`];
   expect((await ends('--code', 'annotated')).map((r) => r[0]).sort()).toEqual(sources.sort());
@@ -120,7 +120,7 @@ it('writes and removes MDX comments', async () => {
   expect((await tg({ cwd: dir, args: ['link', ...args] })).code).toBe(0);
   expect(page()).toBe(plain.replace('## Sign in', `{/* ${TG} implements:: [[reqs#Lockout]] */}\n## Sign in`));
   expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
-  expect((await rows(dir, EDGES)).map((r) => r[0])).toEqual(['docs/login.mdx#Login#Sign in']);
+  expect((await annotatedRows(dir, EDGES)).map((r) => r[0])).toEqual(['docs/login.mdx#Login#Sign in']);
   expect((await tg({ cwd: dir, args: ['unlink', ...args] })).code).toBe(0);
   expect(page()).toBe(plain);
 });

@@ -6,7 +6,7 @@ import { Project } from '../src/project.mjs';
 import { TG } from './support/annotations.js';
 import { folder } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
-import { tg } from './support/tg.js';
+import { tg, tgJson } from './support/tg.js';
 
 const annotation = `// ${TG} implements:: [[lat]]\nexport function f() {}\n`;
 const NOTE = '# T\n\nText.\n';
@@ -121,7 +121,7 @@ it('reports no lost coverage for an excluded file that was deleted', async () =>
     initRepo(dir);
     commit(dir, 'base');
     rmSync(join(dir, 'src/generated'), { recursive: true });
-    const impact = JSON.parse((await tg({ cwd: dir, args: ['impact', '--since', 'HEAD', '--json'], merged: 'stdout+stderr' })).out) as { lost: { file: string }[] };
+    const impact = await tgJson<{ lost: { file: string }[] }>({ cwd: dir, args: ['impact', '--since', 'HEAD'] });
     expect(impact.lost.map((l) => l.file)).toEqual(lost);
   }
 });
