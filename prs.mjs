@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { styleText } from 'node:util';
 
 const ROOT = import.meta.dirname;
 const DIR = join(ROOT, 'prs');
@@ -26,6 +27,28 @@ Without --write a command only shows what it would do.`;
 
 class Failure extends Error {}
 const fail = (message) => { throw new Failure(message); };
+
+// ---- colors -------------------------------------------------------------------------
+
+/** Whether to color a stream: in a terminal, unless NO_COLOR is set. FORCE_COLOR decides alone. */
+function colored(stream = process.stdout) {
+  const force = process.env.FORCE_COLOR;
+  if (force !== undefined) return !['0', 'false'].includes(force);
+  return Boolean(stream.isTTY && stream.hasColors());
+}
+
+// `colored` decides, because early versions of Node 20 do not check the stream themselves.
+const paint = (format, text, stream) => (colored(stream) ? styleText(format, text, { validateStream: false }) : text);
+
+const DONE = 'green'; // changed upstream
+const PLAN = 'cyan'; // would change with --write
+const NOTICE = 'yellow'; // removed, skipped or to be looked at
+const ERROR = 'red';
+const MINOR = 'dim'; // git steps, hints and nothing to do
+const STATES = { OPEN: 'green', MERGED: 'magenta', CLOSED: 'red' }; // as on GitHub
+
+const say = (format, line) => console.log(paint(format, line));
+const complain = (line) => console.error(paint(ERROR, line, process.stderr));
 
 function exec(cmd, args, input, { cwd = ROOT, ok = [0] } = {}) {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', input, maxBuffer: 1 << 26 });
@@ -114,13 +137,6 @@ function basis(head) {
 const normal = (text) => text.replaceAll('\r\n', '\n').trim();
 const same = (a, b) => normal(a) === normal(b);
 
-/** Whether to color stdout: in a terminal, unless NO_COLOR is set. FORCE_COLOR decides alone. */
-function colored() {
-  const force = process.env.FORCE_COLOR;
-  if (force !== undefined) return !['0', 'false'].includes(force);
-  return Boolean(process.stdout.isTTY && process.stdout.hasColors());
-}
-
 /** What changes upstream, as a unified diff by git. */
 function diff(before, after) {
   const cwd = mkdtempSync(join(tmpdir(), 'prs-diff-'));
@@ -147,9 +163,9 @@ function prepare() {
 function publish(message) {
   exec('git', ['add', '--all', 'prs']);
   exec('git', ['commit', '--quiet', '-m', message]);
-  console.log(`Committed "${message}"`);
+  say(MINOR, `Committed "${message}"`);
   exec('git', ['push', '--quiet', 'origin', `HEAD:${branch}`]);
-  console.log(`Pushed to ${branch}`);
+  say(MINOR, `Pushed to ${branch}`);
 }
 
 // ---- create --all ----------------------------------------------------------------
@@ -174,12 +190,12 @@ function createAll(write) {
   for (const e of inOrder(entries())) {
     const p = find(e);
     if (!p) missing.push(e);
-    else if (p.state === 'CLOSED') console.log(`Skipped ${e.name}, closed without merging: ${p.url}`);
+    else if (p.state === 'CLOSED') say(NOTICE, `Skipped ${e.name}, closed without merging: ${p.url}`);
   }
-  if (!missing.length) console.log('No entries to submit.');
+  if (!missing.length) say(MINOR, 'No entries to submit.');
   for (const e of missing) {
     if (!write) {
-      console.log(`${tip(e.head) ? 'Would open' : 'Cannot open'} ${e.name}: ${e.title}${tip(e.head) ? '' : `  (${e.head} is not in ${fork})`}${e.based_on ? `  (based on ${e.based_on})` : ''}`);
+      console.log(`${tip(e.head) ? paint(PLAN, `Would open ${e.name}`) : paint(ERROR, `Cannot open ${e.name}`)}: ${e.title}${tip(e.head) ? '' : `  (${e.head} is not in ${fork})`}${e.based_on ? `  (based on ${e.based_on})` : ''}`);
       continue;
     }
     // One that fails does not keep the others from being opened; those based on it fail by themselves.
@@ -187,11 +203,11 @@ function createAll(write) {
       commands.create(e, true);
     } catch (error) {
       if (!(error instanceof Failure)) throw error;
-      console.error(`Not opened: ${error.message}`);
+      complain(`Not opened: ${error.message}`);
       process.exitCode = 1;
     }
   }
-  if (missing.length && !write) console.log('\nRead a description with "create <name>". Run again with --write to open them.');
+  if (missing.length && !write) say(MINOR, '\nRead a description with "create <name>". Run again with --write to open them.');
   return missing;
 }
 
@@ -203,8 +219,8 @@ function updateOne(entry, p, write) {
   if (p.title === entry.title && same(p.body, body)) return false;
   if (write) {
     exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);
-    console.log(`Updated ${p.url}`);
-  } else console.log(`${p.url}\n\n${diff(`${p.title}\n\n${p.body}`, `${entry.title}\n\n${body}`)}\n`);
+    say(DONE, `Updated ${p.url}`);
+  } else console.log(`${paint(PLAN, `Would update ${p.url}`)}\n\n${diff(`${p.title}\n\n${p.body}`, `${entry.title}\n\n${body}`)}\n`);
   return true;
 }
 
@@ -218,18 +234,18 @@ function updateAll(write, opening = []) {
       const p = find(e);
       if (p?.state !== 'OPEN') continue;
       if (!write && opening.some((o) => o.head === e.based_on)) {
-        console.log(`Would update ${p.url} once ${e.based_on}, which it is based on, has a pull request\n`);
+        console.log(`${paint(PLAN, `Would update ${p.url}`)} once ${e.based_on}, which it is based on, has a pull request\n`);
         changed++;
       } else if (updateOne(e, p, write)) changed++;
     } catch (error) {
       if (!(error instanceof Failure)) throw error;
-      console.error(`${write ? 'Not updated' : 'Cannot update'}: ${e.name}: ${error.message}`);
+      complain(`${write ? 'Not updated' : 'Cannot update'}: ${e.name}: ${error.message}`);
       process.exitCode = 1;
       failed++;
     }
   }
-  if (!changed && !failed) console.log('All open pull requests are up to date.');
-  if (changed && !write) console.log('Run again with --write to replace what is upstream.');
+  if (!changed && !failed) say(MINOR, 'All open pull requests are up to date.');
+  if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }
 
 // ---- commands -----------------------------------------------------------------------
@@ -241,18 +257,18 @@ const commands = {
 
   status() {
     const all = entries();
-    if (!all.length) console.log('The queue is empty.');
+    if (!all.length) say(MINOR, 'The queue is empty.');
     for (const e of all) {
       const p = find(e);
-      let text = 'not submitted';
-      if (p) text = `${p.state.toLowerCase()}  ${p.url}`;
-      else if (!tip(e.head)) text = `not submitted, and ${e.head} is not in the fork`;
+      let text = paint(MINOR, 'not submitted');
+      if (p) text = `${paint(STATES[p.state], p.state.toLowerCase())}  ${p.url}`;
+      else if (!tip(e.head)) text = paint(ERROR, `not submitted, and ${e.head} is not in the fork`);
       try {
         const body = p?.state === 'MERGED' ? '' : description(e);
-        if (p?.state === 'OPEN' && !(p.title === e.title && same(p.body, body))) text += '  (differs from the entry)';
+        if (p?.state === 'OPEN' && !(p.title === e.title && same(p.body, body))) text += `  ${paint(NOTICE, '(differs from the entry)')}`;
       } catch (error) {
         if (!(error instanceof Failure)) throw error;
-        text += `  (${error.message})`;
+        text += `  ${paint(ERROR, `(${error.message})`)}`;
       }
       console.log(`${e.name}: ${text}`);
     }
@@ -268,11 +284,13 @@ const commands = {
     const args = ['pr', 'create', '--repo', upstream, '--head', `${fork.split('/')[0]}:${entry.head}`, '--base', entry.base, '--title', entry.title, '--body-file', '-'];
     if (entry.draft === 'true') args.push('--draft');
     if (!write) {
-      console.log(`Would open in ${upstream}, from ${entry.head} into ${entry.base}${entry.draft === 'true' ? ', as a draft' : ''}:\n\n${entry.title}\n\n${body}\nRun again with --write to open it.`);
+      say(PLAN, `Would open in ${upstream}, from ${entry.head} into ${entry.base}${entry.draft === 'true' ? ', as a draft' : ''}:`);
+      console.log(`\n${entry.title}\n\n${body}`);
+      say(MINOR, 'Run again with --write to open it.');
       return;
     }
     const url = exec('gh', args, body).split('\n').at(-1);
-    console.log(`Opened ${url}`);
+    say(DONE, `Opened ${url}`);
     const number = /\/pull\/(\d+)$/.exec(url)?.[1] ?? fail(`no number in the answer of gh: add "pr:" to prs/${entry.name}.md by hand`);
     const file = join(DIR, `${entry.name}.md`);
     writeFileSync(file, readFileSync(file, 'utf8').replace(/\r?\n---\r?\n/, (end) => `\npr: ${number}${end}`));
@@ -283,8 +301,8 @@ const commands = {
     if (!entry) return updateAll(write);
     const p = find(entry);
     if (p?.state !== 'OPEN') fail(`${entry.name} has no open pull request`);
-    if (!updateOne(entry, p, write)) console.log(`${p.url} is up to date`);
-    else if (!write) console.log('Run again with --write to replace what is upstream.');
+    if (!updateOne(entry, p, write)) say(MINOR, `${p.url} is up to date`);
+    else if (!write) say(MINOR, 'Run again with --write to replace what is upstream.');
   },
 
   sync(entry, write) {
@@ -301,11 +319,12 @@ const commands = {
   prune(_, write) {
     if (write) prepare();
     const merged = entries().map((e) => ({ e, p: find(e) })).filter(({ p }) => p?.state === 'MERGED');
-    if (!merged.length) return console.log('No merged pull requests to remove.');
+    if (!merged.length) return say(MINOR, 'No merged pull requests to remove.');
     for (const { e, p } of merged) {
-      console.log(`${write ? 'Removed' : 'Would remove'} ${e.name}, merged as ${p.url}`);
+      if (write) say(NOTICE, `Removed ${e.name}, merged as ${p.url}`);
+      else say(PLAN, `Would remove ${e.name}, merged as ${p.url}`);
       const now = tip(e.head);
-      if (now && now !== p.headRefOid) console.log(`  ${e.head} has moved since: check it for commits that are not upstream`);
+      if (now && now !== p.headRefOid) say(NOTICE, `  ${e.head} has moved since: check it for commits that are not upstream`);
       if (write) rmSync(join(DIR, `${e.name}.md`));
     }
     if (write) publish(`Remove merged: ${merged.map(({ e }) => e.name).join(', ')}`);
@@ -324,6 +343,7 @@ try {
   commands[command](entry, write);
 } catch (e) {
   if (!(e instanceof Failure)) throw e;
-  console.error(e.message);
+  if (e.message === USAGE) console.error(USAGE);
+  else complain(e.message);
   process.exitCode = 1;
 }

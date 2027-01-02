@@ -224,6 +224,28 @@ test('sync --all creates what is missing, then updates what differs', () => {
   assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\nAll open pull requests are up to date\.\n$/);
 });
 
+test('each kind of line has its color when asked for', () => {
+  const q = setup({ one: entry('a'), two: entry('b'), three: entry('c'), four: entry('nowhere') }, [{ number: 1, state: 'OPEN', headRefName: 'b' }, { number: 2, state: 'MERGED', headRefName: 'c' }], ['a', 'b', 'c']);
+  const sgr = (code, text) => new RegExp(`\\x1b\\[${code}m${text}\\x1b\\[\\d+m`);
+  const plain = q.run('status').out;
+  q.env.FORCE_COLOR = '1';
+  const expect = (args, ...parts) => {
+    const { out } = q.run(...args);
+    for (const [code, text] of parts) assert.match(out, sgr(code, text));
+    return out;
+  };
+  const status = expect(['status'], [32, 'open'], [35, 'merged'], [2, 'not submitted'], [31, 'not submitted, and nowhere .*'], [33, '\\(differs from the entry\\)']);
+  assert.equal(status.replace(/\x1b\[\d+m/g, ''), plain);
+  expect(['sync', '--all'], [36, 'Would open one'], [31, 'Cannot open four'], [36, 'Would update \\S+'], [2, 'Run again .*']);
+  expect(['prune'], [36, 'Would remove three, .*']);
+  const git = [[2, 'Committed ".*"'], [2, 'Pushed to \\S+']];
+  expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [32, 'Updated \\S+'], [31, 'Not opened: .*'], ...git);
+  expect(['prune', '--write'], [33, 'Removed three, merged as \\S+'], ...git);
+  expect(['prune'], [2, 'No merged .*']);
+  expect(['update', 'nope'], [31, 'no entry .*']);
+  assert.match(q.run().out, /^Usage/);
+});
+
 test('check reports broken entries', () => {
   for (const [text, message] of [
     ['no settings', /no settings/], [entry('a', 'bse: main\n'), /unknown setting/], ['---\ntitle: x\n---\nText\n', /head is missing/],

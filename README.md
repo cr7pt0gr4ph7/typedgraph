@@ -9,7 +9,7 @@ Cloud sessions can push to the fork but cannot open pull requests upstream. They
 | `prs/<name>.md` | One pull request that is not merged yet: settings on top, description below |
 | `footer.md` | Text added to the end of every description |
 | `config.json` | The upstream repository, the fork and the name of this branch |
-| `prs.mjs` | The commands below. Needs Node 20 or later, `git` and, except for `check`, a logged-in `gh` |
+| `prs.mjs` | The commands below. Needs Node 20.12 or later, `git` and, except for `check`, a logged-in `gh` |
 | `prs.test.mjs` | Its tests, run with `node --test` |
 
 ## For the local agent
@@ -27,11 +27,13 @@ Then, in that folder:
 2. `node prs.mjs prune --write` removes the entries of merged pull requests. Do this every time, without asking.
 3. `node prs.mjs create <name>` shows the pull request it would open. Open it with `--write`, **only when the user asked for it**.
 4. `node prs.mjs create --all` lists every entry that is not submitted. With `--write` it opens them all, each after the one it is based on, also **only when the user asked for it**. One that fails does not stop the others.
-5. `node prs.mjs update <name>` shows, as a diff, what would change in the title and description of an open pull request: `-` lines are upstream now, `+` lines come from the entry. It is colored in a terminal; `NO_COLOR=1` turns that off and `FORCE_COLOR=1` on. `--write` overwrites the title and description upstream, so first move edits made there into the entry.
+5. `node prs.mjs update <name>` shows, as a diff, what would change in the title and description of an open pull request: `-` lines are upstream now, `+` lines come from the entry. `--write` overwrites the title and description upstream, so first move edits made there into the entry.
 6. `node prs.mjs update --all` shows that diff for every open pull request that differs from its entry. With `--write` it updates them all, **only when the user asked for it**. One that fails does not stop the others.
 7. `node prs.mjs sync <name>` creates the pull request, or updates it when it is open already. `node prs.mjs sync --all` does `create --all` and then `update --all`. Use `--write` **only when the user asked for it**.
 
 Without `--write` nothing changes, upstream or here. With it, `create`, `sync` and `prune` also commit and push this branch, so the worktree must be clean.
+
+In a terminal the output is colored: green for what was changed upstream, cyan for what `--write` would do, yellow for what was removed, skipped or needs a look, red for errors, dim for the rest. `status` colors the states as GitHub does. `NO_COLOR=1` turns this off and `FORCE_COLOR=1` on.
 
 If `status` says `closed`, the pull request was closed without merging. Ask the user whether to delete the entry or submit it again; to submit it again, remove its `pr:` line, commit and push.
 
