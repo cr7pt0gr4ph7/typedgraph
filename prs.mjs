@@ -145,7 +145,9 @@ function prepare() {
 function publish(message) {
   exec('git', ['add', '--all', 'prs']);
   exec('git', ['commit', '--quiet', '-m', message]);
+  console.log(`Committed "${message}"`);
   exec('git', ['push', '--quiet', 'origin', `HEAD:${branch}`]);
+  console.log(`Pushed to ${branch}`);
 }
 
 // ---- create --all ----------------------------------------------------------------

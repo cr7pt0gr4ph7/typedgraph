@@ -70,6 +70,7 @@ test('create shows the pull request, and with --write opens and records it', () 
   assert.equal(q.upstream().length, 0);
   const r = q.run('create', 'one', '--write');
   assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\nCommitted "Record upstream pull request 100 of one"\nPushed to claude\/upstream-prs\n$/);
   const [p] = q.upstream();
   assert.equal(p.title, 'feat: a "quoted"');
   assert.ok(p.args.includes('cr7pt0gr4ph7:a'));
@@ -93,7 +94,10 @@ test('prune removes merged entries only', () => {
   const q = setup({ one: entry('a'), two: entry('b') }, [{ number: 1, state: 'MERGED', headRefName: 'a' }, { number: 2, state: 'CLOSED', headRefName: 'b' }]);
   assert.match(q.run('prune').out, /Would remove one/);
   assert.ok(existsSync(q.entry('one')));
-  assert.equal(q.run('prune', '--write').code, 0);
+  const r = q.run('prune', '--write');
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /\nCommitted "Remove merged: one"\nPushed to claude\/upstream-prs\n$/);
+  assert.doesNotMatch(q.run('prune', '--write').out, /Committed|Pushed/);
   assert.deepEqual(q.pushed(), ['prs/two.md']);
   assert.match(q.run('status').out, /two: closed/);
 });
