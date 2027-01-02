@@ -6,7 +6,7 @@ Defines the read and validate commands and the rule that `tg check` agrees with 
 ## Requirements
 
 ### Requirement: Locate and section
-The system SHALL find sections by id or fuzzy name with `tg locate` and print a section with its content, outgoing and incoming references with `tg section`, whose `--json` SHALL hold the section's text as `text`. The outgoing references SHALL cover links to sections, requirements, scenarios, elements and code, and links that lead nowhere, marked as such.
+The system SHALL find sections by id or fuzzy name with `tg locate` and print a section with its content, outgoing and incoming references with `tg section`, whose `--json` SHALL hold the section's text as `text`. The outgoing references SHALL cover links to sections, requirements, scenarios, elements and code, and links that lead nowhere, marked as such. With `--json`, `outgoing` and `referencedBy` SHALL hold the lines of the text output, and beside them `outgoingLinks` and `incomingLinks` SHALL list the same links as objects with the `id`, `file` and `line` of the node or code a link leads to, and of the section a link is written in with the line of the link. A link that leads nowhere SHALL have `missing: true` in place of file and line, and for a role a hidden node SHALL give only what the role shows of it. The JSON of a requirement or scenario SHALL have `incomingLinks` too.
 
 #### Scenario: Fuzzy locate
 - **WHEN** `tg locate "Edge Syntax"` runs and a section has that title
@@ -27,6 +27,10 @@ The system SHALL find sections by id or fuzzy name with `tg locate` and print a 
 #### Scenario: Text in the JSON
 - **WHEN** `tg section "login#Checks token" --json` runs
 - **THEN** `text` holds the section's markdown from its heading on, as for a requirement
+
+#### Scenario: Links in the JSON
+- **WHEN** `tg section "notes#Cache" --json` runs, the section links to `[[notes#Other]]` and to `[[notes#Gone]]`, which does not exist, and another section links to it in line 9
+- **THEN** `outgoingLinks` gives the id, file and first line of `notes#Other` and marks `notes#Gone` as missing, `incomingLinks` gives the id and file of the linking section with line 9, and `outgoing` and `referencedBy` hold the lines of the text output
 
 ### Requirement: Refs and expand
 The system SHALL list the sections and code locations referencing a section with `tg refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg expand [--stdin] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. Both SHALL accept the id of a requirement or scenario, looked up in the specs only. When any ref cannot be located, `tg expand` SHALL name it, ask the user to correct it and exit 1.

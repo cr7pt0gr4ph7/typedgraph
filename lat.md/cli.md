@@ -146,6 +146,14 @@ A command whose `--format` takes `json` also takes `json:pretty`, `json:compact`
 
 `formatFlag(choices, description)` in `packages/cli/src/cli/json.mts` declares such a `--format`: a `choice` over the command's own choices, with `JSON_FORMAT_CHOICES` as `hiddenChoices` ([[cli#Typed options]]), so help shows `text|json|sarif` and names `json:<format>` in the description, and completion leaves them out (a `:` also splits words in bash). Its error message lists `json[:pretty|compact|minify]` among the choices. `outputFormat` splits the value into the output format and the JSON format: `json:minify` is `['json', 'minify']`, and any other value is itself with `ctx.jsonFormat`, so `--format json --json=minify` still minifies. `validate`, `drift`, `review`, `context` and `harvest` declare their `--format` this way.
 
+### Links as objects in tg section
+
+`tg section --json` lists links twice: `outgoing` and `referencedBy` hold the formatted lines of the text output, `outgoingLinks` and `incomingLinks` the same links as objects with id, file and line.
+
+- motivated_by:: [[cli#JSON output]] {note: "a script should not parse Markdown to learn where a link leads"}
+
+The line is where the target starts, or for an incoming link where the link is written, as in `referencedByCode`. A link that leads nowhere has `missing: true`, a file linked without a symbol has `line: null`, and a role gets its usual marker object for a hidden node. Replacing the formatted lines was rejected, because scripts already read them.
+
 ### No JSON output
 
 A command that prints no JSON rejects `--json`, in any of its formats, as a usage error: `tg <command> does not print JSON; leave out --json`, exit 2.

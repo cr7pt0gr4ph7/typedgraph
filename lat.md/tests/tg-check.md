@@ -31,6 +31,10 @@ A word that is only part of a section name is not located; the message names the
 
 `tg section --json` holds the section's markdown, heading included, as `text`, like the JSON of a requirement.
 
+### Links in the JSON
+
+`tg section --json` lists links as objects beside the formatted lines: targets with the file and line they start at, linking sections with the line of the link, missing targets marked, and hidden nodes as the role shows them.
+
 ## Refs and expand
 
 References and ref expansion.

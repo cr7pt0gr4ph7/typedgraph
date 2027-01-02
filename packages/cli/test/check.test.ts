@@ -82,6 +82,44 @@ it('section lists links to requirements, elements and missing targets among its 
   rmSync(dir, { recursive: true });
 });
 
+// @lat: [[tests/tg-check#Locate and section#Links in the JSON]]
+// @tg: verifies:: [[openspec:tg-check#Locate and section#Links in the JSON]] {level: integration}
+it('section --json lists links as objects with id, file and line', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tg-links-'));
+  const files = {
+    'lat.md/notes.md': '# Notes\n\nNotes.\n\n## Cache\n\nSee [[openspec:auth#Login]], [[notes#^redis]], [[notes#Other]], [[notes#Gone]], [[src/a.ts#f]] and [[src/a.ts]].\n\n## Other\n\nBack to\n[[notes#Cache]], see [[notes#Cache]] and [[openspec:auth#Login]].\n\n<option id="redis">Redis.</option>\n\n## Secret\n\nAlso [[notes#Cache]].\n',
+    'openspec/specs/auth/spec.md': '# auth\n\n## Requirements\n\n### Requirement: Login\nIt SHALL log in.\n\n#### Scenario: Good\n- **WHEN** good\n- **THEN** in\n',
+    'src/a.ts': '// A.\nexport function f() {}\n',
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const links = async (...args: string[]) => {
+    const { outgoingLinks, incomingLinks, outgoing, referencedBy } = JSON.parse((await tg(dir, 'section', '--json', ...args)).out);
+    return { outgoingLinks, incomingLinks, outgoing, referencedBy };
+  };
+  const r = await links('notes#Cache');
+  expect(r.outgoingLinks).toEqual([
+    { id: 'openspec:auth#Login', file: 'openspec/specs/auth/spec.md', line: 5 },
+    { id: 'lat.md/notes#^redis', file: 'lat.md/notes.md', line: 14 },
+    { id: 'lat.md/notes#Notes#Other', file: 'lat.md/notes.md', line: 9 },
+    { id: 'notes#Gone', missing: true },
+    { id: 'src/a.ts#f', file: 'src/a.ts', line: 2 },
+    { id: 'src/a.ts', file: 'src/a.ts', line: null },
+  ]);
+  expect(r.incomingLinks).toEqual([
+    { id: 'lat.md/notes#Notes#Other', file: 'lat.md/notes.md', line: 12 },
+    { id: 'lat.md/notes#Notes#Secret', file: 'lat.md/notes.md', line: 18 },
+  ]);
+  expect(r.referencedBy).toHaveLength(2);
+  expect((await links('openspec:auth#Login')).incomingLinks).toEqual([
+    { id: 'lat.md/notes#Notes#Cache', file: 'lat.md/notes.md', line: 7 },
+    { id: 'lat.md/notes#Notes#Other', file: 'lat.md/notes.md', line: 12 },
+  ]);
+  rmSync(dir, { recursive: true });
+});
+
 // @lat: [[tests/tg-check#Locate and section#Word inside a name]]
 // @tg: verifies:: [[openspec:tg-check#Locate and section#Word inside a name]] {level: integration}
 it('locate does not claim to have searched inside names and points to tg search', async () => {

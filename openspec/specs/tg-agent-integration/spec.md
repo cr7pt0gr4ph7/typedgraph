@@ -480,6 +480,10 @@ The server SHALL refuse to start with exit code 2 when the role is unknown or br
 - **WHEN** the same call is made behind a `silent` role
 - **THEN** the answer is the one an unknown id gets
 
+#### Scenario: Hidden link in the JSON of a section
+- **WHEN** `tg section --json` runs behind a role for a section that links to a hidden Decision and is linked from it
+- **THEN** `outgoingLinks` and `incomingLinks` give the Decision as its marker and type, also with its title for `title`, and leave it out for `silent`
+
 #### Scenario: Link in a hidden element
 - **WHEN** the one link from a visible section to another is inside an element the role hides, and an agent calls `tg_refs` or `tg_section` with either section
 - **THEN** neither is listed as a reference of the other
