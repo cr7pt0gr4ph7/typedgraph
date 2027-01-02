@@ -2,6 +2,7 @@
 title: docs(cli): fill gaps in the command help, user guide and query cheatsheet
 head: claude/cli-help-gaps
 base: main
+pr: 99
 ---
 The command help and the docs now say what readers had to find out by trying. No command behaves differently.
 
