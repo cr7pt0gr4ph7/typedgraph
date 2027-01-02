@@ -41,6 +41,7 @@ install.packages("walrus")
 - If another heading has the same text as an id, the heading wins.
 - `tg check` fails when two headings of a file have the same id.
 - Output still names the section by its titles.
+- Behind a role, `tg_section`, `tg_locate` and `tg_search` used the text of the first of several sections with the same title for all of them, and could show the text of a link to a hidden note. Each section now shows its own text. This applies to all notes and docs.
 
 ## Notes left out of `tg export`
 
@@ -64,6 +65,6 @@ install.packages("walrus")
 
 ## Checks
 
-Type checks, the full test suite, `tg check`, `lat check` and `tg ontology check` pass on top of 0.49.0.
+Type checks, the full test suite, `tg check`, `lat check` and `tg ontology check` pass on top of the branch this one is based on.
 
 On 282 pages of 30 R packages, the section titles match Pandoc's in 278. How callouts, tabs and typed edge lines look was checked by rendering two small test pages with Quarto. No full Quarto or R Markdown project was rendered.
