@@ -138,7 +138,7 @@ function description(entry) {
     const on = /^\d+$/.test(entry.based_on) ? view(entry.based_on) : basis(entry.based_on);
     if (!on) fail(`${entry.name} is based on ${entry.based_on}, which has no pull request upstream: create that one first`);
     if (on.state === 'CLOSED') fail(`${entry.name} is based on #${on.number}, which was closed without merging`);
-    if (on.state === 'OPEN') parts.unshift(`_Based on #${on.number}._\n---`);
+    if (on.state === 'OPEN') parts.unshift(`_Based on #${on.number}._\n\n---`);
   }
   return `${parts.join('\n\n')}\n`;
 }
