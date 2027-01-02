@@ -8,13 +8,14 @@ import { preToolUse } from '../src/commands/hook.mjs';
 import { withHooks } from '../src/commands/init.mjs';
 import { computeContext, contextSchema, fence, type Context } from '../src/context.mjs';
 import { Project } from '../src/project.mjs';
-import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
+import { indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
 import { TG } from './support/annotations.js';
 import { edit, folder, read, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
+import { addClaudeSession } from './support/sessions.js';
 import { tg, tgJson } from './support/tg.js';
 
 async function contextJson(cwd: string, ...args: string[]): Promise<Context> {
@@ -413,8 +414,7 @@ describe('episodes in tg context', () => {
   async function withToken() {
     const p = await setupHarvestProject();
     removeAfterTests(dirname(dirname(p.root)));
-    const basic = read(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl').replaceAll('/work/app', p.root);
-    writeFileSync(join(p.home, '.claude/projects', claudeSlug(p.root), 'basic.jsonl'), basic);
+    addClaudeSession(p.home, p.root, 'basic.jsonl');
     indexSessions(sessionsSettings(p.root, p.env));
     mkdirSync(join(p.root, 'src/auth'), { recursive: true });
     writeFileSync(join(p.root, 'src/auth/token.ts'), 'export const store = new Map();\n');

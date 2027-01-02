@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import '../src/commands/index.mjs';
 import type { Harvest } from '../src/harvest.mjs';
-import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
+import { indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { read, removeAfterTests, snapshot } from './support/folder.js';
 import { mcpClient } from './support/mcp.js';
+import { addClaudeSession, claudeSessions } from './support/sessions.js';
 import { tg, tgJson } from './support/tg.js';
 
 async function setup(config: object = {}) {
@@ -24,8 +25,7 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Candidates listed]]
   it('lists a candidate for a correction after an edit, citing the turn and the file', async () => {
     const { root, env, home } = await setup();
-    const basic = read(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl').replaceAll('/work/app', root);
-    writeFileSync(join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl'), basic);
+    addClaudeSession(home, root, 'basic.jsonl');
     indexSessions(sessionsSettings(root, env));
     const c = bySession(await harvestJson(root, env), '5f1c2a9e').find((x) => x.quote.includes("don't store tokens on disk"));
     expect(c).toBeTruthy();
@@ -225,7 +225,7 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Code outcome]]
   it('marks a candidate whose code survives kept, and one whose code is gone last within its detector', async () => {
     const { root, env, home } = await setup();
-    const dir = join(home, '.claude/projects', claudeSlug(root));
+    const dir = claudeSessions(home, root);
     const twin = read(dir, 'correction.jsonl').replaceAll('a1000000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000011').replaceAll('src/auth/log.ts', 'src/auth/gone.ts').replaceAll('a1000000-u', 'a1100000-u').replaceAll('2026-12-01', '2026-12-09');
     writeFileSync(join(dir, 'twin.jsonl'), twin);
     indexSessions(sessionsSettings(root, env));

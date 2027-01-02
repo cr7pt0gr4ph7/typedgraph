@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
-import { claudeSlug, indexSessions, readManifest, sessionsSettings } from '../src/sessions-cache.mjs';
+import { indexSessions, readManifest, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setSpawner } from '../src/session-hooks.mjs';
 import { planInit } from '../src/commands/init.mjs';
 import { AGENTS } from '../src/commands/agents.mjs';
@@ -11,9 +11,8 @@ import { files, folder, read } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { REPO } from './support/repo.js';
+import { addClaudeSession, claudeSessions, SESSION_FIXTURES, sessionFixture } from './support/sessions.js';
 import { tg, tgJson } from './support/tg.js';
-
-const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
 
 /** A project at <tmp>/work/app, with a fake home holding the fixture transcripts rewritten to its paths. */
 function setup(opts: { enabled?: boolean } = {}) {
@@ -23,15 +22,13 @@ function setup(opts: { enabled?: boolean } = {}) {
   mkdirSync(join(root, 'lat.md'), { recursive: true });
   mkdirSync(join(root, '.claude'), { recursive: true });
   writeFileSync(join(root, 'lat.md/notes.md'), '# Notes\n\nA note.\n');
-  const rewrite = (text: string) => text.replaceAll('/work/app', root).replaceAll('/work/other', join(base, 'work/other'));
-  const claudeDir = join(home, '.claude/projects', claudeSlug(root));
-  mkdirSync(claudeDir, { recursive: true });
-  for (const f of ['basic.jsonl', 'truncated.jsonl']) writeFileSync(join(claudeDir, f), rewrite(read(FIXTURES, 'claude', f)));
+  for (const f of ['basic.jsonl', 'truncated.jsonl']) addClaudeSession(home, root, f);
+  const claudeDir = claudeSessions(home, root);
   mkdirSync(join(claudeDir, 'basic/tool-results'), { recursive: true });
   writeFileSync(join(claudeDir, 'basic/tool-results/x.jsonl'), '{"type":"user","cwd":"/","message":{"content":"never read"}}\n');
   const codexDir = join(home, '.codex/sessions/2026/12/11');
   mkdirSync(codexDir, { recursive: true });
-  for (const f of readdirSync(join(FIXTURES, 'codex'))) writeFileSync(join(codexDir, f), rewrite(read(FIXTURES, 'codex', f)));
+  for (const f of readdirSync(join(SESSION_FIXTURES, 'codex'))) writeFileSync(join(codexDir, f), sessionFixture(`codex/${f}`, root).replaceAll('/work/other', join(base, 'work/other')));
   if (opts.enabled) {
     mkdirSync(join(root, '.tg'), { recursive: true });
     writeFileSync(join(root, '.tg/config.json'), '{"sessions": {"enabled": true}}\n');
@@ -133,7 +130,7 @@ describe('tg sessions', () => {
     const { root, env, home } = setup();
     const only = join(home, 'only');
     mkdirSync(only);
-    cpSync(join(home, '.claude/projects', claudeSlug(root), 'truncated.jsonl'), join(only, 'truncated.jsonl'));
+    cpSync(join(claudeSessions(home, root), 'truncated.jsonl'), join(only, 'truncated.jsonl'));
     const r = await tgJson({ cwd: root, args: ['sessions', 'index', '--sessions-dir', `claude=${only}`] }, { env });
     expect(r.added).toHaveLength(1);
     expect(Object.keys(readManifest(root).sessions)).toHaveLength(1);
@@ -148,7 +145,7 @@ describe('tg sessions', () => {
     const again = await tgJson({ cwd: root, args: ['sessions', 'index'] }, { env });
     expect(again.added).toEqual([]);
     expect(again.updated).toEqual([]);
-    const file = join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl');
+    const file = join(claudeSessions(home, root), 'basic.jsonl');
     const line = JSON.stringify({ type: 'user', sessionId: '5f1c2a9e-0000-4000-8000-000000000001', cwd: root, uuid: 'u99', timestamp: '2026-12-10T11:00:00.000Z', message: { content: 'one more prompt' } });
     writeFileSync(file, `${readFileSync(file, 'utf8')}${line}\n`);
     const grown = await tgJson({ cwd: root, args: ['sessions', 'index'] }, { env });
@@ -185,7 +182,7 @@ describe('tg sessions', () => {
   // @tg: verifies:: [[openspec:tg-sessions#Session anchors#Ambiguous prefix]]
   it('lists both ids for an ambiguous prefix', async () => {
     const { root, env, home } = setup({ enabled: true });
-    const dir = join(home, '.claude/projects', claudeSlug(root));
+    const dir = claudeSessions(home, root);
     const twin = read(dir, 'basic.jsonl').replaceAll('5f1c2a9e-0000-4000-8000-000000000001', '5f1c2a9e-1111-4000-8000-000000000009');
     writeFileSync(join(dir, 'twin.jsonl'), twin);
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
@@ -252,7 +249,7 @@ describe('tg sessions', () => {
   // @lat: [[tests/tg-sessions#Quoted tool output]]
   it('quotes a tool result holding a fence inside a longer fence, marked as tool output', async () => {
     const { root, env, home } = setup({ enabled: true });
-    const dir = join(home, '.claude/projects', claudeSlug(root));
+    const dir = claudeSessions(home, root);
     const lines = [
       { type: 'user', sessionId: 'aaaaaaaa-0000-4000-8000-000000000003', cwd: root, uuid: 'p', timestamp: '2026-12-10T10:00:00Z', message: { content: 'fetch the page' } },
       { type: 'assistant', sessionId: 'aaaaaaaa-0000-4000-8000-000000000003', cwd: root, uuid: 'a', timestamp: '2026-12-10T10:00:01Z', message: { content: [{ type: 'tool_use', id: 'w1', name: 'WebFetch', input: { url: 'https://example.com' } }] } },
@@ -309,7 +306,7 @@ describe('tg sessions', () => {
   // @tg: verifies:: [[openspec:tg-sessions#Capture backstop#Close to deletion]]
   it('warns about a transcript close to deletion that is not indexed', async () => {
     const { root, env, home } = setup({ enabled: true });
-    const file = join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl');
+    const file = join(claudeSessions(home, root), 'basic.jsonl');
     const t = (Date.now() - 25 * 86_400_000) / 1000;
     utimesSync(file, t, t);
     const r = await tg({ cwd: root, args: ['sessions', 'status'] }, { env });
@@ -362,7 +359,7 @@ describe('tg sessions', () => {
   // @lat: [[tests/tg-sessions#Capture hooks]]
   it('starts a detached index of the ending session and returns at once, silent', async () => {
     const { root, env, home } = setup({ enabled: true });
-    const path = join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl');
+    const path = join(claudeSessions(home, root), 'basic.jsonl');
     const r = await hookRun(root, env, 'claude', 'SessionEnd', { session_id: '5f1c2a9e-0000-4000-8000-000000000001', transcript_path: path, reason: 'exit' });
     expect(r).toMatchObject({ code: 0, out: '', err: '' });
     expect(r.ms).toBeLessThan(200);
@@ -380,7 +377,7 @@ describe('tg sessions', () => {
     const { root, env, home } = setup({ enabled: true });
     const id = '5f1c2a9e-0000-4000-8000-000000000001';
     const key = `claude/${id}`;
-    const dir = join(home, '.claude/projects', claudeSlug(root));
+    const dir = claudeSessions(home, root);
     const path = join(dir, `${id}.jsonl`);
     renameSync(join(dir, 'basic.jsonl'), path);
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
@@ -430,7 +427,7 @@ describe('tg sessions', () => {
   // @tg: verifies:: [[openspec:tg-sessions#Session capture hook#Sessions not enabled]]
   it('does nothing at session end when sessions are not enabled', async () => {
     const { root, env, home } = setup();
-    const r = await hookRun(root, env, 'claude', 'SessionEnd', { transcript_path: join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl') });
+    const r = await hookRun(root, env, 'claude', 'SessionEnd', { transcript_path: join(claudeSessions(home, root), 'basic.jsonl') });
     expect(r).toMatchObject({ code: 0, out: '', err: '', started: [] });
     expect(existsSync(join(root, '.tg/sessions'))).toBe(false);
   });
@@ -454,7 +451,7 @@ describe('tg sessions', () => {
     const { root, env, home } = setup({ enabled: true });
     const line = (i: number) => JSON.stringify({ type: 'user', sessionId: 'eeeeeeee-0000-4000-8000-000000000007', cwd: root, uuid: `u${i}`, timestamp: '2026-12-10T10:00:00Z', message: { content: `prompt ${i}` } });
     // Named to be found before the others.
-    writeFileSync(join(home, '.claude/projects', claudeSlug(root), 'a-long.jsonl'), `${Array.from({ length: 5000 }, (_, i) => line(i)).join('\n')}\n`);
+    writeFileSync(join(claudeSessions(home, root), 'a-long.jsonl'), `${Array.from({ length: 5000 }, (_, i) => line(i)).join('\n')}\n`);
     // A clock that moves a millisecond each time it is read, so the second is over while the long transcript is read.
     let now = Date.now();
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => now++);
@@ -565,7 +562,7 @@ describe('tg sessions', () => {
   });
   it('keeps a session the person marked tg:no-index out of the cache, and reduces a tg:private episode', async () => {
     const { root, env, home } = setup({ enabled: true });
-    const dir = join(home, '.claude/projects', claudeSlug(root));
+    const dir = claudeSessions(home, root);
     const rec = (id: string, uuid: string, content: string) => JSON.stringify({ type: 'user', sessionId: id, cwd: root, uuid, timestamp: '2026-12-10T12:00:00Z', message: { content } });
     writeFileSync(join(dir, 'secret.jsonl'), `${rec('bbbbbbbb-0000-4000-8000-000000000005', 'n1', 'tg:no-index personal work')}\n`);
     writeFileSync(join(dir, 'private.jsonl'), `${rec('cccccccc-0000-4000-8000-000000000006', 'p1', 'tg:private: salary export')}\n${rec('cccccccc-0000-4000-8000-000000000006', 'p2', 'public question')}\n`);

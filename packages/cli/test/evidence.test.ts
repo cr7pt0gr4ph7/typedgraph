@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseEdges } from '@typedgraph/core';
 import '../src/commands/index.mjs';
-import { claudeSlug } from '../src/sessions-cache.mjs';
 import { TG } from './support/annotations.js';
 import { folder, read } from './support/folder.js';
 import { latCheck } from './support/lat.js';
+import { addClaudeSession } from './support/sessions.js';
 import { tg, tgJson } from './support/tg.js';
-
-const FIXTURES = join(__dirname, '../../core/test/fixtures/sessions');
 
 const DECISIONS = (evidence: string) => `---
 type: Decision
@@ -43,9 +41,7 @@ async function setup(opts: { evidence?: string; cached?: boolean } = {}) {
   await tg({ cwd: root, args: ['init', '--only', 'ontology'] }, { env });
   writeFileSync(join(root, 'Types/session-types.md'), (await tg({ cwd: root, args: ['gen', 'session-types.md'] }, { env })).out);
   if (opts.cached) {
-    const dir = join(home, '.claude/projects', claudeSlug(root));
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'basic.jsonl'), read(FIXTURES, 'claude/basic.jsonl').replaceAll('/work/app', root));
+    addClaudeSession(home, root, 'basic.jsonl');
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
   }
   return { root, env };
