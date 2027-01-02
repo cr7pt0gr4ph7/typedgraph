@@ -85,12 +85,16 @@ A server never sees the part after `#`, so only a script can do this. `site/src/
 
 ## Renamed pages forward
 
-A documentation page that gets another name leaves a small page at its old address, which sends readers on to the new one.
+A page lists its former names under `aliases` in its frontmatter, and the build writes a small page at each old address that sends readers on. A file with `redirect-to` does the same without being a page.
 
 - motivated_by:: [[website-constraints#Published links cannot change]] {weight: primary}
 - motivated_by:: [[website-constraints#Only static files are served]] {weight: secondary}
 
-These pages are plain files in `site/public/docs/`, such as `cli/topics/finding-codes.html` for *Diagnostics*. A script keeps the anchor, and a `refresh` tag does the same job without the anchor when scripts are off. `REDIRECTS` in `site/test/website.test.ts` lists them, because they have no navigation or footer.
+An alias is an address relative to the page, without `.html`: `aliases: [finding-codes]` in `cli/topics/diagnostics.md` makes `docs/cli/topics/finding-codes.html`. So a rename is one line in the file that was renamed.
+
+`redirect-to` takes either `{page: cli/check.md#tg-check}`, a Markdown file of the documentation as a link names it, or `{url: …}`, a full address for everything else. An address of the website becomes a relative link, as in the text of a page. `index.md` leads `docs/` to the overview this way. Such a file has no text that a reader could miss: only its frontmatter and `<!-- @tg: … -->` comments are allowed, which hold typed edges and properties.
+
+[[site/src/docs-redirects.ts#docsRedirects]] checks both kinds and fails the build when a target is missing, is itself a redirect, or when the address is taken. [[site/src/docs-redirects.ts#redirectHtml]] writes the page. Its script keeps the reader's anchor unless the redirect names one, and a `refresh` tag does the job when scripts are off. Astro's own `redirects` option was rejected because it drops the anchor. `REDIRECTS` in `site/test/website.test.ts` lists them, because they have no navigation or footer.
 
 ## Search runs in the browser
 

@@ -11,6 +11,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { commands, printHelp } from '../../packages/cli/src/cli.mjs';
 import { commandPaths } from '../../packages/cli/src/commands/help-topics/commands.mjs';
 import { exitCodesHtml, helpHtml } from '../src/cli-help';
+import { docsRedirects, redirectHtml } from '../src/docs-redirects';
 import { type Hit, search, type Section } from '../src/docs-search';
 import { ontologyDownloads } from '../src/ontology-downloads';
 import formerAnchors from '../src/former-docs-anchors.json';
@@ -336,6 +337,52 @@ describe('website', () => {
     expect(target(old, to)).toEqual({ file: 'docs/cli/topics/diagnostics.html', anchor: 'tg-check' });
     expect(exists('docs/cli/topics/diagnostics.html')).toBe(true);
     expect(attributes(html, 'content', 'meta')).toContain('0; url=diagnostics.html');
+  });
+
+  describe('redirects', () => {
+    const page = (slug: string, aliases: string[] = []) => ({ slug, href: `docs/${slug}.html`, title: `"${slug}" & more`, anchors: ['part'], aliases });
+    const pages = [page('cli'), page('cli/check', ['old', '../checks'])];
+    const file = (to: { page: string } | { url: string }, body = '', slug = 'cli/gone') => docsRedirects(pages, [{ slug, to, body }])[0]!;
+    /** Where the script of a redirect leads a reader who came with `hash`. */
+    const followed = (redirect: ReturnType<typeof file>, hash: string) => {
+      let to = '';
+      runInNewContext(/<script>([^]*?)<\/script>/.exec(redirectHtml(redirect))![1]!, { location: { hash, replace: (href: string) => void (to = href) } });
+      return to;
+    };
+
+    // @tg: verifies:: [[openspec:website#Old documentation links forward#Redirect file]]
+    // @lat: [[tests/website#Redirect file]]
+    it('leads from a file with redirect-to to a page, a section or another address', () => {
+      expect(followed(file({ page: 'check.md' }), '#part')).toBe('check.html#part');
+      expect(followed(file({ page: '../cli.md#part' }), '#other')).toBe('../cli.html#part');
+      expect(followed(file({ url: 'https://typedgraph.org/blog.html' }), '')).toBe('../../blog.html');
+      expect(followed(file({ url: 'https://typedgraph.org/' }), '')).toBe('../../');
+      expect(followed(file({ url: 'https://example.org/a?b=1&c' }), '#d')).toBe('https://example.org/a?b=1&c#d');
+      const html = redirectHtml(file({ page: 'check.md' }));
+      expect(attributes(html, 'content', 'meta')).toContain('0; url=check.html');
+      expect(attributes(html, 'href')).toEqual(['https://typedgraph.org/docs/cli/check.html', 'check.html']);
+      expect(textOf(/<title>(.*)<\/title>/.exec(html)![1]!)).toBe('"cli/check" & more');
+    });
+
+    // @tg: verifies:: [[openspec:website#Old documentation links forward#Content in a redirect file]]
+    // @lat: [[tests/website#Content in a redirect file]]
+    it('refuses content in a redirect file, except @tg comments', () => {
+      const to = { page: 'check.md' };
+      const open = `<!-- ${'@'}tg:`; // in one piece, tg would read it as an annotation of this file
+      expect(file(to, `\n${open} refines:: [[cli]] -->\n\n${open}\nrefines:: [[cli]]\nstatus:: old\n-->\n`).href).toBe('check.html');
+      for (const body of ['Moved.', '# Title', '<!-- a note -->', '- refines:: [[cli]]', `${open} refines:: [[cli]] --> Moved.`]) expect(() => file(to, body), body).toThrow('docs/user-guide/cli/gone.md: a file with redirect-to holds nothing but');
+    });
+
+    // @tg: verifies:: [[openspec:website#Old documentation links forward#Redirect that cannot work]]
+    // @lat: [[tests/website#Redirect that cannot work]]
+    it('refuses a redirect without a target or at a taken address', () => {
+      expect(docsRedirects(pages, []).map(({ slug, href }) => [slug, href])).toEqual([['cli/old', 'check.html'], ['checks', 'cli/check.html']]);
+      for (const to of ['missing.md', 'check', 'old.md', 'gone.md']) expect(() => file({ page: to }), to).toThrow(`redirect-to names ${to}, which is not`);
+      expect(() => file({ page: 'check.md#nowhere' })).toThrow('has no section #nowhere');
+      expect(() => file({ page: 'cli/check.md' }, '', 'cli')).toThrow('docs/cli.html is already the address of docs/user-guide/cli.md');
+      expect(() => file({ page: 'cli/check.md' }, '', 'checks')).toThrow('docs/checks.html is already the address of docs/user-guide/checks.md');
+      for (const alias of ['../../blog', 'old.html', 'old.md']) expect(() => docsRedirects([page('cli/check', [alias])], []), alias).toThrow('is not an address below docs/');
+    });
   });
 
   // @tg: verifies:: [[openspec:website#Links reach their target#Links inside the site]]

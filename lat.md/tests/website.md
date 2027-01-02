@@ -85,6 +85,18 @@ Without an anchor, or with one the former page never had, `docs.html` stays open
 
 `docs/cli/topics/finding-codes.html` forwards to `diagnostics.html` beside it and keeps the anchor. Without scripts it forwards too, to the top of the page.
 
+## Redirect file
+
+A file with `redirect-to` leads to a documentation page, one of its sections or any other address. The reader's anchor is kept unless the redirect names one.
+
+## Content in a redirect file
+
+`<!-- @tg: … -->` comments may follow the frontmatter of a redirect file. Text, a heading, a visible edge line or any other comment makes the build fail.
+
+## Redirect that cannot work
+
+The build fails when `redirect-to` names a missing page or section or another redirect, when a redirect has the address of a page or of another redirect, and when an alias is not an address below `docs/`.
+
 ## Links inside the site
 
 Every link between built pages leads to a file in the build and, with an anchor, to an element with that id. Links to `trace/` are left out, because the workflow adds it later.

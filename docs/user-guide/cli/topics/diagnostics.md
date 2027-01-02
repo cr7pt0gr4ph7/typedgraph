@@ -1,5 +1,6 @@
 ---
 description: "Look up what a finding of tg check, tg validate and the other checks means."
+aliases: [finding-codes]
 ---
 # Diagnostics
 

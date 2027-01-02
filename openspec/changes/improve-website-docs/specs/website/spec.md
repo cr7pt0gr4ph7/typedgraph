@@ -85,7 +85,7 @@ Every documentation page SHALL show a sidebar with all pages in their groups, wi
 - **THEN** the sidebar shows the sub-pages of *Commands* with that one marked, and the breadcrumb links to *Commands*; on `docs/edges.html` they are folded until the reader presses the button
 
 ### Requirement: Old documentation links forward
-Opening `docs.html` with an anchor of the former single page SHALL lead to the page that now holds that section, at that anchor. An unknown anchor SHALL leave the reader on the overview. The old address of a renamed documentation page SHALL lead to the page under its new name, at the same anchor.
+Opening `docs.html` with an anchor of the former single page SHALL lead to the page that now holds that section, at that anchor. An unknown anchor SHALL leave the reader on the overview. The old address of a renamed documentation page SHALL lead to the page under its new name, at the same anchor; the page names its old addresses under `aliases` in its frontmatter. A Markdown file of the documentation with `redirect-to` in its frontmatter SHALL be no page, and its address SHALL lead to the documentation page (`{page: …}`) or the full address (`{url: …}`) it names. Such a file SHALL hold nothing but its frontmatter and `<!-- @tg: … -->` comments. The build SHALL fail for a redirect whose page or section does not exist or whose address is taken.
 
 #### Scenario: Old link to a section
 - **WHEN** a reader opens `docs.html#roles`
@@ -98,6 +98,18 @@ Opening `docs.html` with an anchor of the former single page SHALL lead to the p
 #### Scenario: Renamed page
 - **WHEN** a reader opens `docs/cli/topics/finding-codes.html#tg-check`
 - **THEN** the browser shows `docs/cli/topics/diagnostics.html#tg-check`
+
+#### Scenario: Redirect file
+- **WHEN** a file has `redirect-to: {page: cli/check.md}` and a reader opens its address with `#tg-check`
+- **THEN** the browser shows `docs/cli/check.html#tg-check`
+
+#### Scenario: Content in a redirect file
+- **WHEN** a file with `redirect-to` has text, or a comment that does not open with `@tg:`, after its frontmatter
+- **THEN** the build fails and names the file
+
+#### Scenario: Redirect that cannot work
+- **WHEN** a redirect names a page that does not exist, or has the address of a page
+- **THEN** the build fails and names the redirect
 
 ### Requirement: Links reach their target
 Every link between pages of the built website SHALL lead to an existing page and, when it names an anchor, to an existing anchor. Links in the repository SHALL point to the page that holds a documentation section, not to the forwarding address. Links in the documentation's Markdown files SHALL also work when the files are read on GitHub.

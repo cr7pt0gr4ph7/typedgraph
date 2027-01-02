@@ -65,12 +65,22 @@ const pages = defineCollection({
 /** The documentation, one file per topic, and a topic's sub-pages in a folder with its name. Order and groups are in docs.ts. The README is for readers on GitHub. */
 const docs = defineCollection({
   loader: glob({ base: '../docs/user-guide', pattern: ['**/*.md', '!README.md'] }),
-  schema: z.object({
-    /** Shown on the overview and by search engines. */
-    description: z.string(),
-    /** On the overview: a file in src/icons/, by its Lucide name. Sub-pages have none. */
-    icon: z.string().optional(),
-  }),
+  schema: z.union([
+    z.object({
+      /** Shown on the overview and by search engines. */
+      description: z.string(),
+      /** On the overview: a file in src/icons/, by its Lucide name. Sub-pages have none. */
+      icon: z.string().optional(),
+      /** Former addresses, which lead to the page: relative to it and without `.html`, such as `old-name`. */
+      aliases: z.array(z.string()).default([]),
+      'redirect-to': z.undefined().optional(),
+    }),
+    /** A redirect: no page of its own, its address leads to another one. See docs-redirects.ts. */
+    z.object({
+      'redirect-to': z.union([z.strictObject({ page: z.string() }), z.strictObject({ url: z.url({ protocol: /^https?$/ }) })]),
+      aliases: z.undefined().optional(),
+    }),
+  ]),
 });
 
 /** The query cheat sheet, a single page. */
