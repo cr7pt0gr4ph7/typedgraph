@@ -1,20 +1,9 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { run, type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { getRules } from '../src/commands/openspec-config.mjs';
-import { tg } from './support/tg.js';
-
-function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-onto-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
+import { folder, tg } from './support/tg.js';
 
 const NO_ONTOLOGY = 'No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.';
 
@@ -65,7 +54,7 @@ function decisions(body: string): Record<string, string> {
 // @lat: [[tests/tg-ontology#Typed edges in docs#Decision motivated by a constraint]]
 // @tg: verifies:: [[openspec:tg-cli#Typed edges in docs#Decision motivated by a constraint]]
 it('turns a typed edge line in a doc into a named edge with properties, replacing the plain reference', async () => {
-  const dir = project(decisions('- motivated_by:: [[constraints#GDPR]] {since: 2}\n'));
+  const dir = folder(decisions('- motivated_by:: [[constraints#GDPR]] {since: 2}\n'));
   expect((await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' })).out).toContain('All checks passed');
   const typed = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (d)-[r:motivated_by]->(c) RETURN d.title, c.title, r.since'], merged: 'stdout+stderr' });
   expect(rows(typed.out)).toEqual([['Regional storage', 'GDPR', 2]]);
@@ -77,7 +66,7 @@ it('turns a typed edge line in a doc into a named edge with properties, replacin
 // @lat: [[tests/tg-ontology#Typed edges in docs#Negative edge to a requirement]]
 // @tg: verifies:: [[openspec:tg-cli#Typed edges in docs#Negative edge to a requirement]]
 it('makes a negative typed edge to an OpenSpec requirement', async () => {
-  const dir = project({
+  const dir = folder({
     ...decisions('- -contradicts:: [[openspec:auth#Token expiry]] {ticket: "PLAT-481"}\n'),
     'openspec/specs/auth/spec.md': '# auth\n\n## Requirements\n\n### Requirement: Token expiry\nTokens SHALL expire.\n\n#### Scenario: Old token\n- **WHEN** a token is old\n- **THEN** it is rejected\n',
   });
@@ -89,7 +78,7 @@ it('makes a negative typed edge to an OpenSpec requirement', async () => {
 // @lat: [[tests/tg-ontology#Typed edges in docs#Code fence ignored]]
 // @tg: verifies:: [[openspec:tg-cli#Typed edges in docs#Code fence ignored]]
 it('ignores typed edge lines inside code fences', async () => {
-  const dir = project(decisions('```markdown\n- motivated_by:: [[constraints#GDPR]]\n```\n'));
+  const dir = folder(decisions('```markdown\n- motivated_by:: [[constraints#GDPR]]\n```\n'));
   const r = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH ()-[r:motivated_by]->() RETURN count(r)'], merged: 'stdout+stderr' });
   expect(rows(r.out)).toEqual([[0]]);
 });
@@ -98,7 +87,7 @@ it('ignores typed edge lines inside code fences', async () => {
 // @lat: [[tests/tg-ontology#Ontology listing#Code ontology listed]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology listing#Code ontology listed]]
 it('lists the ontology tg init installs', async () => {
-  const dir = project({});
+  const dir = folder({});
   await tg({ cwd: dir, args: ['init', '--agent', 'claude'], merged: 'stdout+stderr' });
   const r = await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' });
   const o = JSON.parse(r.out) as { types: { type: string; properties: { name: string }[] }[]; edgeTypes: { type: string; from: string[]; to: string[] }[] };
@@ -116,7 +105,7 @@ it('lists the ontology tg init installs', async () => {
 // @lat: [[tests/tg-ontology#Ontology listing#Schema files listed]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology listing#Schema files listed]]
 it('lists each schema file with the types and edge types it declares', async () => {
-  const dir = project({ ...ONTOLOGY, 'Types/extra.md': '---\nschemas:\n  Risk: {}\n---\n# Extra\n\nOne more type.\n', 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
+  const dir = folder({ ...ONTOLOGY, 'Types/extra.md': '---\nschemas:\n  Risk: {}\n---\n# Extra\n\nOne more type.\n', 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
   const text = await tg({ cwd: dir, args: ['ontology'], merged: 'stdout+stderr' });
   expect(text.out).toContain('Ontology from Types/: 3 schema files, 4 types, 3 edge types\n\nSchema files\n');
   expect(text.out).toContain('  Types/code-types.md (3 types, 2 edge types)\n  Types/extra.md (1 type, 0 edge types)\n  Types/links.md (0 types, 1 edge type)\n\nTypes\n');
@@ -133,11 +122,11 @@ it('lists each schema file with the types and edge types it declares', async () 
 // @tg: verifies:: [[openspec:tg-cli#Ontology schema files#Schema files printed]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology schema files#No schema notes]]
 it('prints only the schema files with tg ontology files', async () => {
-  const dir = project({ ...ONTOLOGY, 'Types/extra.md': '---\nschemas:\n  Risk: {}\n---\n# Extra\n\nOne more type.\n', 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
+  const dir = folder({ ...ONTOLOGY, 'Types/extra.md': '---\nschemas:\n  Risk: {}\n---\n# Extra\n\nOne more type.\n', 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
   const text = await tg({ cwd: dir, args: ['ontology', 'files'], merged: 'stdout+stderr' });
   expect(text.code).toBe(0);
   expect(text.out).toBe('Types/code-types.md (3 types, 2 edge types)\nTypes/extra.md (1 type, 0 edge types)\nTypes/links.md (0 types, 1 edge type)\n');
-  const none = await tg({ cwd: project({}), args: ['ontology', 'files'], merged: 'stdout+stderr' });
+  const none = await tg({ cwd: folder({}), args: ['ontology', 'files'], merged: 'stdout+stderr' });
   expect(none.code).toBe(0);
   expect(none.out).toContain('No schema notes in Types/');
 });
@@ -147,7 +136,7 @@ it('prints only the schema files with tg ontology files', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Ontology schema files#Plain schema file paths]]
 // @tg: verifies:: [[openspec:tg-cli#Plain output#Plain output is never colored]]
 it('prints bare paths with --plain, never colored', async () => {
-  const dir = project({ ...ONTOLOGY, 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
+  const dir = folder({ ...ONTOLOGY, 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
   // styleText checks the process environment as well as Ctx.color, so color is forced in both.
   vi.stubEnv('FORCE_COLOR', '3');
   vi.stubEnv('NO_COLOR', undefined);
@@ -160,7 +149,7 @@ it('prints bare paths with --plain, never colored', async () => {
   out = '';
   expect(await run(['ontology', 'files', '--theme', 'bright', '--plain'], io)).toBe(0);
   expect(out).toBe('Types/code-types.md\nTypes/links.md\n');
-  expect((await tg({ cwd: project({}), args: ['ontology', 'files', '--plain'], merged: 'stdout+stderr' })).out).toBe('');
+  expect((await tg({ cwd: folder({}), args: ['ontology', 'files', '--plain'], merged: 'stdout+stderr' })).out).toBe('');
   const both = await tg({ cwd: dir, args: ['ontology', 'files', '--plain', '--json'], merged: 'stdout+stderr' });
   expect(both.code).toBe(2);
 });
@@ -169,7 +158,7 @@ it('prints bare paths with --plain, never colored', async () => {
 // @lat: [[tests/tg-ontology#Ontology schema files#Schema files as JSON]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology schema files#Schema files as JSON]]
 it('prints the schema files as a pretty JSON array with --json', async () => {
-  const dir = project({ ...ONTOLOGY, 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
+  const dir = folder({ ...ONTOLOGY, 'Types/links.md': '---\nedgeTypes:\n  cites: {}\n---\n# Links\n\nOne more edge type.\n' });
   const r = await tg({ cwd: dir, args: ['ontology', 'files', '--json'], merged: 'stdout+stderr' });
   const files = [
     { relativePath: 'Types/code-types.md', types: ['Decision', 'Constraint', 'Concept'], edgeTypes: ['motivated_by', 'supersedes'] },
@@ -183,7 +172,7 @@ it('prints the schema files as a pretty JSON array with --json', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Ontology type and edge type names#Edge type names listed]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology type and edge type names#Names as JSON]]
 it('lists type and edge type names, under edgeTypes and its alias, plain and as JSON', async () => {
-  const dir = project(ONTOLOGY);
+  const dir = folder(ONTOLOGY);
   for (const extra of [[], ['--plain']]) {
     const r = await tg({ cwd: dir, args: ['ontology', 'types', ...extra], merged: 'stdout+stderr' });
     expect(r.code).toBe(0);
@@ -201,8 +190,8 @@ it('lists type and edge type names, under edgeTypes and its alias, plain and as 
   const edges = await tg({ cwd: dir, args: ['ontology', 'edgetypes', '--json'], merged: 'stdout+stderr' });
   expect(edges.out).toBe(`${JSON.stringify(full.edgeTypes, null, 2)}\n`);
   expect((await tg({ cwd: dir, args: ['ontology', 'types', '--plain', '--json'], merged: 'stdout+stderr' })).code).toBe(2);
-  expect((await tg({ cwd: project({}), args: ['ontology', 'edgeTypes', '--plain'], merged: 'stdout+stderr' })).out).toBe('');
-  expect((await tg({ cwd: project({}), args: ['ontology', 'edgeTypes'], merged: 'stdout+stderr' })).out).toContain('No edge types declared');
+  expect((await tg({ cwd: folder({}), args: ['ontology', 'edgeTypes', '--plain'], merged: 'stdout+stderr' })).out).toBe('');
+  expect((await tg({ cwd: folder({}), args: ['ontology', 'edgeTypes'], merged: 'stdout+stderr' })).out).toContain('No edge types declared');
   // An alias is listed in its command's own help, not as a sub-command of its own.
   const help = await tg({ cwd: dir, args: ['ontology', '--help'], merged: 'stdout+stderr' });
   expect(help.out).toContain('ontology edgeTypes ');
@@ -215,10 +204,10 @@ it('lists type and edge type names, under edgeTypes and its alias, plain and as 
 // @lat: [[tests/tg-ontology#Ontology listing#No ontology]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology listing#No ontology]]
 it('fails when no ontology is declared', async () => {
-  expect(await tg({ cwd: project(DOCS), args: ['ontology'] })).toEqual({ code: 2, out: '', err: `${NO_ONTOLOGY}\n` });
-  expect(await tg({ cwd: project(DOCS), args: ['ontology', '--json'] })).toEqual({ code: 2, out: '', err: `${NO_ONTOLOGY}\n` });
+  expect(await tg({ cwd: folder(DOCS), args: ['ontology'] })).toEqual({ code: 2, out: '', err: `${NO_ONTOLOGY}\n` });
+  expect(await tg({ cwd: folder(DOCS), args: ['ontology', '--json'] })).toEqual({ code: 2, out: '', err: `${NO_ONTOLOGY}\n` });
   // A note whose frontmatter does not parse is no schema note, and neither is one without frontmatter.
-  const unreadable = project({ ...DOCS, 'Types/broken.md': '---\nschemas: [unclosed\n---\n', 'Types/plain.md': '# Notes\n' });
+  const unreadable = folder({ ...DOCS, 'Types/broken.md': '---\nschemas: [unclosed\n---\n', 'Types/plain.md': '# Notes\n' });
   const named = await tg({ cwd: unreadable, args: ['ontology'] });
   expect(named.code).toBe(2);
   expect(named.err).toBe('No ontology declared: Types/ has 2 markdown notes, but none of them is a schema note: broken.md has frontmatter that is not valid YAML, plain.md has no frontmatter. A schema note declares its types in YAML frontmatter: fix the notes meant as schema notes, or run tg init to install one of the packaged ontologies.\n');
@@ -229,20 +218,20 @@ it('fails when no ontology is declared', async () => {
 // @lat: [[tests/tg-ontology#Ontology listing#Listing without an ontology on purpose]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology listing#Listing without an ontology on purpose]]
 it('lists an empty ontology with --ignore missing-ontology', async () => {
-  expect(await tg({ cwd: project(DOCS), args: ['ontology', '--ignore', 'missing-ontology'] })).toEqual({ code: 0, out: 'No types or edge types declared in Types/.\n', err: '' });
-  const json = await tg({ cwd: project(DOCS), args: ['ontology', '--json', '--ignore', 'missing-ontology'] });
+  expect(await tg({ cwd: folder(DOCS), args: ['ontology', '--ignore', 'missing-ontology'] })).toEqual({ code: 0, out: 'No types or edge types declared in Types/.\n', err: '' });
+  const json = await tg({ cwd: folder(DOCS), args: ['ontology', '--json', '--ignore', 'missing-ontology'] });
   expect(json.code).toBe(0);
   expect(JSON.parse(json.out).types).toEqual([]);
   // Schema notes that declare nothing are an ontology, if an empty one.
-  expect(await tg({ cwd: project({ ...DOCS, 'Types/empty.md': '---\nschemas: {}\n---\n' }), args: ['ontology'] })).toEqual({ code: 0, out: 'No types or edge types declared in Types/.\n', err: '' });
-  expect((await tg({ cwd: project(DOCS), args: ['ontology', '--ignore', 'unknown-edge'] })).code).toBe(2);
+  expect(await tg({ cwd: folder({ ...DOCS, 'Types/empty.md': '---\nschemas: {}\n---\n' }), args: ['ontology'] })).toEqual({ code: 0, out: 'No types or edge types declared in Types/.\n', err: '' });
+  expect((await tg({ cwd: folder(DOCS), args: ['ontology', '--ignore', 'unknown-edge'] })).code).toBe(2);
 });
 
 // @tg: verifies:: [[tests/tg-ontology#Ontology check#Unknown edge name]] {since: "2026-10-14", level: unit}
 // @lat: [[tests/tg-ontology#Ontology check#Unknown edge name]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Unknown edge name]]
 it('reports an undeclared edge name with the closest declared one', async () => {
-  const dir = project({ ...ONTOLOGY, ...decisions('- motivatedBy:: [[constraints#GDPR]]\n') });
+  const dir = folder({ ...ONTOLOGY, ...decisions('- motivatedBy:: [[constraints#GDPR]]\n') });
   const r = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(r.code).toBe(1);
   expect(r.out).toContain("lat.md/decisions.md:12: edge type 'motivatedBy' is not in the ontology; did you mean 'motivated_by'?");
@@ -252,7 +241,7 @@ it('reports an undeclared edge name with the closest declared one', async () => 
 // @lat: [[tests/tg-ontology#Ontology check#Wrong endpoint type]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Wrong endpoint type]]
 it('reports an edge whose source type the edge type does not allow, and undeclared or out-of-range properties', async () => {
-  const dir = project({
+  const dir = folder({
     ...ONTOLOGY,
     ...decisions('- motivated_by:: [[constraints#GDPR]] {weight: decisive, owner: "ops"}\n'),
     'lat.md/glossary.md': doc('Concept', 'Glossary', '## Session\n\nA signed-in period of use.\n\n- supersedes:: [[decisions#Regional storage]]\n'),
@@ -270,7 +259,7 @@ it('reports an edge whose source type the edge type does not allow, and undeclar
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Clean ontology use]]
 it('passes when every typed edge fits, ignoring references and @lat links', async () => {
   const AT = '@';
-  const dir = project({
+  const dir = folder({
     ...ONTOLOGY,
     ...decisions('- motivated_by:: [[constraints#GDPR]] {since: "2.3", weight: primary}\n\nSee also [[glossary#Session]].\n'),
     'src/store.ts': `// ${AT}lat: [[decisions#Regional storage]]\nexport function store() {}\n`,
@@ -278,7 +267,7 @@ it('passes when every typed edge fits, ignoring references and @lat links', asyn
   const r = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(r.out).toContain('All typed edges agree with the ontology');
   expect(r.code).toBe(0);
-  const bare = await tg({ cwd: project(bareDecisions('- madeUp:: [[constraints#GDPR]]\n')), args: ['ontology', 'check', '--ignore', 'missing-ontology'], merged: 'stdout+stderr' });
+  const bare = await tg({ cwd: folder(bareDecisions('- madeUp:: [[constraints#GDPR]]\n')), args: ['ontology', 'check', '--ignore', 'missing-ontology'], merged: 'stdout+stderr' });
   expect(bare).toEqual({ code: 0, out: 'No types or edge types declared in Types/; nothing to check.\n', err: '' });
 });
 
@@ -286,7 +275,7 @@ it('passes when every typed edge fits, ignoring references and @lat links', asyn
 // @lat: [[tests/tg-ontology#Ontology check#Check without an ontology]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Check without an ontology]]
 it('reports a missing ontology as the first finding of the check', async () => {
-  const dir = project(bareDecisions('- madeUp:: [[constraints#GDPR]]\n'));
+  const dir = folder(bareDecisions('- madeUp:: [[constraints#GDPR]]\n'));
   const text = await tg({ cwd: dir, args: ['ontology', 'check'] });
   expect(text).toEqual({ code: 1, out: `- Types: ${NO_ONTOLOGY}\n\n1 finding.\n`, err: '' });
   const json = await tg({ cwd: dir, args: ['ontology', 'check', '--json'] });
@@ -298,7 +287,7 @@ it('reports a missing ontology as the first finding of the check', async () => {
 // @lat: [[tests/tg-ontology#Ontology check#Selecting findings by code]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Selecting findings by code]]
 it('selects check findings with --only and --ignore', async () => {
-  const dir = project({ ...ONTOLOGY, ...DOCS, 'lat.md/decisions.md': doc('Decison', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivatedBy:: [[constraints#GDPR]]\n') });
+  const dir = folder({ ...ONTOLOGY, ...DOCS, 'lat.md/decisions.md': doc('Decison', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivatedBy:: [[constraints#GDPR]]\n') });
   const kinds = async (...flags: string[]) => JSON.parse((await tg({ cwd: dir, args: ['ontology', 'check', '--json', ...flags] })).out).findings.map((f: { kind: string }) => f.kind);
   expect(await kinds()).toEqual(['unknown-type', 'unknown-edge']);
   expect(await kinds('--only', 'unknown-edge')).toEqual(['unknown-edge']);
@@ -310,7 +299,7 @@ it('selects check findings with --only and --ignore', async () => {
 // @lat: [[tests/tg-ontology#Ontology check#Unknown finding code]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Unknown finding code]] {level: unit}
 it('refuses a finding code it does not know in --only and --ignore, and suggests similar ones', async () => {
-  const dir = project({ ...ONTOLOGY, ...DOCS });
+  const dir = folder({ ...ONTOLOGY, ...DOCS });
   expect(await tg({ cwd: dir, args: ['ontology', 'check', '--only', 'unknown_edge', '--ignore', 'role-empty,zzzzqqq'] })).toEqual({
     code: 2,
     out: '',
@@ -324,7 +313,7 @@ it('refuses a finding code it does not know in --only and --ignore, and suggests
 // @lat: [[tests/tg-ontology#Ontology check#Only hides a missing ontology]]
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#--only hides a missing ontology]]
 it('warns when --only hides a missing ontology, unless --ignore names it', async () => {
-  const dir = project(bareDecisions('- madeUp:: [[constraints#GDPR]]\n'));
+  const dir = folder(bareDecisions('- madeUp:: [[constraints#GDPR]]\n'));
   const hidden = await tg({ cwd: dir, args: ['ontology', 'check', '--only', 'unknown-edge'] });
   expect(hidden.code).toBe(0);
   expect(hidden.out).toBe('No types or edge types declared in Types/; nothing to check.\n');
@@ -343,16 +332,16 @@ it('warns when --only hides a missing ontology, unless --ignore names it', async
 // @tg: verifies:: [[openspec:tg-cli#Schema folder required#Ignore a missing ontology]]
 it('refuses to run cypher when the schema folder gives no schema notes', async () => {
   const message = 'No ontology declared: Types/ has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to Types/.\n';
-  expect(await tg({ cwd: project(DOCS), args: ['cypher', '--json', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' })).toEqual({ code: 2, out: message, err: '' });
-  expect(await tg({ cwd: project({ ...DOCS, 'Types/README.txt': 'later\n' }), args: ['cypher', 'MATCH (s) RETURN count(s)'], merged: 'stdout+stderr' })).toEqual({ code: 2, out: message, err: '' });
+  expect(await tg({ cwd: folder(DOCS), args: ['cypher', '--json', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' })).toEqual({ code: 2, out: message, err: '' });
+  expect(await tg({ cwd: folder({ ...DOCS, 'Types/README.txt': 'later\n' }), args: ['cypher', 'MATCH (s) RETURN count(s)'], merged: 'stdout+stderr' })).toEqual({ code: 2, out: message, err: '' });
   // Markdown notes that are no schema notes get a message of their own, naming each and why.
   const unreadable = 'No ontology declared: Types/ has 2 markdown notes, but none of them is a schema note: broken.md has frontmatter that is not valid YAML, plain.md has no frontmatter. A schema note declares its types in YAML frontmatter: fix the notes meant as schema notes, or run tg init to install one of the packaged ontologies.\n';
-  expect(await tg({ cwd: project({ ...DOCS, 'Types/plain.md': '# Notes\n', 'Types/broken.md': '---\nschemas: [unclosed\n---\n' }), args: ['cypher', 'MATCH (s) RETURN count(s)'], merged: 'stdout+stderr' })).toEqual({ code: 2, out: unreadable, err: '' });
-  const ignored = await tg({ cwd: project(DOCS), args: ['cypher', '--json', '--ignore', 'missing-ontology', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' });
+  expect(await tg({ cwd: folder({ ...DOCS, 'Types/plain.md': '# Notes\n', 'Types/broken.md': '---\nschemas: [unclosed\n---\n' }), args: ['cypher', 'MATCH (s) RETURN count(s)'], merged: 'stdout+stderr' })).toEqual({ code: 2, out: unreadable, err: '' });
+  const ignored = await tg({ cwd: folder(DOCS), args: ['cypher', '--json', '--ignore', 'missing-ontology', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' });
   expect(ignored.code).toBe(0);
   const configured = { ...DOCS, '.tg/config.json': '{"schemaFolder": "Ontology"}', 'Ontology/code-types.md': ONTOLOGY['Types/code-types.md'] };
-  expect((await tg({ cwd: project(configured), args: ['cypher', '--json', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' })).code).toBe(0);
-  const elsewhere = await tg({ cwd: project({ ...DOCS, '.tg/config.json': '{"schemaFolder": "Ontology"}', ...ONTOLOGY }), args: ['cypher', 'MATCH (s) RETURN count(s)'], merged: 'stdout+stderr' });
+  expect((await tg({ cwd: folder(configured), args: ['cypher', '--json', 'MATCH (s:Section) RETURN count(s)'], merged: 'stdout+stderr' })).code).toBe(0);
+  const elsewhere = await tg({ cwd: folder({ ...DOCS, '.tg/config.json': '{"schemaFolder": "Ontology"}', ...ONTOLOGY }), args: ['cypher', 'MATCH (s) RETURN count(s)'], merged: 'stdout+stderr' });
   expect(elsewhere).toEqual({ code: 2, out: message.replaceAll('Types/', 'Ontology/'), err: '' });
 });
 
@@ -360,7 +349,7 @@ it('refuses to run cypher when the schema folder gives no schema notes', async (
 // @lat: [[tests/tg-ontology#Ontology-aware guidance#Instructions teach the ontology]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Ontology-aware guidance#Instructions teach the ontology]]
 it('teaches the ontology in the generated instructions and skills', async () => {
-  const dir = project({});
+  const dir = folder({});
   const claude = (await tg({ cwd: dir, args: ['gen', 'claude.md'], merged: 'stdout+stderr' })).out;
   expect(claude).toContain('tg ontology');
   expect(claude).toMatch(/- motivated_by:: \[\[constraints#Session limit\]\] \{[^}]+\}/);
@@ -388,15 +377,15 @@ const parts = (body: string) => ({ ...PARTS, 'lat.md/parts.md': `---\ntype: Conc
 // @tg: verifies:: [[tests/inverse-edges#Ontology check knows inverse names]] {level: unit}
 // @lat: [[tests/inverse-edges#Ontology check knows inverse names]]
 it('accepts an inverse name in tg ontology check and reports ends that disagree', async () => {
-  const ok = await tg({ cwd: project(parts('- part_of:: [[parts#Car]] {count: 4}\n')), args: ['ontology', 'check'], merged: 'stdout+stderr' });
+  const ok = await tg({ cwd: folder(parts('- part_of:: [[parts#Car]] {count: 4}\n')), args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(ok.out).toContain('All typed edges agree with the ontology');
-  const bad = await tg({ cwd: project(parts('- part_of:: [[parts#Car]] {count: 3}\n')), args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' });
+  const bad = await tg({ cwd: folder(parts('- part_of:: [[parts#Car]] {count: 3}\n')), args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' });
   const findings = (JSON.parse(bad.out) as { findings: { kind: string; file: string }[] }).findings;
   expect(findings.map((f) => [f.kind, f.file])).toEqual([['inverse-mismatch', 'lat.md/parts.md']]);
-  const listed = await tg({ cwd: project(parts('')), args: ['ontology'], merged: 'stdout+stderr' });
+  const listed = await tg({ cwd: folder(parts('')), args: ['ontology'], merged: 'stdout+stderr' });
   expect(listed.out).toContain('inverse: part_of (Concept → Concept)');
   expect(listed.out).toContain('symmetric: holds in both directions');
-  const json = JSON.parse((await tg({ cwd: project(parts('')), args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { edgeTypes: { type: string; inverseEdge: unknown }[] };
+  const json = JSON.parse((await tg({ cwd: folder(parts('')), args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { edgeTypes: { type: string; inverseEdge: unknown }[] };
   expect(json.edgeTypes.find((e) => e.type === 'has_part')?.inverseEdge).toMatchObject({ name: 'part_of' });
   expect(json.edgeTypes.find((e) => e.type === 'related_to')?.inverseEdge).toMatchObject({ name: 'related_to' });
 });
@@ -404,7 +393,7 @@ it('accepts an inverse name in tg ontology check and reports ends that disagree'
 // @tg: verifies:: [[tests/inverse-edges#Queries match either name]] {level: integration}
 // @lat: [[tests/inverse-edges#Queries match either name]]
 it('matches an inverse name in tg cypher', async () => {
-  const dir = project(parts(''));
+  const dir = folder(parts(''));
   const r = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (w)-[:part_of]->(c) RETURN w.title, c.title'], merged: 'stdout+stderr' });
   expect(rows(r.out)).toEqual([['Wheel', 'Car']]);
 });// @tg: verifies:: [[tests/tg-ontology#Ontology check#Unknown type]] {level: unit}
@@ -412,7 +401,7 @@ it('matches an inverse name in tg cypher', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Ontology check#Unknown type]]
 it('reports a doc typed with an undeclared type and an endpoint that names one', async () => {
   const types = ONTOLOGY['Types/code-types.md'].replace('to: [Constraint, Concept, Decision]', 'to: [Constraint, Concept, Decison]');
-  const dir = project({ ...DOCS, 'Types/code-types.md': types, 'lat.md/constraints.md': doc('Constriant', 'Constraints', '## GDPR\n\nPersonal data stays in the EU.\n\n## Retention\n\nLogs go after 30 days.\n') });
+  const dir = folder({ ...DOCS, 'Types/code-types.md': types, 'lat.md/constraints.md': doc('Constriant', 'Constraints', '## GDPR\n\nPersonal data stays in the EU.\n\n## Retention\n\nLogs go after 30 days.\n') });
   const r = await tg({ cwd: dir, args: ['ontology', 'check', '--json'], merged: 'stdout+stderr' });
   const findings = (JSON.parse(r.out) as { findings: { kind: string; file: string; message: string }[] }).findings.filter((f) => f.kind === 'unknown-type');
   expect(findings.map((f) => `${f.file}: ${f.message}`)).toEqual([
@@ -426,7 +415,7 @@ it('reports a doc typed with an undeclared type and an endpoint that names one',
 // @lat: [[tests/tg-ontology#Ontology listing#Type aliases listed and resolved]]
 it('lists type aliases and checks and queries docs typed with an alias as the primary type', async () => {
   const ontology = ONTOLOGY['Types/code-types.md'].replace('  Decision:\n', '  Decision:\n    aliases: [ADR, Choice]\n');
-  const dir = project({ ...DOCS, 'Types/code-types.md': ontology, 'lat.md/decisions.md': doc('ADR', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivated_by:: [[constraints#GDPR]] {weight: primary}\n') });
+  const dir = folder({ ...DOCS, 'Types/code-types.md': ontology, 'lat.md/decisions.md': doc('ADR', 'Decisions', '## Regional storage\n\nWe store data in Frankfurt.\n\n- motivated_by:: [[constraints#GDPR]] {weight: primary}\n') });
   const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as { types: { type: string; aliases: string[] }[] };
   expect(json.types.map((t) => [t.type, t.aliases])).toEqual([
     ['Decision', ['ADR', 'Choice']],
@@ -445,7 +434,7 @@ it('lists type aliases and checks and queries docs typed with an alias as the pr
 // @lat: [[tests/tg-ontology#Ontology as a graph#Schema graph queried]]
 // @tg: verifies:: [[openspec:schema-graph#Querying the ontology from the CLI#Ontology alone]]
 it('queries the ontology as a graph with tg ontology cypher', async () => {
-  const dir = project({ ...ONTOLOGY, ...decisions('') });
+  const dir = folder({ ...ONTOLOGY, ...decisions('') });
   const r = await tg({ cwd: dir, args: ['ontology', 'cypher', '--json', "MATCH (e:`tgs:SchemaEdgeType` {name: 'motivated_by'})-[:`tgs:edge_to`]->(t) RETURN t.name ORDER BY t.name"], merged: 'stdout+stderr' });
   expect(r.code).toBe(0);
   expect(rows(r.out)).toEqual([['Concept'], ['Constraint'], ['Decision']]);
@@ -462,7 +451,7 @@ it('queries the ontology as a graph with tg ontology cypher', async () => {
 // @lat: [[tests/tg-ontology#Ontology as a graph#Joined with the docs]]
 // @tg: verifies:: [[openspec:schema-graph#Querying the ontology from the CLI#Joined with docs]]
 it('joins the ontology with the docs in tg cypher --ontology', async () => {
-  const dir = project({ ...ONTOLOGY, ...decisions('- motivated_by:: [[constraints#GDPR]]\n') });
+  const dir = folder({ ...ONTOLOGY, ...decisions('- motivated_by:: [[constraints#GDPR]]\n') });
   const q = "MATCH (s:Section)-[:`tgs:instance_of`]->(t:`tgs:SchemaType` {declared: true}) RETURN t.name, count(s) ORDER BY t.name";
   const r = await tg({ cwd: dir, args: ['cypher', '--json', '--ontology', q], merged: 'stdout+stderr' });
   expect(r.code).toBe(0);
@@ -478,7 +467,7 @@ it('joins the ontology with the docs in tg cypher --ontology', async () => {
 // @lat: [[tests/tg-ontology#Ontology as a graph#Query without schema notes]]
 // @tg: verifies:: [[openspec:schema-graph#Querying the ontology from the CLI#No schema notes]]
 it('runs tg ontology cypher without schema notes as tg cypher does', async () => {
-  const dir = project(bareDecisions(''));
+  const dir = folder(bareDecisions(''));
   const q = 'MATCH (t:`tgs:SchemaType`) RETURN t.name ORDER BY t.name';
   const r = await tg({ cwd: dir, args: ['ontology', 'cypher', '--json', q] });
   expect([r.code, r.out, r.err]).toEqual([2, '', `${NO_ONTOLOGY}\n`]);

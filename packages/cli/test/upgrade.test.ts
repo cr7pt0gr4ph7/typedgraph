@@ -1,12 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isScalar, parseDocument, visit } from 'yaml';
 import '../src/commands/index.mjs';
 import { enrichOntology } from '../src/commands/upgrade.mjs';
 import { isNewer } from '../src/update.mjs';
-import { tg as runTg, type TgContext } from './support/tg.js';
+import { folder, tg as runTg, type TgContext } from './support/tg.js';
 
 /** The bundled ontology as an older tg wrote it: TGS 0.1, with no descriptions, elements or sections. */
 function olderOntology(): string {
@@ -18,15 +17,6 @@ function olderOntology(): string {
   });
   doc.set('tgs', '0.1');
   return `---\n${doc.toString({ lineWidth: 0, flowCollectionPadding: false }).trimEnd()}\n---\n${text.slice(m[0].length)}`;
-}
-
-function project(files: Record<string, string> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-upgrade-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
 }
 
 interface Opts {
@@ -84,7 +74,7 @@ describe('update check', () => {
   // @lat: [[tests/tg-upgrade#Update check#Continue with the running version]]
   // @tg: verifies:: [[openspec:tg-upgrade#Install with consent#Continue]] {level: integration}
   it('asks in a terminal and continues with the running version when told to', async () => {
-    const dir = project();
+    const dir = folder();
     const r = await tg(dir, ['init'], { latest: '0.26.0', pick: 'continue' });
     expect(r.asked[0]).toContain('tg 0.26.0 is available; this is 0.25.0');
     expect(r.execs).toEqual([]);
@@ -95,7 +85,7 @@ describe('update check', () => {
   // @lat: [[tests/tg-upgrade#Update check#Install and run again]]
   // @tg: verifies:: [[openspec:tg-upgrade#Install with consent#Install and run again]] {level: integration}
   it('installs the newer version and runs the same command again with it', async () => {
-    const dir = project();
+    const dir = folder();
     const r = await tg(dir, ['init', '--agent', 'claude'], { latest: '0.26.0', pick: 'update' });
     expect(r.execs.map((a) => a.join(' '))).toEqual([`${process.platform === 'win32' ? 'npm.cmd' : 'npm'} install -g @typedgraph/cli@0.26.0`, 'tg init --agent claude --no-update-check']);
     // The new version's exit code is the result, and this version writes nothing.
@@ -106,7 +96,7 @@ describe('update check', () => {
   // @lat: [[tests/tg-upgrade#Update check#Same options again]]
   // @tg: verifies:: [[openspec:tg-upgrade#Install with consent#Same options again]] {level: integration}
   it('passes the newer version negated and list options as they were given', async () => {
-    const dir = project();
+    const dir = folder();
     const update = { latest: '0.26.0', pick: 'update' } as const;
     expect((await tg(dir, ['upgrade', '--no-color'], update)).execs[1]).toEqual(['tg', 'upgrade', '--no-color', '--no-update-check']);
     expect((await tg(dir, ['init', '--agent', 'claude,cursor', '--yes=false', '--color'], update)).execs[1]).toEqual(['tg', 'init', '--agent', 'claude,cursor', '--color', '--no-update-check']);
@@ -114,7 +104,7 @@ describe('update check', () => {
 
   // @lat: [[tests/tg-upgrade#Update check#Under npx]]
   it('runs the newer version through npx when tg was started by npx', async () => {
-    const dir = project();
+    const dir = folder();
     const r = await tg(dir, ['upgrade'], { latest: '0.26.0', pick: 'update', env: { npm_command: 'exec' } });
     expect(r.execs).toEqual([['npx', '-y', '@typedgraph/cli@0.26.0', 'upgrade', '--no-update-check']]);
   });
@@ -122,19 +112,19 @@ describe('update check', () => {
   // @lat: [[tests/tg-upgrade#Update check#No check for scripts]]
   // @tg: verifies:: [[openspec:tg-upgrade#Update check#Scripts never wait]] {level: integration}
   it('never looks outside a terminal, with --yes, --no-update-check, in CI or when opted out', async () => {
-    expect((await tg(project(), ['init'], { latest: '0.26.0', terminal: false })).looked).toBe(0);
-    expect((await tg(project(), ['init', '--yes'], { latest: '0.26.0' })).looked).toBe(0);
-    expect((await tg(project(), ['init', '--no-update-check'], { latest: '0.26.0' })).looked).toBe(0);
-    expect((await tg(project(), ['init'], { latest: '0.26.0', env: { CI: 'true' } })).looked).toBe(0);
-    expect((await tg(project(), ['init'], { latest: '0.26.0', env: { TG_NO_UPDATE_CHECK: '1' } })).looked).toBe(0);
-    expect((await tg(project(), ['init'], { latest: '0.26.0', version: 'dev' })).looked).toBe(0);
+    expect((await tg(folder(), ['init'], { latest: '0.26.0', terminal: false })).looked).toBe(0);
+    expect((await tg(folder(), ['init', '--yes'], { latest: '0.26.0' })).looked).toBe(0);
+    expect((await tg(folder(), ['init', '--no-update-check'], { latest: '0.26.0' })).looked).toBe(0);
+    expect((await tg(folder(), ['init'], { latest: '0.26.0', env: { CI: 'true' } })).looked).toBe(0);
+    expect((await tg(folder(), ['init'], { latest: '0.26.0', env: { TG_NO_UPDATE_CHECK: '1' } })).looked).toBe(0);
+    expect((await tg(folder(), ['init'], { latest: '0.26.0', version: 'dev' })).looked).toBe(0);
   });
 
   // @lat: [[tests/tg-upgrade#Update check#Up to date or offline]]
   // @tg: verifies:: [[openspec:tg-upgrade#Update check#Nothing newer]] {level: integration}
   it('asks nothing when the running version is the newest or the registry does not answer', async () => {
     for (const latest of ['0.25.0', null]) {
-      const r = await tg(project(), ['init'], { latest });
+      const r = await tg(folder(), ['init'], { latest });
       expect(r.looked).toBe(1);
       expect(r.asked.some((t) => t.startsWith('tg '))).toBe(false);
     }
@@ -144,7 +134,7 @@ describe('update check', () => {
 describe('tg upgrade', () => {
   /** A project set up by `tg init`, then aged: the ontology and one skill from the last commit, one skill deleted. */
   async function aged(): Promise<string> {
-    const dir = project();
+    const dir = folder();
     await tg(dir, ['init', '--yes', '--spec', 'adr']);
     writeFileSync(join(dir, 'Types/code-types.md'), olderOntology());
     writeFileSync(join(dir, '.claude/skills/tg-docs/SKILL.md'), '---\nname: tg-docs\n---\nOld text.\n');
@@ -184,14 +174,14 @@ describe('tg upgrade', () => {
 
   // @lat: [[tests/tg-upgrade#Upgrade#No setup]]
   it('says so when the project has no tg setup', async () => {
-    const r = await tg(project({ 'README.md': '# Hi\n' }), ['upgrade', '--yes']);
+    const r = await tg(folder({ 'README.md': '# Hi\n' }), ['upgrade', '--yes']);
     expect(r.out).toContain('has no tg setup to upgrade; run tg init');
   });
 
   // @lat: [[tests/tg-upgrade#Upgrade#Folder that does not exist]]
   // @tg: verifies:: [[openspec:tg-upgrade#Upgrade command#Folder that does not exist]] {level: integration}
   it('refuses a folder that does not exist, or a file, with exit 2', async () => {
-    const dir = project({ 'README.md': '# Hi\n' });
+    const dir = folder({ 'README.md': '# Hi\n' });
     for (const name of ['nosuch', 'README.md']) {
       const r = await tg(dir, ['upgrade', name], { latest: '0.26.0', pick: 'update' });
       expect(r).toMatchObject({ code: 2, out: `${join(dir, name)} is not a directory\n`, execs: [] });

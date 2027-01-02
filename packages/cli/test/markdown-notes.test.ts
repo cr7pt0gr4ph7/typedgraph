@@ -1,9 +1,6 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -38,21 +35,12 @@ const BOOK: Record<string, string> = {
   'resources/ideas/Specs first.md': '---\ntype: Idea\n---\nA spec outlives the code.\n',
 };
 
-function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-md-notes-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
-
 const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Typed note with properties]] {level: integration}
 // @lat: [[tests/markdown-notes#Typed note with properties]]
 it('reads each Markdown note as one typed node with its properties', async () => {
-  const dir = project(BOOK);
+  const dir = folder(BOOK);
   expect(await rows(dir, 'MATCH (c:Chapter) RETURN c.path, c.status, c.number ORDER BY c.number')).toEqual([
     ['manuscript/01-intro.md', 'outline', 1],
     ['manuscript/02-specs.md', 'draft', 2],
@@ -66,7 +54,7 @@ it('reads each Markdown note as one typed node with its properties', async () =>
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Folder and exclusion]] {level: integration}
 // @lat: [[tests/markdown-notes#Folders and exclusions]]
 it('takes a folder, with or without a slash, and leaves out excluded folders, templates and schema notes', async () => {
-  const paths = async (notes: string[]) => (await rows(project({ ...BOOK, '.tg/config.json': JSON.stringify({ notes }) }), "MATCH (n) WHERE n.path ENDS WITH '.md' RETURN n.path ORDER BY n.path")).flat();
+  const paths = async (notes: string[]) => (await rows(folder({ ...BOOK, '.tg/config.json': JSON.stringify({ notes }) }), "MATCH (n) WHERE n.path ENDS WITH '.md' RETURN n.path ORDER BY n.path")).flat();
   const chapters = ['manuscript/01-intro.md', 'manuscript/02-specs.md', 'manuscript/book.md'];
   expect(await paths(['manuscript', '!manuscript/drafts'])).toEqual(expect.arrayContaining(chapters));
   expect(await paths(['manuscript', '!manuscript/drafts'])).not.toContain('manuscript/drafts/old.md');
@@ -79,7 +67,7 @@ it('takes a folder, with or without a slash, and leaves out excluded folders, te
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Links between notes and docs]] {level: integration}
 // @lat: [[tests/markdown-notes#Links between notes and docs]]
 it('connects notes to notes, notes to docs sections and docs sections to notes', async () => {
-  const dir = project(BOOK);
+  const dir = folder(BOOK);
   expect(await rows(dir, 'MATCH (c:Chapter)-[:relies_on]->(i:Idea)<-[:introduces]-(d:Chapter), (m:Manuscript)-[a:includes]->(c), (m)-[b:includes]->(d) WHERE b.order > a.order RETURN c.path, i.title, d.path')).toEqual([['manuscript/01-intro.md', 'Specs first', 'manuscript/02-specs.md']]);
   expect(await rows(dir, 'MATCH (c:Chapter)-[:motivated_by]->(d:Decision) RETURN c.path, d.title')).toEqual([['manuscript/01-intro.md', 'Short chapters']]);
   expect(await rows(dir, 'MATCH (d:Decision)-[:applies_to]->(c:Chapter) RETURN d.title, c.path')).toEqual([['Short chapters', 'manuscript/02-specs.md']]);
@@ -88,7 +76,7 @@ it('connects notes to notes, notes to docs sections and docs sections to notes',
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Docs names win]] {level: integration}
 // @lat: [[tests/markdown-notes#Docs names win]]
 it('keeps a docs link unambiguous when a note has the same name', async () => {
-  const dir = project({ ...BOOK, 'manuscript/decisions.md': '# Decisions chapter\n\nText.\n' });
+  const dir = folder({ ...BOOK, 'manuscript/decisions.md': '# Decisions chapter\n\nText.\n' });
   const r = await tg({ cwd: dir, args: ['check'] });
   expect(r.out).not.toContain('ambiguous');
   expect(r.code).toBe(0);
@@ -98,20 +86,20 @@ it('keeps a docs link unambiguous when a note has the same name', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Findings in notes]] {level: integration}
 // @lat: [[tests/markdown-notes#Findings in notes]]
 it('reports broken links as warnings, invalid frontmatter as an error and ontology violations', async () => {
-  const dir = project({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n\n- relies_on:: [[No such idea]]\n\n![[figure.png]]\n\n```md\n[[in code]]\n```\n', 'manuscript/04-yaml.md': '---\ntype: [Chapter\n---\n# Yaml\n' });
+  const dir = folder({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n\n- relies_on:: [[No such idea]]\n\n![[figure.png]]\n\n```md\n[[in code]]\n```\n', 'manuscript/04-yaml.md': '---\ntype: [Chapter\n---\n# Yaml\n' });
   const check = await tg({ cwd: dir, args: ['check'] });
   expect(check.code).toBe(1);
   expect(check.out).toContain('warning manuscript/03-bad.md:6: [[No such idea]] matches no note or docs section');
   expect(check.out).not.toContain('figure.png');
   expect(check.out).not.toContain('in code');
   expect(check.out).toContain('manuscript/04-yaml.md');
-  const ontology = await tg({ cwd: project({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n', 'manuscript/04.md': '---\ntype: Idea\n---\n# X\n\n- relies_on:: [[Specs first]]\n' }), args: ['ontology', 'check'] });
+  const ontology = await tg({ cwd: folder({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n', 'manuscript/04.md': '---\ntype: Idea\n---\n# X\n\n- relies_on:: [[Specs first]]\n' }), args: ['ontology', 'check'] });
   expect(ontology.code).toBe(1);
   expect(ontology.out).toContain("type 'Chaptr' is not in the ontology; did you mean 'Chapter'?");
   expect(ontology.out).toContain("manuscript/04.md:6: 'relies_on' starts at Chapter, not Idea");
-  expect((await tg({ cwd: project(BOOK), args: ['ontology', 'check'] })).code).toBe(0);
+  expect((await tg({ cwd: folder(BOOK), args: ['ontology', 'check'] })).code).toBe(0);
   // The section property the AsciiDoc reader adds to an edge is not a finding.
-  const adoc = await tg({ cwd: project({ ...BOOK, 'manuscript/05.adoc': '= Five\n:type: Chapter\n\n== Part\n\n// @' + 'tg: relies_on:: [[Specs first]]\n' }), args: ['ontology', 'check'] });
+  const adoc = await tg({ cwd: folder({ ...BOOK, 'manuscript/05.adoc': '= Five\n:type: Chapter\n\n== Part\n\n// @' + 'tg: relies_on:: [[Specs first]]\n' }), args: ['ontology', 'check'] });
   expect(adoc.out).not.toContain('section');
   expect(adoc.code).toBe(0);
 });
@@ -119,14 +107,14 @@ it('reports broken links as warnings, invalid frontmatter as an error and ontolo
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Entries that match nothing]] {level: integration}
 // @lat: [[tests/markdown-notes#Entries that match nothing]]
 it('warns when the notes entries match no file', async () => {
-  const r = await tg({ cwd: project({ ...BOOK, 'tg.md/decisions.md': '# Decisions\n\nIndex.\n', '.tg/config.json': '{"notes": ["chapters"]}' }), args: ['check'] });
+  const r = await tg({ cwd: folder({ ...BOOK, 'tg.md/decisions.md': '# Decisions\n\nIndex.\n', '.tg/config.json': '{"notes": ["chapters"]}' }), args: ['check'] });
   expect(r.code).toBe(0);
   expect(r.out).toContain('"notes" matches no Markdown or AsciiDoc file: chapters');
 });
 
 // @lat: [[tests/markdown-notes#Lookup]]
 it('finds notes with locate, section, search and context, also one without headings', async () => {
-  const dir = project(BOOK);
+  const dir = folder(BOOK);
   expect((await tg({ cwd: dir, args: ['section', 'manuscript/01-intro#Introduction'] })).out).toContain('What the reader can do.');
   expect((await tg({ cwd: dir, args: ['locate', 'Specs first'] })).out).toContain('resources/ideas/Specs first');
   expect((await tg({ cwd: dir, args: ['search', '--lexical', 'spec outlives code'] })).out).toContain('Specs first');

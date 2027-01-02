@@ -1,9 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
+import { folder, tg } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -47,15 +46,6 @@ const SITE: Record<string, string> = {
   'docs/quota.mdx': '---\ntype: Limit\n---\n# Quota\n\nHow much.\n',
 };
 
-function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-mdx-notes-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
-
 const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: dir, args: ['cypher', '--json', query] })).out) as { rows: unknown[][] }).rows;
 
 // @tg: verifies:: [[openspec:tg-cli#MDX notes#MDX page is a note]] {level: integration}
@@ -63,7 +53,7 @@ const rows = async (dir: string, query: string) => (JSON.parse((await tg({ cwd: 
 // @tg: verifies:: [[openspec:tg-cli#Edge properties and comments in MDX notes#Escaped property block]] {level: integration}
 // @lat: [[tests/mdx-notes#Typed page]]
 it('reads an MDX page as a typed note', async () => {
-  const dir = project(SITE);
+  const dir = folder(SITE);
   expect(await rows(dir, 'MATCH (g:Guide)-[r:explains]->(l:Limit) RETURN g.path, g.status, l.path, r.since ORDER BY l.path')).toEqual([
     ['docs/setup.mdx', 'draft', 'docs/limits.md', '2.3'],
     ['docs/setup.mdx', 'draft', 'docs/quota.mdx', null],
@@ -86,11 +76,11 @@ it('reads an MDX page as a typed note', async () => {
 it('links MDX pages with and without an extension', async () => {
   const links = ['[[setup]]', '[[setup.mdx]]', '[S](./setup)', '[S](./setup.mdx)', '[S](setup.md)'];
   const from = Object.fromEntries(links.map((l, n) => [`docs/from${n}.${n % 2 ? 'md' : 'mdx'}`, `# From ${n}\n\nSee ${l}.\n`]));
-  const dir = project({ ...SITE, ...from });
+  const dir = folder({ ...SITE, ...from });
   expect((await tg({ cwd: dir, args: ['check'] })).out).not.toMatch(/warning|error/i);
   expect(await rows(dir, "MATCH (a)-[]->(b {path: 'docs/setup.mdx'}) RETURN DISTINCT a.path ORDER BY a.path")).toEqual(Object.keys(from).sort().map((p) => [p]));
 
-  const both = project({ ...SITE, 'docs/setup.md': '# Setup\n\nOther.\n', 'docs/a.md': '# A\n\nSee [[setup]].\n', 'docs/b.md': '# B\n\nSee [[setup.mdx]].\n' });
+  const both = folder({ ...SITE, 'docs/setup.md': '# Setup\n\nOther.\n', 'docs/a.md': '# A\n\nSee [[setup]].\n', 'docs/b.md': '# B\n\nSee [[setup.mdx]].\n' });
   const check = await tg({ cwd: both, args: ['check'] });
   expect(check.code).toBe(1);
   expect(check.out + check.err).toMatch(/docs\/a\.md:3: Ambiguous link/);
@@ -100,7 +90,7 @@ it('links MDX pages with and without an extension', async () => {
 // @tg: verifies:: [[openspec:tg-cli#Edge properties and comments in MDX notes#Unescaped property block]] {level: integration}
 // @lat: [[tests/mdx-notes#Findings name the line]]
 it('reports findings at their line in the MDX file', async () => {
-  const dir = project({ ...SITE, 'docs/setup.mdx': SETUP.replace('\\{since: "2.3"\\}', '{since: "2.3"}').replace('[[quota]]', '[[setup]]') + '\nSee [[nowhere]].\n' });
+  const dir = folder({ ...SITE, 'docs/setup.mdx': SETUP.replace('\\{since: "2.3"\\}', '{since: "2.3"}').replace('[[quota]]', '[[setup]]') + '\nSee [[nowhere]].\n' });
   expect(await rows(dir, 'MATCH (:Guide)-[r:explains]->(:Limit) RETURN r.since')).toEqual([[null]]);
   const check = (await tg({ cwd: dir, args: ['check'] })).out;
   expect(check).toMatch(/docs\/setup\.mdx:11.*MDX reads/s);
@@ -115,7 +105,7 @@ it('reports findings at their line in the MDX file', async () => {
 it('scans MDX files for annotations, also when they are notes', async () => {
   const at = '@' + 'tg:';
   const annotated = `# Page\n\n{/* ${at} {audience: admins} */}\n\n{/* ${at} implements:: [[lat]] {since: "2.3"} */}\n\n// ${'@' + 'lat:'} [[nowhere]]\n`;
-  const dir = project({ ...SITE, 'docs/page.mdx': annotated, 'web/page.mdx': annotated });
+  const dir = folder({ ...SITE, 'docs/page.mdx': annotated, 'web/page.mdx': annotated });
   const check = await tg({ cwd: dir, args: ['check'] });
   expect(check.code).toBe(1);
   for (const file of ['docs/page.mdx', 'web/page.mdx']) {
@@ -138,8 +128,8 @@ it('reads an edge in an MDX comment once', async () => {
     ['docs/setup.mdx', 'docs/limits.md', '3'],
     ['docs/setup.mdx', 'docs/quota.mdx', '4'],
   ];
-  const only = project({ ...SITE, 'docs/setup.mdx': page, '.tg/config.json': '{"notes": ["docs/**/*.{md,mdx}"], "code": ["src"]}' });
-  const both = project({ ...SITE, 'docs/setup.mdx': page });
+  const only = folder({ ...SITE, 'docs/setup.mdx': page, '.tg/config.json': '{"notes": ["docs/**/*.{md,mdx}"], "code": ["src"]}' });
+  const both = folder({ ...SITE, 'docs/setup.mdx': page });
   for (const dir of [only, both]) {
     expect(await rows(dir, query)).toEqual(edges);
     expect(await withCode(dir), dir).toEqual(edges);
@@ -152,7 +142,7 @@ it('reads an edge in an MDX comment once', async () => {
 // @tg: verifies:: [[openspec:tg-cli#MDX notes#MDX in the docs folder]] {level: integration}
 // @lat: [[tests/mdx-notes#Not in the docs folder]]
 it('reads no MDX file in the docs folder', async () => {
-  const r = await tg({ cwd: project({ ...SITE, 'lat.md/page.mdx': '# Page\n\nText.\n' }), args: ['check'] });
+  const r = await tg({ cwd: folder({ ...SITE, 'lat.md/page.mdx': '# Page\n\nText.\n' }), args: ['check'] });
   expect(r.code).toBe(1);
   expect(r.out + r.err).toMatch(/page\.mdx.*not a \.md file/s);
 });

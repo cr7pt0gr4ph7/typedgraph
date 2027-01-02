@@ -1,18 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg as runTg, type TgContext } from './support/tg.js';
-
-function project(files: Record<string, string> = {}): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-docs-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
+import { folder, tg as runTg, type TgContext } from './support/tg.js';
 
 /** Run tg; with `picked`, as a person at a terminal who keeps the default checklists and picks the given docs folder. */
 async function tg(cwd: string, args: string[], picked?: string, stdin = '') {
@@ -42,7 +32,7 @@ const TG_DOCS = {
 // @lat: [[tests/cli-core#Project root discovery#tg.md project]]
 // @tg: verifies:: [[openspec:tg-cli#Project root discovery#tg.md project]]
 it('finds the root of a tg.md project from a subdirectory', async () => {
-  const dir = project({ ...TG_DOCS, 'src/a.ts': 'export const a = 1;\n' });
+  const dir = folder({ ...TG_DOCS, 'src/a.ts': 'export const a = 1;\n' });
   const r = await tg(join(dir, 'src'), ['check']);
   expect(r.out).toContain('All checks passed');
   expect(r.code).toBe(0);
@@ -52,7 +42,7 @@ it('finds the root of a tg.md project from a subdirectory', async () => {
 // @lat: [[tests/cli-core#Docs folder#tg.md sections]]
 // @tg: verifies:: [[openspec:tg-cli#Docs folder#tg.md sections]]
 it('reads sections, ids, index and annotations from tg.md', async () => {
-  const dir = project({ ...TG_DOCS, 'src/login.ts': `// ${LAT} [[auth#Login]]\nexport function login() {}\n` });
+  const dir = folder({ ...TG_DOCS, 'src/login.ts': `// ${LAT} [[auth#Login]]\nexport function login() {}\n` });
   const section = await tg(dir, ['section', 'auth#Login', '--json']);
   expect(section.out).toContain('"id":"tg.md/auth#Auth#Login"');
   const check = await tg(dir, ['check']);
@@ -65,7 +55,7 @@ it('reads sections, ids, index and annotations from tg.md', async () => {
 // @lat: [[tests/cli-core#Docs folder#lat.md wins]]
 // @tg: verifies:: [[openspec:tg-cli#Docs folder#lat.md wins]]
 it('reads lat.md and ignores tg.md when both exist', async () => {
-  const dir = project({ ...TG_DOCS, 'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[billing]] — billing\n', 'lat.md/billing.md': '# Billing\n\nInvoices.\n' });
+  const dir = folder({ ...TG_DOCS, 'lat.md/lat.md': '# Lat\n\nIndex.\n\n- [[billing]] — billing\n', 'lat.md/billing.md': '# Billing\n\nInvoices.\n' });
   expect((await tg(dir, ['section', 'billing', '--json'])).out).toContain('lat.md/billing');
   expect((await tg(dir, ['section', 'auth#Login'])).code).not.toBe(0);
 });
@@ -73,7 +63,7 @@ it('reads lat.md and ignores tg.md when both exist', async () => {
 // @tg: verifies:: [[tests/cli-core#Docs folder#Hook names the folder]] {since: "2026-10-14", level: unit}
 // @lat: [[tests/cli-core#Docs folder#Hook names the folder]]
 it('names the tg.md folder in hook messages', async () => {
-  const dir = project(TG_DOCS);
+  const dir = folder(TG_DOCS);
   const r = await tg(dir, ['hook', 'claude', 'UserPromptSubmit'], undefined, JSON.stringify({ prompt: 'login' }));
   expect(r.out).toContain('`tg.md/` must stay in sync');
   expect(r.out).not.toContain('lat.md/');
@@ -83,7 +73,7 @@ it('names the tg.md folder in hook messages', async () => {
 // @lat: [[tests/tg-agent#Docs folder choice#Asked in a terminal]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Docs folder choice#Asked in a terminal]]
 it('asks which docs folder to create and installs files for tg.md', async () => {
-  const dir = project();
+  const dir = folder();
   const r = await tg(dir, ['init'], 'tg.md');
   expect(r.asked).toEqual(['Docs folder to create']);
   expect(read(dir, 'tg.md/tg.md')).toContain('[[code-ontology]]');
@@ -99,25 +89,25 @@ it('asks which docs folder to create and installs files for tg.md', async () => 
 // @lat: [[tests/tg-agent#Docs folder choice#Flag for scripts]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Docs folder choice#Flag for scripts]]
 it('creates tg.md with --docs tg.md and rejects an unknown folder', async () => {
-  const dir = project();
+  const dir = folder();
   await tg(dir, ['init', '--docs', 'tg.md', '--write']);
   expect(existsSync(join(dir, 'tg.md/tg.md'))).toBe(true);
   expect(existsSync(join(dir, 'tg.md/code-ontology.md'))).toBe(true);
   expect(existsSync(join(dir, 'lat.md'))).toBe(false);
-  expect((await tg(project(), ['init', '--docs', 'docs'])).code).toBe(2);
+  expect((await tg(folder(), ['init', '--docs', 'docs'])).code).toBe(2);
 });
 
 // @tg: verifies:: [[tests/tg-agent#Docs folder choice#Existing lat.md kept]] {since: "2026-10-14", level: unit}
 // @lat: [[tests/tg-agent#Docs folder choice#Existing lat.md kept]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Docs folder choice#Existing lat.md kept]]
 it('keeps an existing lat.md folder and says so when --docs asks for tg.md', async () => {
-  const dir = project({ 'lat.md/lat.md': '# Lat\n\nIndex.\n' });
+  const dir = folder({ 'lat.md/lat.md': '# Lat\n\nIndex.\n' });
   const r = await tg(dir, ['init', '--docs', 'tg.md', '--write']);
   expect(r.out).toContain('lat.md/ already exists and is used');
   expect(existsSync(join(dir, 'tg.md'))).toBe(false);
   expect(read(dir, 'CLAUDE.md')).toContain('`lat.md/`');
   // An existing folder is never asked about.
-  const again = await tg(project({ 'tg.md/tg.md': '# Docs\n\nIndex.\n' }), ['init'], 'lat.md');
+  const again = await tg(folder({ 'tg.md/tg.md': '# Docs\n\nIndex.\n' }), ['init'], 'lat.md');
   expect(again.asked).toEqual([]);
 });
 
@@ -125,7 +115,7 @@ it('keeps an existing lat.md folder and says so when --docs asks for tg.md', asy
 // @lat: [[tests/tg-agent#Docs folder choice#Default without a terminal]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Docs folder choice#Default without a terminal]]
 it('plans lat.md without asking outside a terminal', async () => {
-  const r = await tg(project(), ['init', '--json']);
+  const r = await tg(folder(), ['init', '--json']);
   const plan = JSON.parse(r.out) as { docs: string; changes: { path: string }[] };
   expect(plan.docs).toBe('lat.md');
   expect(plan.changes.map((c) => c.path)).toContain('lat.md/lat.md');
@@ -135,7 +125,7 @@ it('plans lat.md without asking outside a terminal', async () => {
 // @lat: [[tests/cli-core#Project root discovery#Repository named lat.md]]
 // @tg: verifies:: [[openspec:tg-cli#Project root discovery#Repository named lat.md]]
 it('does not take a git clone named lat.md for a docs folder', async () => {
-  const work = project({ 'lat.md/.git/HEAD': 'ref: refs/heads/main\n', 'lat.md/README.md': '# lat.md tool\n', 'app/src/a.ts': 'export const a = 1;\n' });
+  const work = folder({ 'lat.md/.git/HEAD': 'ref: refs/heads/main\n', 'lat.md/README.md': '# lat.md tool\n', 'app/src/a.ts': 'export const a = 1;\n' });
   const r = await tg(join(work, 'app'), ['check']);
   expect(r.code).toBe(2);
   expect(r.out).toContain('no lat.md/, tg.md/ or .tg/ found');
@@ -145,7 +135,7 @@ it('does not take a git clone named lat.md for a docs folder', async () => {
 // @lat: [[tests/tg-agent#Safe init#Own folder, not a parent]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Safe init#Own folder, not a parent]]
 it('sets up the folder it runs in, never a parent project', async () => {
-  const work = project({ 'lat.md/lat.md': '# Work\n\nIndex.\n', 'app/src/a.ts': 'export const a = 1;\n' });
+  const work = folder({ 'lat.md/lat.md': '# Work\n\nIndex.\n', 'app/src/a.ts': 'export const a = 1;\n' });
   const r = await tg(join(work, 'app'), ['init']);
   expect(r.code).toBe(0);
   expect(existsSync(join(work, 'app/CLAUDE.md'))).toBe(true);

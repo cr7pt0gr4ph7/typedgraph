@@ -1,21 +1,11 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from '../src/config.mjs';
 import { forSchema } from '../src/commands/init.mjs';
 import { forTemplates } from '../src/commands/gen.mjs';
-import { tg } from './support/tg.js';
-
-function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-schema-folder-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
+import { folder, tg } from './support/tg.js';
 
 const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 
@@ -46,9 +36,9 @@ describe('schema folder resolution', () => {
   // @lat: [[tests/cli-core#Schema folder#Flag over config over default]]
   // @tg: verifies:: [[openspec:tg-cli#Schema folder#Flag over config over default]]
   it('takes --schema-folder, else schemaFolder in .tg/config.json, else Types/', () => {
-    const plain = project({});
+    const plain = folder({});
     expect(resolveSchemaFolder(plain, undefined)).toEqual({ folder: 'Types/', error: null });
-    const configured = project({ '.tg/config.json': '{"schemaFolder": "./Ontology/"}' });
+    const configured = folder({ '.tg/config.json': '{"schemaFolder": "./Ontology/"}' });
     expect(resolveSchemaFolder(configured, undefined)).toEqual({ folder: 'Ontology/', error: null });
     expect(resolveSchemaFolder(configured, 'Schemas')).toEqual({ folder: 'Schemas/', error: null });
     expect(resolveSchemaFolder(configured, '../elsewhere').error).toBe('--schema-folder must stay inside the project');
@@ -59,7 +49,7 @@ describe('schema folder resolution', () => {
   // @tg: verifies:: [[tests/cli-core#Schema folder#Broken config key]] {level: unit}
   // @lat: [[tests/cli-core#Schema folder#Broken config key]]
   it('reports a broken schemaFolder without losing the notes globs', () => {
-    const dir = project({ '.tg/config.json': '{"notes": ["book/**/*.adoc"], "schemaFolder": 3}' });
+    const dir = folder({ '.tg/config.json': '{"notes": ["book/**/*.adoc"], "schemaFolder": 3}' });
     const { config, error } = readConfig(dir);
     expect(config).toEqual({ notes: ['book/**/*.adoc'] });
     expect(error).toBe('.tg/config.json: "schemaFolder" must be a folder path');
@@ -74,7 +64,7 @@ describe('schema folder resolution', () => {
     const templates = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? templates(join(d, f)) : [join(d, f)]));
     for (const f of templates(join(__dirname, '../templates'))) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(?<![\w./-])(Types|Templates)\//);
     expect(forTemplates('template: "[[{{templates-folder}}Decision]]"')).toBe('template: "[[Templates/Decision]]"');
-    const dir = project({ '.tg/config.json': '{"schemaFolder": "Ontology"}' });
+    const dir = folder({ '.tg/config.json': '{"schemaFolder": "Ontology"}' });
     for (const target of ['claude.md', 'cursor-rules.md', 'skill.md', 'ontology.md', 'ontology-schema.md', 'spec-ontology.md']) {
       const out = (await tg({ cwd: dir, args: ['gen', target] })).out;
       expect(out, target).toContain('Ontology/');
@@ -90,7 +80,7 @@ describe('commands that read the schema', () => {
   // @lat: [[tests/cli-core#Schema folder#Reading commands]]
   // @tg: verifies:: [[openspec:tg-cli#Schema folder#Every reading command]]
   it('cypher, ontology, validate, ontology export and migrate read the configured folder, and the flag overrides it', async () => {
-    const dir = project({ ...DOCS, 'Ontology/code-types.md': SCHEMA, '.tg/config.json': '{"schemaFolder": "Ontology"}' });
+    const dir = folder({ ...DOCS, 'Ontology/code-types.md': SCHEMA, '.tg/config.json': '{"schemaFolder": "Ontology"}' });
     const ontology = await tg({ cwd: dir, args: ['ontology', '--json'] });
     expect(JSON.parse(ontology.out)).toMatchObject({ folder: 'Ontology/' });
     expect(JSON.parse(ontology.out).types.map((t: { type: string }) => t.type)).toEqual(['Decision', 'Constraint', 'Concept']);
@@ -103,7 +93,7 @@ describe('commands that read the schema', () => {
     expect(await count('--schema-folder', 'Nothing', '--ignore', 'missing-ontology')).toEqual([[0]]);
     expect((await tg({ cwd: dir, args: ['validate', '--json'] })).code).toBe(0);
     // A broken declaration in Ontology/ fails validate only when it reads that folder.
-    const broken = project({ 'Ontology/Person.md': '---\nschema:\n  edges: 5\n---\n', '.tg/config.json': '{"schemaFolder": "Ontology"}' });
+    const broken = folder({ 'Ontology/Person.md': '---\nschema:\n  edges: 5\n---\n', '.tg/config.json': '{"schemaFolder": "Ontology"}' });
     expect((await tg({ cwd: broken, args: ['validate', '--schema-only'] })).code).toBe(1);
     expect((await tg({ cwd: broken, args: ['validate', '--schema-only', '--schema-folder', 'Ontology'] })).code).toBe(1);
     expect((await tg({ cwd: broken, args: ['validate', '--schema-only', '--schema-folder', 'Types', '--ignore', 'missing-ontology'] })).code).toBe(0);
@@ -119,7 +109,7 @@ describe('commands that read the schema', () => {
   // @lat: [[tests/cli-core#Schema folder#Bad flag value]]
   // @tg: verifies:: [[openspec:tg-cli#Schema folder#Folder outside the project]]
   it('refuses a schema folder outside the project in every command that takes the flag', async () => {
-    const dir = project({ ...DOCS, 'Types/code-types.md': SCHEMA });
+    const dir = folder({ ...DOCS, 'Types/code-types.md': SCHEMA });
     const commands = [['cypher', 'RETURN 1'], ['ontology'], ['ontology', 'check'], ['validate'], ['ontology', 'export', 'x.ttl'], ['migrate', '--dry-run'], ['init', '--yes', '--dry-run', '--no-update-check'], ['upgrade', '--dry-run', '--no-update-check']];
     for (const args of commands) {
       const r = await tg({ cwd: dir, args: [...args, '--schema-folder', '../up'] });
@@ -134,7 +124,7 @@ describe('init and upgrade', () => {
   // @lat: [[tests/tg-agent#Schema folder choice#Init into another folder]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Schema folder choice#Init into another folder]]
   it('init --schema-folder writes the ontology there, names it in the instructions and records it in .tg/config.json', async () => {
-    const dir = project({});
+    const dir = folder({});
     const r = await tg({ cwd: dir, args: ['init', '--yes', '--agent', 'claude', '--spec', 'adr', '--roles', 'none', '--schema-folder', 'Ontology', '--no-update-check'] });
     expect(r.code).toBe(0);
     for (const f of ['code-types.md', 'core-types.md', 'spec-types.md']) expect(existsSync(join(dir, 'Ontology', f)), f).toBe(true);
@@ -159,13 +149,13 @@ describe('init and upgrade', () => {
   // @lat: [[tests/tg-agent#Schema folder choice#Default folder writes no config]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Schema folder choice#Default folder writes no config]]
   it('init without the flag, or with the default folder, writes no .tg/config.json; a new value keeps other keys', async () => {
-    const plain = project({});
+    const plain = folder({});
     await tg({ cwd: plain, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--no-update-check'] });
     expect(existsSync(join(plain, '.tg'))).toBe(false);
     await tg({ cwd: plain, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--schema-folder', 'Types', '--no-update-check'] });
     expect(existsSync(join(plain, '.tg'))).toBe(false);
 
-    const kept = project({ '.tg/config.json': '{\n  "notes": ["book/**/*.adoc"],\n  "schemaFolder": "Ontology"\n}\n' });
+    const kept = folder({ '.tg/config.json': '{\n  "notes": ["book/**/*.adoc"],\n  "schemaFolder": "Ontology"\n}\n' });
     await tg({ cwd: kept, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--schema-folder', 'Schemas', '--no-update-check'] });
     expect(JSON.parse(read(kept, '.tg/config.json'))).toEqual({ notes: ['book/**/*.adoc'], schemaFolder: 'Schemas' });
     expect(existsSync(join(kept, 'Schemas/code-types.md'))).toBe(true);
@@ -175,14 +165,14 @@ describe('init and upgrade', () => {
   // @lat: [[tests/tg-upgrade#Schema folder]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Schema folder choice#Upgrade follows the folder]]
   it('upgrade refreshes the ontology in the configured folder and records a folder given with the flag', async () => {
-    const dir = project({});
+    const dir = folder({});
     await tg({ cwd: dir, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--schema-folder', 'Ontology', '--no-update-check'] });
     // An older core is replaced in the folder it lives in.
     writeFileSync(join(dir, 'Ontology/core-types.md'), '---\nedgeTypes: {}\n---\n# Core\n\nOld.\n');
     const up = await tg({ cwd: dir, args: ['upgrade', '--yes', '--json', '--no-update-check'] });
     expect(JSON.parse(up.out).changes).toEqual([{ path: 'Ontology/core-types.md', created: false }]);
 
-    const moved = project({});
+    const moved = folder({});
     await tg({ cwd: moved, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--no-update-check'] });
     const r = await tg({ cwd: moved, args: ['upgrade', '--yes', '--json', '--schema-folder', 'Ontology', '--no-update-check'] });
     const paths = JSON.parse(r.out).changes.map((c: { path: string }) => c.path);
@@ -199,13 +189,13 @@ describe('templates folder', () => {
   // @lat: [[tests/cli-core#Templates folder#Templates flag over config over default]]
   // @tg: verifies:: [[openspec:tg-cli#Templates folder#Templates flag over config over default]]
   it('takes --templates-folder, else templatesFolder in .tg/config.json, else Templates/', async () => {
-    const configured = project({ '.tg/config.json': '{"templatesFolder": "./Blueprints/"}' });
+    const configured = folder({ '.tg/config.json': '{"templatesFolder": "./Blueprints/"}' });
     expect(resolveTemplatesFolder(configured, undefined)).toEqual({ folder: 'Blueprints/', error: null });
     expect((await tg({ cwd: configured, args: ['gen', 'ontology-schema.md'] })).out).toContain('template: "[[Blueprints/Decision]]"');
     expect((await tg({ cwd: configured, args: ['gen', 'ontology.md', '--templates-folder', 'Stencils'] })).out).toContain('`Stencils/` holds a starting note');
     expect((await tg({ cwd: configured, args: ['gen', 'ontology-schema.md', '--templates-folder', 'Stencils'] })).out).toContain('template: "[[Stencils/Decision]]"');
-    expect((await tg({ cwd: project({}), args: ['gen', 'ontology-schema.md'] })).out).toContain('template: "[[Templates/Decision]]"');
-    const broken = project({ '.tg/config.json': '{"templatesFolder": 3}' });
+    expect((await tg({ cwd: folder({}), args: ['gen', 'ontology-schema.md'] })).out).toContain('template: "[[Templates/Decision]]"');
+    const broken = folder({ '.tg/config.json': '{"templatesFolder": 3}' });
     expect(readConfig(broken).error).toBe('.tg/config.json: "templatesFolder" must be a folder path');
     expect(resolveTemplatesFolder(broken, undefined).folder).toBe('Templates/');
   });
@@ -215,12 +205,12 @@ describe('templates folder', () => {
   // @tg: verifies:: [[openspec:tg-cli#Templates folder#Templates folder clashes with the schema folder]]
   it('refuses a templates folder outside the project or equal to the schema folder', async () => {
     for (const args of [['init', '--yes', '--agent', 'claude'], ['upgrade', '--yes'], ['migrate', '--dry-run'], ['gen', 'claude.md']]) {
-      const r = await tg({ cwd: project(DOCS), args: [...args, '--templates-folder', '../up', ...(['init', 'upgrade'].includes(args[0]!) ? ['--no-update-check'] : [])] });
+      const r = await tg({ cwd: folder(DOCS), args: [...args, '--templates-folder', '../up', ...(['init', 'upgrade'].includes(args[0]!) ? ['--no-update-check'] : [])] });
       expect(r.code, args[0]).toBe(2);
       expect(r.err, args[0]).toContain('--templates-folder must stay inside the project');
     }
     for (const args of [['init', '--yes', '--agent', 'claude'], ['upgrade', '--yes'], ['migrate', '--dry-run']]) {
-      const dir = project(DOCS);
+      const dir = folder(DOCS);
       const r = await tg({ cwd: dir, args: [...args, '--templates-folder', 'Types', ...(['init', 'upgrade'].includes(args[0]!) ? ['--no-update-check'] : [])] });
       expect(r.code, args[0]).toBe(2);
       expect(r.err, args[0]).toContain('must differ from the schema folder');
@@ -232,7 +222,7 @@ describe('templates folder', () => {
   // @lat: [[tests/tg-agent#Templates folder choice#Init writes templates into another folder]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Templates folder choice#Init writes templates into another folder]]
   it('init --templates-folder writes the type templates there, links them from the schema and records the folder', async () => {
-    const dir = project({});
+    const dir = folder({});
     const r = await tg({ cwd: dir, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--templates-folder', 'Blueprints', '--no-update-check'] });
     expect(r.code).toBe(0);
     for (const t of ['Decision', 'Requirement', 'Scenario', 'Constraint', 'Concept', 'Change']) expect(existsSync(join(dir, 'Blueprints', `${t}.md`)), t).toBe(true);
@@ -250,7 +240,7 @@ describe('templates folder', () => {
     expect(existsSync(join(dir, 'Templates'))).toBe(false);
 
     // Without the flag, or with the default folder, no config is written.
-    const plain = project({});
+    const plain = folder({});
     await tg({ cwd: plain, args: ['init', '--yes', '--agent', 'claude', '--spec', 'none', '--roles', 'none', '--templates-folder', 'Templates', '--no-update-check'] });
     expect(existsSync(join(plain, '.tg'))).toBe(false);
   });

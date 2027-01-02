@@ -29,7 +29,7 @@ export async function tg({ cwd, args, stdin, merged }: TgOptions, ctx?: TgContex
 }
 
 /** Make a new temporary folder with these files, given as path to content, and return its path. */
-export function folder(files: Record<string, string>): string {
+export function folder(files: Record<string, string> = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-test-'));
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });

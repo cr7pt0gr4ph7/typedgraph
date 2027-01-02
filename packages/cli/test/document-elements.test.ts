@@ -1,18 +1,6 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { tg } from './support/tg.js';
-
-function project(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'tg-elements-'));
-  for (const [rel, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, rel)), { recursive: true });
-    writeFileSync(join(dir, rel), text);
-  }
-  return dir;
-}
+import { folder, tg } from './support/tg.js';
 
 // Split so the repository's own scan does not read the fixtures as annotations.
 const TG = '@' + 'tg:';
@@ -62,7 +50,7 @@ const FILES = {
 // @lat: [[tests/document-elements#CLI#Listing shows elements]]
 // @tg: verifies:: [[openspec:document-elements#Ontology listing explains documents#Listing shows elements]] {level: integration}
 it('lists descriptions, elements and sections, and includes them in JSON', async () => {
-  const dir = project(FILES);
+  const dir = folder(FILES);
   const r = await tg({ cwd: dir, args: ['ontology'], merged: 'stdout+stderr' });
   expect(r.out).toContain('  Decision  (Types/types.md)\n    A choice that was made.');
   expect(r.out).toContain('      <option> — An option that was considered.\n        attributes:\n          outcome (text, chosen|rejected)');
@@ -77,7 +65,7 @@ it('lists descriptions, elements and sections, and includes them in JSON', async
 // @lat: [[tests/document-elements#CLI#Element links checked]]
 // @tg: verifies:: [[openspec:document-elements#Addressing by id#Element in an ADR]] {level: integration}
 it('checks element links from code and reaches element nodes in cypher', async () => {
-  const dir = project(FILES);
+  const dir = folder(FILES);
   const c = await tg({ cwd: dir, args: ['check'], merged: 'stdout+stderr' });
   expect(c.out).toContain('All checks passed');
   const q = await tg({ cwd: dir, args: ['cypher', '--json', 'MATCH (c:CodeSymbol)-[:implements]->(e:Element) RETURN c.symbol, e.element ORDER BY c.symbol'], merged: 'stdout+stderr' });
@@ -85,7 +73,7 @@ it('checks element links from code and reaches element nodes in cypher', async (
     ['cache', 'lat.md/decisions#^redis'],
     ['store', 'adr:0003#^mysql'],
   ]);
-  const broken = project({ ...FILES, 'src/store.ts': `// ${TG} implements:: [[adr:3#^mysq]]\nexport function store() {}\n` });
+  const broken = folder({ ...FILES, 'src/store.ts': `// ${TG} implements:: [[adr:3#^mysq]]\nexport function store() {}\n` });
   const b = await tg({ cwd: broken, args: ['check'], merged: 'stdout+stderr' });
   expect(b.code).toBe(1);
   expect(b.out).toContain('no element "mysq" in adr:3');
@@ -93,7 +81,7 @@ it('checks element links from code and reaches element nodes in cypher', async (
 
 // @lat: [[tests/document-elements#CLI#Ontology check reports documents]]
 it('reports document findings in tg ontology check', async () => {
-  const dir = project(FILES);
+  const dir = folder(FILES);
   const r = await tg({ cwd: dir, args: ['ontology', 'check'], merged: 'stdout+stderr' });
   expect(r.code).toBe(1);
   expect(r.out).toContain("lat.md/decisions.md:12: <option> attribute 'outcome' is 'maybe'; allowed: chosen, rejected");
@@ -104,7 +92,7 @@ it('reports document findings in tg ontology check', async () => {
 
 // @lat: [[tests/document-elements#CLI#Validate checks typed notes]]
 it('checks typed vault notes in tg validate', async () => {
-  const dir = project({ 'Types/types.md': TYPES, 'Skills/Review.md': '---\ntype: Skill\n---\n# Review\n\nNo trigger.\n' });
+  const dir = folder({ 'Types/types.md': TYPES, 'Skills/Review.md': '---\ntype: Skill\n---\n# Review\n\nNo trigger.\n' });
   const r = await tg({ cwd: dir, args: ['validate', '--json'], merged: 'stdout+stderr' });
   const findings = (JSON.parse(r.out) as { findings: { code: string; path: string }[] }).findings;
   expect(findings.map((f) => [f.code, f.path])).toEqual([['missing-element', 'Skills/Review.md']]);
@@ -113,7 +101,7 @@ it('checks typed vault notes in tg validate', async () => {
 // @lat: [[tests/document-elements#CLI#Code ontology describes itself]]
 // @tg: verifies:: [[openspec:document-elements#Code ontology describes itself#Descriptions installed]] {level: integration}
 it('installs a code ontology that describes every type and edge type', async () => {
-  const dir = project({ 'lat.md/lat.md': '# Docs\n\nIndex.\n' });
+  const dir = folder({ 'lat.md/lat.md': '# Docs\n\nIndex.\n' });
   await tg({ cwd: dir, args: ['init', '--write', '--spec', 'adr'], merged: 'stdout+stderr' });
   const json = JSON.parse((await tg({ cwd: dir, args: ['ontology', '--json'], merged: 'stdout+stderr' })).out) as {
     types: { type: string; description: string | null; elements: { tag: string }[]; sections: { heading: string }[] }[];
@@ -132,7 +120,7 @@ it('installs a code ontology that describes every type and edge type', async () 
 // @lat: [[tests/document-elements#CLI#Element ids looked up]]
 // @tg: verifies:: [[openspec:document-elements#Addressing by id#Look up an element]] {level: integration}
 it('finds an element by its id in locate, section, refs and expand', async () => {
-  const dir = project({ ...FILES, 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']}\n## Storage\n\nSee [[decisions#^redis]].\n` });
+  const dir = folder({ ...FILES, 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']}\n## Storage\n\nSee [[decisions#^redis]].\n` });
   const json = async (...args: string[]) => JSON.parse((await tg({ cwd: dir, args: [...args, '--json'], merged: 'stdout+stderr' })).out);
   const holder = 'lat.md/decisions#Decisions#Tokens';
   expect(await json('locate', 'decisions#^redis')).toMatchObject([{ id: holder, reason: 'holds <option id="redis"> at line 12' }]);
