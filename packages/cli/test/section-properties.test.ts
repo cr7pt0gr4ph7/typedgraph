@@ -319,6 +319,46 @@ it('keeps the properties of list items off the section of the note', async () =>
   expect(await rows(dir, "MATCH (r {risk: 'high'}) RETURN r.name")).toEqual([['FR-001']]);
 });
 
+// @tg: verifies:: [[openspec:section-properties#Properties in table cells#Requirement as a table row]] {level: integration}
+// @lat: [[tests/property-comments#Requirement as a table row]]
+it('gives a comment in a cell to the requirement of the row', async () => {
+  const dir = project({
+    ...INSTALLED,
+    'docs/current/login/requirements.md': '# Login\n\n| ID | Requirement | Priority |\n| --- | --- | --- |\n| R1 | Sign in <!-- @tg: {risk: high} --> | P0 |\n| R2 | Sign out | P1 |\n| R3 <!-- @tg: {risk: low} --> | Sign up | P2 <!-- @tg: {risk: high} --> |\n',
+  });
+  expect(await rows(dir, 'MATCH (r:Requirement) RETURN r.name, r.text, r.priority, r.risk ORDER BY r.name')).toEqual([['R1', 'Sign in', 'P0', 'high'], ['R2', 'Sign out', 'P1', null], ['R3', 'Sign up', 'P2', 'high']]);
+  expect((await tg(dir, 'check')).out).not.toContain('property comment');
+  expect((await tg(dir, 'ontology', 'check')).code).toBe(0);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties in table cells#Table in a section]] {level: integration}
+// @lat: [[tests/property-comments#Table in a section]]
+it('gives a comment in a table to the section around it', async () => {
+  const dir = project(decisions('## A\n\n| Option | Why |\n| --- | --- |\n| one | fast <!-- @tg: {owner: core} --> |\n'));
+  expect(await rows(dir, "MATCH (s {owner: 'core'}) RETURN s.title, s.summary")).toEqual([['A', expect.not.stringContaining('owner')]]);
+  expect((await tg(dir, 'check')).code).toBe(0);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties in table cells#Unreadable comment in a cell]] {level: integration}
+// @lat: [[tests/property-comments#Unreadable comment in a cell]]
+it('reports comments in cells that it cannot read', async () => {
+  const table = (cell: string) => `| ID | Requirement |\n| --- | --- |\n| ${cell} | x |\n`;
+  const bad = await tg(project(decisions(`## A\n\nText.\n\n${table('a <!-- @tg: {owner: -->')}${table('a <!-- @tg: {owner: x}')}`)), 'check');
+  expect(bad.code).toBe(1);
+  expect(bad.out + bad.err).toMatch(/decisions\.md:14: malformed property comment/);
+  expect(bad.out + bad.err).toMatch(/decisions\.md:17: property comment is never closed/);
+  const nowhere = await tg(project({ ...INSTALLED, 'docs/current/login/requirements.md': `# Login\n\n${table('Note <!-- @tg: {risk: low} -->')}` }), 'check');
+  expect(nowhere.code).toBe(1);
+  expect(nowhere.out + nowhere.err).toMatch(/requirements\.md:5: property comment belongs to no requirement/);
+});
+
+// @tg: verifies:: [[openspec:section-properties#Properties in table cells#Comment shown in a table]]
+// @lat: [[tests/property-comments#Comment shown in a table]]
+it('leaves comments alone that a table only shows', () => {
+  const text = '| a | b |\n| - | - |\n| `<!-- @tg: {a: b} -->` | x |\n\n````\n```\n| a | b |\n| - | - |\n| <!-- @tg: {a: b} --> | x |\n```\n````\n\nEither | or <!-- @tg: {a: b} -->\n';
+  expect(readSectionProps(text)).toEqual({ text, blocks: [], issues: [] });
+});
+
 const OPTIONS = '## A\n\nText.\n\n<option id="redis" outcome="rejected">\n<!-- @tg: {owner: x, outcome: chosen, tag: y} -->\nFast.\n</option>\n\n<risk>\n<!-- @tg: {level: high} -->\nSlow.\n</risk>\n\n<details>\n<!-- @tg: {owner: z} -->\nMore.\n</details>\n';
 const RISK = { 'Types/types.md': TYPES.replace('      owner: text\n', '      owner: text\n    elements:\n      risk: {node: true}\n') };
 

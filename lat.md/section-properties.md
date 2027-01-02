@@ -22,7 +22,7 @@ A MODIFIED delta has to repeat the comment, because `openspec archive` replaces 
 
 A property comment belongs to the node an edge written in its place would start at, so there is one rule for where `@tg:` works.
 
-In Markdown that is the element node around it, else the section, else the note; above the first heading of a docs file nothing owns an edge, so `tg check` reports the comment. In a spec file it is the innermost requirement, scenario or record above it, also from below a subheading, or the list item it is indented below. In code it is the declaration that follows, else the file ([[cli#Annotations]]); in AsciiDoc the section [[asciidoc#Comments anchor forward]] names, else the note.
+In Markdown that is the element node around it, else the section, else the note; above the first heading of a docs file nothing owns an edge, so `tg check` reports the comment. In a spec file it is the innermost requirement, scenario or record above it, also from below a subheading, or the list item it is indented below, or the table row it stands in. In code it is the declaration that follows, else the file ([[cli#Annotations]]); in AsciiDoc the section [[asciidoc#Comments anchor forward]] names, else the note.
 
 Allowing it only directly below a heading was the first design, because a comment that moves with its paragraph changes owner. Edge lines do the same, and a second rule was harder to learn than that is risky.
 

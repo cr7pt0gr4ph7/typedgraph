@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { withoutTgComments } from '@typedgraph/core';
+import { parseEdges, withoutTgComments } from '@typedgraph/core';
 import { afterEach, expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
@@ -82,4 +82,34 @@ it('keeps a hidden edge out of the text of requirements and elements', async () 
   expect(withoutTgComments(`a\n${edge} b\nc\n`)).toBe('a\nb\nc\n');
   // Inline code of three backticks at the start of a line opens no fence, so the comment below it is still found.
   expect(withoutTgComments(`\`\`\`x\`\`\` is code\n${edge}\nc\n`)).toBe('```x``` is code\n\nc\n');
+});
+
+// @tg: verifies:: [[openspec:edge-parsing#Edges in table cells#Edge in a cell]] {level: integration}
+// @lat: [[tests/edge-parsing#Edge in a cell]]
+it('reads an edge in a table cell as one of the section', async () => {
+  const table = (to: string) => decisions(`## A\n\n| Option | Why |\n| --- | :-: |\n| one | fast <!-- ${TG} motivated_by:: [[${to}]] {since: "2.3"} --> |\n\n## B\n\nB.\n`);
+  const dir = project(table('decisions#B\\|b'));
+  expect(await rows(dir, 'MATCH (a)-[r:motivated_by]->(b) RETURN a.title, b.title, r.since')).toEqual([['A', 'B', '2.3']]);
+  expect(await rows(dir, "MATCH (a {title: 'A'}) RETURN a.summary")).toEqual([[expect.not.stringContaining('motivated_by')]]);
+  expect((await tg(dir, 'check')).code).toBe(0);
+  const broken = await tg(project(table('decisions#Nope')), 'check');
+  expect(broken.code).toBe(1);
+  expect((broken.out + broken.err).match(/Nope/g)).toHaveLength(1);
+  expect(broken.out + broken.err).toContain('lat.md/decisions.md:12');
+});
+
+// @tg: verifies:: [[openspec:edge-parsing#Edges in table cells#Edge shown in a table]]
+// @lat: [[tests/edge-parsing#Edge shown in a table]]
+it('reads no edge that a table only shows', () => {
+  const c = `<!-- ${TG} a:: [[X]] -->`;
+  const edges = (...lines: string[]) => parseEdges(lines.join('\n')).edges.map((e) => e.line);
+  const table = (cell: string) => ['| H | I |', '| - | - |', `| ${cell} | x |`];
+  expect(edges(...table(c))).toEqual([2]);
+  expect(edges('H | I', '--|--', `a | ${c} ${c}`, '', `a | ${c}`)).toEqual([2, 2]);
+  expect(edges(`- | H | ${c} |`, '  | - | - |', `  | a | ${c} |`, `- a | ${c}`)).toEqual([0, 2]);
+  expect(edges(...table(`\`${c}\``))).toEqual([]);
+  expect(edges(...table('<!-- a:: [[X]] -->'))).toEqual([]);
+  expect(edges(...table(`<!-- ${TG} a:: [[X]]`))).toEqual([]);
+  expect(edges('```', ...table(c), '```', `| ${c} |`)).toEqual([]);
+  expect(edges(`Either a | b ${c}`, '', '| H | I |', `| a | ${c} |`)).toEqual([]);
 });

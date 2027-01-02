@@ -356,6 +356,18 @@ describe('commands behind a role', () => {
     expect(JSON.parse(found.text).rows).toEqual([['Ten walruses a minute.']]);
   });
 
+  // @tg: verifies:: [[openspec:section-properties#Properties in table cells#Table in a section]] {level: integration}
+  // @lat: [[tests/property-comments#Table with a hidden link]]
+  it('keeps a comment in a table out of the summary when the table links a hidden section', async () => {
+    const table = `| Limit | Reason |\n| --- | --- |\n| Walrus <!-- ${TG} {owner: core} --> | [zebraalias](decisions.md#zebratitle-tokens) |\n`;
+    const constraints = FILES['lat.md/constraints.md']!.replace('## Session limit\n', `## Session limit\n\n${table}`);
+    const { call } = await connect(project(role(), { 'lat.md/constraints.md': constraints }));
+    const found = await call('tg_cypher', { query: "MATCH (c:Constraint {owner: 'core'}) RETURN c.summary" });
+    const [[summary]] = JSON.parse(found.text).rows as [[string]];
+    expect(summary).toMatch(/\| Walrus +\| hidden:reviewer/);
+    expect(summary).not.toMatch(/owner|zebra/);
+  });
+
   // @lat: [[tests/tg-roles#Leaks#HTML links in a leading paragraph]]
   it('hides the words of HTML links and components in the leading paragraph of a page', async () => {
     const config = { notes: ['book', 'book/*.mdx'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } };

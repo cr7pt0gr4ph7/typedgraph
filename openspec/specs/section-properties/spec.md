@@ -37,7 +37,7 @@ Properties of a section in the docs folder SHALL be properties of its node, for 
 - **THEN** the edge line is written below the comment, and the section keeps its properties
 
 ### Requirement: Properties of requirements and scenarios
-A property comment in the part of a spec file that belongs to a requirement, scenario or decision record in a spec file, of any spec framework tg reads, SHALL set properties on that node: the innermost requirement, scenario or decision record whose heading the comment is under, also when a subheading stands in between. A requirement written as a table row SHALL NOT take properties. The main spec's properties SHALL be used while a change modifies the requirement.
+A property comment in the part of a spec file that belongs to a requirement, scenario or decision record in a spec file, of any spec framework tg reads, SHALL set properties on that node: the innermost requirement, scenario or decision record whose heading the comment is under, also when a subheading stands in between. The main spec's properties SHALL be used while a change modifies the requirement.
 
 #### Scenario: Requirement with a property
 - **WHEN** `### Requirement: Session limit` in an OpenSpec spec is followed by `<!-- @tg: {risk: high} -->` and its text
@@ -150,6 +150,25 @@ Where a requirement, scenario or criterion in a spec file is a list item, a prop
 #### Scenario: List item in a note
 - **WHEN** a section of a spec file that is also a note has a property comment of its own and a list item that is a requirement with another one
 - **THEN** the section has only its own property, and the requirement the other
+
+### Requirement: Properties in table cells
+A property comment in a cell of a Markdown table SHALL be read, whichever cell it is in. In a spec file, where the row is a requirement, the comment SHALL set properties on that requirement and SHALL NOT be part of its text; otherwise it SHALL belong to what a property comment in the place of the table belongs to. `tg check` SHALL report one it cannot read or that nothing carries. A comment inside a code span, or in a line with pipes that is no row of a table, SHALL be left alone.
+
+#### Scenario: Requirement as a table row
+- **WHEN** the row `| R1 | Sign in <!-- @tg: {risk: high} --> | P0 |` stands in an OpenFlow `requirements.md`, above a row for R2
+- **THEN** R1 has the property, R2 does not, and the text and priority of R1 are as without the comment
+
+#### Scenario: Table in a section
+- **WHEN** a section of the docs folder starts with a table that has a property comment in a cell
+- **THEN** the section has the properties and its summary does not hold the comment
+
+#### Scenario: Unreadable comment in a cell
+- **WHEN** a property comment in a cell has a malformed block, or stands in a row of a spec file that belongs to no requirement
+- **THEN** `tg check` reports it with its line and exits 1
+
+#### Scenario: Comment shown in a table
+- **WHEN** a cell shows a property comment in a code span, or a fenced block shows the table
+- **THEN** it sets no property and is not reported
 
 ### Requirement: Properties in MDX notes
 In an MDX note a comment `{/* @tg: {key: value, ...} */}` SHALL set the properties a comment in the same place of a Markdown note sets, on the note or on the section around it, and `tg check` SHALL report it in the same cases. A section that also has a node from a code annotation SHALL be that one node, with its properties and both labels, `CodeSymbol` and `Section`.

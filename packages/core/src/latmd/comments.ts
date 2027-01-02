@@ -1,3 +1,4 @@
+import { blankSpan, cellComments, tableRows } from '../edges/tables.js';
 import { frontmatterClose } from '../schema/frontmatter.js';
 
 /** An HTML comment that opens with `@tg:`. */
@@ -17,6 +18,8 @@ export interface TgComment {
   /** Text after `-->` on its last line. */
   tail: string;
   closed: boolean;
+  /** For a comment in a cell of a table, its first and last column on the line, the last one exclusive. */
+  cell?: { from: number; to: number };
 }
 
 // As in parseEdges: a backtick fence has no backtick after it, so ```code``` at the start of a line opens nothing.
@@ -33,7 +36,8 @@ const TG = /^\s*@tg:\s*/;
 /**
  * The `<!-- @tg: … -->` comments of a Markdown text that start a line outside fenced code and frontmatter, whatever
  * they carry; `readSectionProps` reads the ones that hold a property block. A comment belongs to a list item when it is
- * indented further than the item's marker, as the item's other text is.
+ * indented further than the item's marker, as the item's other text is. Comments in the cells of a Markdown table are
+ * read too, since a line of its own would end the table.
  */
 export function tgComments(text: string): TgComment[] {
   if (!text.includes('@tg:')) return [];
@@ -46,6 +50,7 @@ export function tgComments(text: string): TgComment[] {
   const open: { line: number; depth: number }[] = [];
   // The list items around the line, outermost first: the column of the marker and of the text after it.
   const items: { line: number; marker: number; text: number }[] = [];
+  const isRow = tableRows(lines);
   let blank = true;
   // Whether the line above is text of an item, which a line indented by four or more continues instead of being code.
   let itemText = false;
@@ -109,6 +114,10 @@ export function tgComments(text: string): TgComment[] {
     if (code) continue;
     if (marker) items.push({ line: n + 1, marker: col, text: marker[0].length });
     itemText = items.length > 0;
+    if (!isRow(n)) continue;
+    for (const { from, to, body, closed } of cellComments(line)) {
+      out.push({ line: n + 1, endLine: n + 1, heading: null, sections: open.map((h) => h.line).reverse(), items: items.map((i) => i.line).reverse(), body, bodyLine: n + 1, tail: '', closed, cell: { from, to } });
+    }
   }
   return out;
 }
@@ -122,8 +131,21 @@ export function withoutTgComments(text: string): string {
   if (!comments.length) return text;
   const lines = text.split(/\r?\n/);
   for (const c of comments) {
+    if (c.cell) {
+      lines[c.line - 1] = blankSpan(lines[c.line - 1]!, c.cell);
+      continue;
+    }
     for (let n = c.line; n <= c.endLine; n++) lines[n - 1] = '';
     lines[c.endLine - 1] = c.tail;
   }
+  return lines.join('\n');
+}
+
+/** The text with the `<!-- @tg: … -->` comments in table cells blanked, which Markdown takes for text of the table. */
+export function withoutCellComments(text: string): string {
+  const cells = tgComments(text).filter((c) => c.cell && c.closed);
+  if (!cells.length) return text;
+  const lines = text.split(/\r?\n/);
+  for (const c of cells) lines[c.line - 1] = blankSpan(lines[c.line - 1]!, c.cell!);
   return lines.join('\n');
 }

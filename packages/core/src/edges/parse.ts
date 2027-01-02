@@ -1,5 +1,6 @@
 import type { StyledPart } from '../styling.js';
 import { parseProps, PropsSyntaxError, type Props, type PropValue } from './props.js';
+import { blankSpan, cellComments, tableRows } from './tables.js';
 import { frontmatterClose, isDrawingText } from '../schema/frontmatter.js';
 
 export type Sign = 1 | -1;
@@ -133,6 +134,7 @@ const HIDDEN_OPEN = /^ {0,3}<!--\s*@tg:/;
 // @lat: [[edge-syntax#Inline edge form]]
 // @tg: implements:: [[openspec:edge-parsing#Inline edge form]] {reviewed: "fp:15c924b04082"}
 // @tg: implements:: [[openspec:edge-parsing#Edges in tg comments]]
+// @tg: implements:: [[openspec:edge-parsing#Edges in table cells]]
 // @tg: implements:: [[openspec:edge-parsing#Links in property values]] {reviewed: "fp:15c924b04082"}
 // @tg: implements:: [[openspec:edge-parsing#Malformed property blocks]] {reviewed: "fp:15c924b04082"}
 // @tg: implements:: [[openspec:edge-parsing#Markdown link targets]] {reviewed: "fp:15c924b04082"}
@@ -152,6 +154,25 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
   // edge lines are read; 'other' otherwise.
   let comment: 'evidence' | 'hidden' | 'other' | null = null;
 
+  const isRow = tableRows(lines);
+
+  const readComment = (inside: string, kind: 'evidence' | 'hidden', n: number): void => {
+    const m = edgeLine(inside);
+    const links = m ? scanLinks(m.value, path) : null;
+    if (!m || !links || links.links.length === 0) return;
+    let props: Props = {};
+    const rest = m.value.slice(links.end).trimStart();
+    if (rest.startsWith('{')) {
+      try {
+        props = parseProps(rest).props;
+      } catch (err) {
+        if (!(err instanceof PropsSyntaxError)) throw err;
+        diagnostics.push({ path, line: n, column: Math.max(0, lines[n]!.indexOf(rest)) + err.offset, message: `Malformed edge property block: ${err.message}`, code: 'edge-syntax' });
+      }
+    }
+    for (const link of links.links) edges.push({ type: m.type, sign: m.sign === '-' ? -1 : 1, ...link, props: { ...props }, line: n, heading, ...(kind === 'evidence' ? { evidence: true as const } : { hidden: true as const }) });
+  };
+
   // A drawing's text is drawn, not stated: nothing in it is an edge.
   if (isDrawingText(text)) return { edges, diagnostics: [] };
 
@@ -160,7 +181,7 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
   if (fmClose > 0) start = fmClose + 1;
 
   for (let n = start; n < lines.length; n++) {
-    const line = lines[n]!;
+    let line = lines[n]!;
 
     const f = FENCE.exec(line);
     if (f) {
@@ -183,22 +204,7 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
       const inside = close === -1 ? body : body.slice(0, close);
       const kind = comment;
       if (close !== -1) comment = null;
-      if (kind === 'other') continue;
-      const m = edgeLine(inside);
-      const links = m ? scanLinks(m.value, path) : null;
-      if (!m || !links || links.links.length === 0) continue;
-      const value = m.value;
-      let props: Props = {};
-      const rest = value.slice(links.end).trimStart();
-      if (rest.startsWith('{')) {
-        try {
-          props = parseProps(rest).props;
-        } catch (err) {
-          if (!(err instanceof PropsSyntaxError)) throw err;
-          diagnostics.push({ path, line: n, column: line.indexOf(rest) + err.offset, message: `Malformed edge property block: ${err.message}`, code: 'edge-syntax' });
-        }
-      }
-      for (const link of links.links) edges.push({ type: m.type, sign: m.sign === '-' ? -1 : 1, ...link, props: { ...props }, line: n, heading, ...(kind === 'evidence' ? { evidence: true as const } : { hidden: true as const }) });
+      if (kind !== 'other') readComment(inside, kind, n);
       continue;
     }
 
@@ -206,6 +212,16 @@ export function parseEdges(text: string, path: string | null = null, options: Pa
     if (h) {
       heading = h[2]!;
       continue;
+    }
+
+    if (isRow(n)) {
+      for (const c of cellComments(line)) {
+        if (!c.closed) continue;
+        readComment(c.body, 'hidden', n);
+        line = blankSpan(line, c);
+      }
+      // Other comments hold no edges here either.
+      line = line.replace(/<!--.*?-->/g, (c) => ' '.repeat(c.length));
     }
 
     const m = edgeLine(line);

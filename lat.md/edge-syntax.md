@@ -20,6 +20,14 @@ The comment starts a line and holds one edge, or one per line. It starts at the 
 
 [[packages/core/src/edges/parse.ts#parseEdges]] marks such an edge `hidden`. `tg check` follows its link, because nobody would notice a broken one in the page. Other comments hold no edges, so a commented-out edge line stays out of the graph, and [[packages/core/src/latmd/comments.ts#withoutTgComments]] keeps the comment out of requirement and element text.
 
+## Comments in tables
+
+In a cell of a Markdown table, `@tg:` comments are read without starting a line, because a line of their own would end the table: `| R1 | Sign in <!-- @tg: {risk: high} --> |`.
+
+[[packages/core/src/edges/tables.ts#tableRows]] finds tables by their delimiter row, so a pipe in prose starts none, and [[packages/core/src/edges/tables.ts#cellComments]] skips code spans, in which tables often show syntax. The comment belongs to the section around the table, or to the requirement its row is ([[section-properties#Same owner as an edge]]).
+
+Comments elsewhere inside a line stay unread. In prose they can stand on a line of their own, and reading them everywhere would change what existing text means.
+
 ## Edge type names
 
 An edge line's type is any key Dataview accepts for a full-line inline field, so `Works for:: [[Acme]]`, `**knows**:: [[Bob]]` and `due 📅:: [[Day]]` are edges.

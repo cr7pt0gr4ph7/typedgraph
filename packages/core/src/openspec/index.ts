@@ -258,8 +258,8 @@ export class SpecIndex {
         this.propsAt.add(`${file}:${b.line}`);
         continue;
       }
-      // The innermost list item or section around it that is a requirement or scenario: a comment below `#### Notes` is the requirement's.
-      const at = [...b.items, ...b.sections].flatMap((line) => starts.get(line) ?? [])[0];
+      // The innermost table row, list item or section around it that is a requirement or scenario: a comment below `#### Notes` is the requirement's.
+      const at = [...(b.row ? [b.line] : []), ...b.items, ...b.sections].flatMap((line) => starts.get(line) ?? [])[0];
       if (!at) {
         issues.push({ line: b.line, message: 'property comment belongs to no requirement or scenario, so nothing carries its properties; below a list item it has to be indented', unowned: true });
         continue;
