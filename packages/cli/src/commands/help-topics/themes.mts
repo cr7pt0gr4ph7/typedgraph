@@ -83,7 +83,7 @@ export const THEMES_HELP: TopicContent = {
 };
 
 /** `tg help themes`: the predefined color themes, and how to write a theme file. */
-// @tg: implements:: [[openspec:tg-cli#Help topics]]
+// @tg: implements:: [[openspec:tg-cli#Help topics]] {reviewed: "fp:ff8b0771f3a3"}
 export const themesTopic = command({
   name: 'themes',
   aliases: ['theme'],

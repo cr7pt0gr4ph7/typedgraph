@@ -17,7 +17,7 @@ export const CONFIG_FILE_HELP: TopicContent = {
 };
 
 /** `tg help config-file`: where the config file lives, how it is read, and each key it supports. */
-// @tg: implements:: [[openspec:tg-cli#Help topics]]
+// @tg: implements:: [[openspec:tg-cli#Help topics]] {reviewed: "fp:eaa67762118b"}
 export const configFileTopic = command({
   name: 'config-file',
   aliases: [CONFIG_FILE, 'config.json'],
