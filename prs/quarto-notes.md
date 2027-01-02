@@ -34,6 +34,14 @@ install.packages("walrus")
 - **Code cells** make no section, link or edge, and `tg` runs no code. Comments with `@tg:` or `@lat:` in them are read as code annotations.
 - **Links.** `[[setup]]` finds `setup.qmd` or `setup.Rmd`. If `setup.md` is in the same folder, as with a `README.md` generated from `README.Rmd`, `tg check` reports the link as ambiguous. Write the extension, or leave the generated file out with `!README.md`.
 
+## Links by heading id
+
+`[[setup#sec-install]]` and `[Install](setup.qmd#sec-install)` reach the section `## Install {#sec-install}`, and still do when the heading is renamed. The id works wherever a title does: in notes and docs, in code annotations, and in commands such as `tg section setup#sec-install`.
+
+- If another heading has the same text as an id, the heading wins.
+- `tg check` fails when two headings of a file have the same id.
+- Output still names the section by its titles.
+
 ## Notes left out of `tg export`
 
 `tg export` still writes only `.md` and `.markdown` notes. Its report named the AsciiDoc notes it left out, and now names notes in every other format too:
@@ -49,8 +57,8 @@ install.packages("walrus")
 
 ## Limits
 
+- Ids that Quarto makes from titles are not link targets; only ids written in the file are.
 - Not read: cross references (`@sec-install`), citations, and what shortcodes such as `{{< include >}}` or inline code put in the page.
-- The id of a heading is no link target: `[[setup#sec-install]]` ends at the note.
 - Quarto shows a typed edge line as text, with its properties.
 - Only the CLI reads these files. Obsidian, VS Code and the sidecar do not, and the docs folder stays Markdown only.
 
