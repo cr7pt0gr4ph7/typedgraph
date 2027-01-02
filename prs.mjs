@@ -50,6 +50,7 @@ const STATES = { OPEN: 'green', MERGED: 'magenta', CLOSED: 'red' }; // as on Git
 const say = (format, line) => console.log(paint(format, line));
 /** What was done to the pull request at `url`, and which entry it belongs to. */
 const done = (verb, url, entry) => console.log(`${paint(DONE, `${verb} ${url}`)} ${paint(MINOR, `(${entry.name}: ${entry.title})`)}`);
+const succeed = (line) => console.log(`${paint(DONE, '✔')} ${line}`);
 const complain = (line) => console.error(paint(ERROR, line, process.stderr));
 
 function exec(cmd, args, input, { cwd = ROOT, ok = [0] } = {}) {
@@ -170,6 +171,20 @@ function publish(message) {
   say(MINOR, `Pushed to ${branch}`);
 }
 
+// ---- summary ---------------------------------------------------------------------
+
+const count = (n) => `${n} pull request${n === 1 ? '' : 's'}`;
+
+/** The last line of a command with --all and --write, after a blank one: how many pull requests were created, updated and not. */
+function summarize({ created = 0, updated = 0, failed = 0 }) {
+  if (!created && !updated && !failed) return;
+  let text = created && updated ? `Created ${created} and updated ${count(updated)}` : created ? `Created ${count(created)}` : updated ? `Updated ${count(updated)}` : '';
+  if (failed) text = text ? `${text}, ${failed} failed` : `${count(failed)} failed`;
+  console.log();
+  if (failed) console.log(`${paint(ERROR, '✘')} ${text}`);
+  else succeed(text);
+}
+
 // ---- create --all ----------------------------------------------------------------
 
 /** Entries with the ones they are based on first. */
@@ -185,10 +200,12 @@ function inOrder(all) {
   return [...done];
 }
 
-/** Returns the entries that were missing upstream. */
+/** Returns the entries that were missing upstream, and how many of them were created and how many failed. */
 function createAll(write) {
   if (write) prepare();
   const missing = [];
+  let created = 0;
+  let failed = 0;
   for (const e of inOrder(entries())) {
     const p = find(e);
     if (!p) missing.push(e);
@@ -203,22 +220,25 @@ function createAll(write) {
     // One that fails does not keep the others from being opened; those based on it fail by themselves.
     try {
       commands.create(e, true);
+      created++;
     } catch (error) {
       if (!(error instanceof Failure)) throw error;
       complain(`Not opened: ${error.message}`);
       process.exitCode = 1;
+      failed++;
     }
   }
   if (missing.length && !write) say(MINOR, '\nRead a description with "create <name>". Run again with --write to open them.');
-  return missing;
+  return { missing, created, failed };
 }
 
 // ---- update ------------------------------------------------------------------------
 
-/** Shows or, with `write`, makes the change to the open pull request `p`. False when there is nothing to change. */
-function updateOne(entry, p, write) {
+/** Shows or, with `write`, makes the change to the open pull request `p`. False when there is nothing to change. `separate` runs before the output. */
+function updateOne(entry, p, write, separate = () => {}) {
   const body = description(entry);
   if (p.title === entry.title && same(p.body, body)) return false;
+  separate();
   if (write) {
     exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);
     done('Updated', p.url, entry);
@@ -226,27 +246,41 @@ function updateOne(entry, p, write) {
   return true;
 }
 
-/** `opening`: entries whose pull request does not exist yet, but will when this runs with `write`. */
-function updateAll(write, opening = []) {
+/** `before`: what `createAll` did, when it ran first. Its missing entries get a pull request only with `write`. */
+function updateAll(write, before) {
+  const opening = before ? before.missing.filter((e) => tip(e.head)) : [];
   let changed = 0;
   let failed = 0;
+  // A blank line after the output of createAll, once there is something to say here.
+  let gap = Boolean(before);
+  const separate = () => {
+    if (gap) console.log();
+    gap = false;
+  };
   for (const e of entries()) {
     // One that fails does not keep the others from being updated.
     try {
       const p = find(e);
       if (p?.state !== 'OPEN') continue;
       if (!write && opening.some((o) => o.head === e.based_on)) {
+        separate();
         console.log(`${paint(PLAN, `Would update ${p.url}`)} once ${e.based_on}, which it is based on, has a pull request\n`);
         changed++;
-      } else if (updateOne(e, p, write)) changed++;
+      } else if (updateOne(e, p, write, separate)) changed++;
     } catch (error) {
       if (!(error instanceof Failure)) throw error;
+      separate();
       complain(`${write ? 'Not updated' : 'Cannot update'}: ${e.name}: ${error.message}`);
       process.exitCode = 1;
       failed++;
     }
   }
-  if (!changed && !failed) console.log('All open pull requests are up to date.');
+  const total = { created: before?.created, updated: changed, failed: failed + (before?.failed ?? 0) };
+  if (write && (total.created || total.updated || total.failed)) return summarize(total);
+  if (!changed && !failed) {
+    separate();
+    succeed('All open pull requests are up to date.');
+  }
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }
 
@@ -277,7 +311,7 @@ const commands = {
   },
 
   create(entry, write) {
-    if (!entry) return createAll(write);
+    if (!entry) return summarize(createAll(write));
     if (write) { prepare(); entry = parse(entry.name); }
     const old = find(entry);
     if (old) fail(`${entry.name} is ${old.state.toLowerCase()} already: ${old.url}`);
@@ -308,11 +342,7 @@ const commands = {
   },
 
   sync(entry, write) {
-    if (!entry) {
-      const missing = createAll(write);
-      console.log();
-      return updateAll(write, missing.filter((e) => tip(e.head)));
-    }
+    if (!entry) return updateAll(write, createAll(write));
     if (write) { prepare(); entry = parse(entry.name); }
     // create refuses a closed or merged one.
     commands[find(entry)?.state === 'OPEN' ? 'update' : 'create'](entry, write);
