@@ -23,7 +23,11 @@ Two hours, see [rotating tokens](decisions.md#token-rotation).
 | `tg_locate` with `Example`, second result | `Two hours, see rotating tokens.` | `Two hours, see hidden:reviewer/1a2b3c4d (Decision).` |
 | `tg_search` with words from the second section of a `lat.md/` file | Not found | Found, with the same text |
 
-`summary` in `tg_cypher` also showed the text of the link and now shows the marker. Nothing changes without a role, or where the titles in a file differ.
+`summary` in `tg_cypher` also showed the text of the link and now shows the marker.
+
+`tg role show --content` printed only one of the two sections of a `lat.md/` file, with the line of the last and the text of the first. It now prints both, each with its own line and text. `tg role show` and `tg role list` count both, so their counts and sizes can be larger than before.
+
+Nothing changes without a role, or where the titles in a file differ.
 
 ## Checks
 
