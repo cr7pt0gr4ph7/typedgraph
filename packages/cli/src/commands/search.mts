@@ -62,7 +62,7 @@ export const search = command({
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, description: 'what to search for (words are joined)' }],
   flags: {
     json: jsonFlag('minify'),
-    limit: { kind: 'int', placeholder: 'n', description: st`most results to show (default: ${st.default('5')})` },
+    limit: { kind: 'int', placeholder: 'n', description: st`most results to show (default: ${st.default('5')}); each ranking, by words and by meaning, stops at 50 results` },
     lexical: { kind: 'bool', description: 'rank by words only, also when embeddings are set up' },
   },
   exitCodes: {

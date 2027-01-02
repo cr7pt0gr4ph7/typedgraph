@@ -6,7 +6,7 @@ icon: pencil-line
 
 *Let an agent propose a change as a diff, and decide whether to apply it.*
 
-`tg record` adds a typed section and `tg link` one typed edge line to the lat.md docs; `tg unlink` removes one. All three print a diff and a SHA-256 base per file and write nothing; `--write --base <hash>` writes, and refuses a file that changed since the dry run. Before anything is written the project is checked with the edit in place, like `tg check` and `tg ontology check`, and a finding the original did not have aborts the write. `record` and `link` only add lines; `unlink` removes only the edge it names. Docs writes stay inside the docs folder, never in `Types/` or `Templates/`, through a temporary file renamed into place.
+`tg record` adds a typed section and `tg link` one typed edge line to the lat.md docs; `tg unlink` removes one. All three print a diff and a SHA-256 base per file and write nothing; `--write --base <hash>` writes, and refuses a file that changed since the dry run. Before anything is written the project is checked with the edit in place, like `tg check` and `tg ontology check`, and a finding the original did not have aborts the write. `record` and `link` only add lines; `unlink` removes only the edge it names, or with `--all` every edge that matches. Docs writes stay inside the docs folder, never in `Types/` or `Templates/`, through a temporary file renamed into place.
 
 Every option is listed in [Edit](cli/edit.md).
 

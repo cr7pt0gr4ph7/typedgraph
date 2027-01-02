@@ -43,7 +43,7 @@ tg export
 tg import
 ```
 
-Importing never changes the source. With `--mount` the folder is a symlink, so later edits do change it.
+Importing never changes the source. With `--mount` the folder is a symlink, so later edits do change it. The symlink holds an absolute path, so do not commit it: it leads nowhere on another machine.
 
 ## tg completion
 
