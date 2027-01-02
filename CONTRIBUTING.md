@@ -51,6 +51,7 @@ When you add or change behaviour:
 - **Leading paragraphs.** Every section starts with a leading paragraph of at most 250 characters.
 - **Code links.** Cite `.mts` files in `lat.md/` as backticked paths, not wiki links: `lat check` rejects them.
 - **Annotate new tests.** Put `// @tg: verifies:: [[openspec:<capability>#<Requirement>#<Scenario>]]` above the `it(`. `node packages/cli/dist/tg.mjs trace <capability>` shows what is still unimplemented or unverified.
+- **Share test helpers.** CLI tests use the helpers in `packages/cli/test/support/`, such as `tg`, `folder` and `git`. If none fits, extend one or add a new one there instead of writing a copy in the test file.
 
 CI runs `npm run verify`. The **Typed Graph** workflow runs this repository's own action on the pull request. It posts a review comment and reports drift to code scanning. If drift flags code whose intent still holds after you re-read it, add the `{reviewed: "fp:…"}` marker the finding suggests to the annotation.
 

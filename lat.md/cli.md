@@ -62,6 +62,16 @@ A vitest suite runs the pinned reference `lat check` (0.12.2, an exact dev depen
 
 The tests run the copy `npm install` puts in `node_modules` (`packages/cli/test/support/lat.ts`), never the `lat` on the PATH: other versions word findings differently, and 0.13 does. They never skip, so bumping the reference means changing that one version. The one intentional difference is that `.mjs`, `.cjs`, `.mts` and `.cts` links are source links for tg and unresolved for lat, so their message text is normalized. The upstream snapshot lives in `packages/cli/test/fixtures/upstream-lat-md` (MIT, with its license) and has over two hundred findings, so it exercises every message kind.
 
+### Shared test helpers
+
+CLI tests use the helpers in `packages/cli/test/support/`. When none fits, extend one or add a new one there; a test file never rolls its own version of what they do.
+
+- [[packages/cli/test/support/tg.ts#tg]] runs a command in-process and returns its exit code and output. Its second argument sets the environment, terminal or role of the run.
+- [[packages/cli/test/support/folder.ts#folder]] makes a temporary folder with the given files, and [[packages/cli/test/support/folder.ts#write]] adds files to an existing one.
+- [[packages/cli/test/support/git.ts#git]] and [[packages/cli/test/support/git.ts#gitOut]] run git; [[packages/cli/test/support/git.ts#initRepo]], [[packages/cli/test/support/git.ts#commit]] and [[packages/cli/test/support/git.ts#shallowClone]] set up repositories.
+
+A new case becomes an optional parameter of the helper, as `merged` of `tg` and `date` of `commit` did, or a new helper beside it. A local function is fine when it only wraps a shared one with what its file needs, such as a `project` that passes its starting files to `folder`. Before this, dozens of test files carried their own copies, which had drifted apart in small ways such as the identity they commit with.
+
 ## Help
 
 `tg --help` lists the global options and the commands; `tg <command> --help` and `tg help <command>` show one command's usage, summary, description and options.
