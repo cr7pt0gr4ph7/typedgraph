@@ -71,7 +71,7 @@ export { INSTANCE_OF, joinSchemaGraph, notePathOf, ONTOLOGY_MODES, queryView, SC
 export type { JoinOptions, OntologyMode, SchemaGraphOptions } from './schema/schema-graph.js';
 export { buildView, canonicalType, canonicalView, edgeSemantics, edgesFrom, isPlain, loneEnds, nameFrom, readsFrom, writtenAt } from './schema/inverse.js';
 export type { CanonicalView, EdgeSemantics } from './schema/inverse.js';
-export { applyInverseEdits, DEFAULT_INVERSE_HEADING, formatProps, planInverseSync } from './schema/maintain.js';
+export { applyInverseEdits, DEFAULT_INVERSE_HEADING, formatProps, planInverseSync, setEdgeProps } from './schema/maintain.js';
 export { OnSaveSync, syncInverseEdges, syncSummary, type SyncTimers } from './schema/sync.js';
 export type { InverseSettings, SyncFiles, SyncResult } from './schema/sync.js';
 export type { DeletionPolicy, InverseAction, InverseEdit, InversePlacement, InversePlan, InverseSyncOptions, SourceOfTruth } from './schema/maintain.js';

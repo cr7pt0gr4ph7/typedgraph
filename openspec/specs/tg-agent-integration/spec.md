@@ -94,7 +94,7 @@ The system SHALL serve the tools `tg_locate`, `tg_section`, `tg_refs`, `tg_searc
 
 #### Scenario: Write tools marked
 - **WHEN** an MCP client lists the tools of `tg mcp`
-- **THEN** `tg_record` and `tg_link` are marked not read-only and not destructive, and every other tool is marked read-only
+- **THEN** `tg_record`, `tg_link` and `tg_confirm` are marked not read-only and not destructive, and every other tool is marked read-only
 
 #### Scenario: Session tools gated
 - **WHEN** an MCP client lists the tools of `tg mcp` in a project without sessions enabled
@@ -603,3 +603,14 @@ The read guard SHALL allow `Read`, `Grep` and `Glob` within one active OpenSpec 
 #### Scenario: Read an archived change
 - **WHEN** the agent calls `Read` on a file below `openspec/changes/archive/`, or `Grep` on `openspec/changes`
 - **THEN** the call is blocked
+
+### Requirement: Docs tracing for agents
+`tg mcp` SHALL serve `tg_confirm`, whose description asks to confirm only after reading the section against the requirement and its code, and `tg_trace` SHALL take `undocumented`. The bundled `tg-trace` skill SHALL say how to link documentation to a requirement and how to bring outdated documentation up to date.
+
+#### Scenario: Confirm through MCP
+- **WHEN** an agent calls `tg_confirm` with `apply: true` for a section `tg_drift` reported
+- **THEN** the edge is updated and `tg_drift` reports nothing for the section
+
+#### Scenario: Skill covers documentation
+- **WHEN** `tg init` installs the skills
+- **THEN** `tg-trace` names the `describes` edge, `tg trace --undocumented`, `tg impact --docs` and `tg confirm`

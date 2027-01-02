@@ -60,6 +60,13 @@ export interface TgConfig {
    */
   code?: FileList;
   /**
+   * Files, folders or globs, relative to the project root, of the user documentation: Markdown and AsciiDoc files,
+   * inside or outside the docs folder. An MDX file counts only when an entry ends in `.mdx`, as `help/*.{md,mdx}`
+   * does. They are read as notes, and only they can describe a requirement with a `describes` edge. An entry starting
+   * with `!` takes files back out; the last match wins.
+   */
+  docs?: string[];
+  /**
    * The schema folder, relative to the project root, as written (`Ontology`); absent means `Types/`.
    * @default "Types"
    * @patternErrorMessage Must name a folder below the project root, relative to it and without a `..` segment.
@@ -266,6 +273,10 @@ export function checkConfig(raw: RawTgConfig): CheckedConfig {
   if (raw.code !== undefined) {
     const code = checkFileList(raw.code, 'code', errors);
     if (code) config.code = code;
+  }
+  if (raw.docs !== undefined) {
+    if (!Array.isArray(raw.docs) || raw.docs.some((n) => typeof n !== 'string')) errors.push(`${TG_CONFIG_PATH}: "docs" must be a list of glob strings`);
+    else config.docs = raw.docs as string[];
   }
   for (const key of ['schemaFolder', 'templatesFolder'] as const) {
     if (raw[key] === undefined) continue;

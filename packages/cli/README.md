@@ -90,11 +90,22 @@ tg review --since main --approvers alice --format markdown   # the pull request 
 
 `tg drift` reports code changed after the decision it implements; once someone re-reads it, `{reviewed: "fp:…"}` on the annotation records the declaration's fingerprint and keeps it quiet until the code changes again. A `-contradicts:: [[…]] {until: "2026-Q4"}` edge past its deadline is an error. `tg review` puts it all in one report: intent touched, binding constraints, lost coverage, the typed doc edges the diff adds, drift and the trace gaps of the requirements it touches. A `decided_by` the diff adds must name someone who approved the pull request.
 
+**User documentation that stays current.** With the [docs ontology](https://typedgraph.org/ontologies.html), a section of your documentation names the requirement it describes: `- describes:: [[openspec:auth#Token expiry]]`. List the files of your documentation in `.tg/config.json`, such as `{"docs": ["help/**/*.{md,mdx}", "!help/drafts"]}`; only they can describe a requirement, and `tg check` fails when code or a requirement takes its intent from them. The commands above then follow it:
+
+```bash
+tg trace --undocumented                # requirements no documentation describes
+tg impact --since main --docs          # sections to read again after this branch
+tg drift                               # sections whose requirement, or its code, changed since they were confirmed
+tg confirm "guide#Staying signed in" --write   # read again and right: keep it quiet until the next change
+```
+
+The edge can hide from readers in a comment, `<!-- @tg: describes:: [[openspec:auth#Token expiry]] -->`. `<!-- @tg: {docs: required} -->` below a requirement's heading makes `tg drift` and `tg trace --strict` fail until a section describes it, and `{docs: omit}` keeps it out of `--undocumented`.
+
 **Every pull request, on GitHub.** `tg init --integrations github-action` writes `.github/workflows/typed-graph.yml`, which runs [`Volland/typedgraph/action/check@v1`](https://github.com/Volland/typedgraph/tree/main/action/check). The action keeps one review comment on the pull request up to date, uploads drift findings to code scanning, reruns when someone approves, and fails only on blocking findings: expired debt, an unapproved `decided_by`, a requirement left without code, or `tg check` and `tg validate` errors. `tg upgrade` moves the CLI version the workflow pins.
 
 **Dashboards without an editor.** `tg dashboard tg.md/why.excalidraw.md --query 'MATCH (a)-[r:motivated_by]->(b) RETURN a, r, b' --write` draws the result as an Excalidraw drawing; run it again without `--query` to refresh it, keeping the layout you gave it.
 
-**Agents write docs, people decide.** `tg record Decision --title … --summary … --edge "motivated_by:: [[…]]"` adds a typed section, `tg link <section> supersedes <target>` one edge line (or, from `src/a.ts#Class#method`, an `@tg:` comment) and `tg unlink` takes an edge away. Each shows a diff first and writes with `--write --base <hash>`, after checking the project with the edit in place; only `unlink` removes anything. Through MCP (`tg_record`, `tg_link`) an agent can never write `decided_by`, and `tg mcp --proposed-by "[[agents#Claude]]"` stamps every section it records with `proposed_by`.
+**Agents write docs, people decide.** `tg record Decision --title … --summary … --edge "motivated_by:: [[…]]"` adds a typed section, `tg link <section> supersedes <target>` one edge line (or, from `src/a.ts#Class#method`, an `@tg:` comment) and `tg unlink` takes an edge away. Each shows a diff first and writes with `--write --base <hash>`, after checking the project with the edit in place; only `unlink` removes anything. Through MCP (`tg_record`, `tg_link`, `tg_confirm`) an agent can never write `decided_by`, and `tg mcp --proposed-by "[[agents#Claude]]"` stamps every section it records with `proposed_by`.
 
 **Search that needs nothing.** `tg search "how are tokens refreshed"` ranks sections lexically with no model to download and no key. Point it at Ollama or an OpenAI-compatible endpoint and it becomes hybrid lexical plus vector search.
 
@@ -116,9 +127,9 @@ tg review --since main --approvers alice --format markdown   # the pull request 
 | OpenSpec requirement tracing | — | `tg trace`, gap reports, OpenSpec rules and skill patches |
 | Agent setup | Claude Code, Cursor, Pi, OpenCode | Nine agents, chosen in a setup checklist |
 | Change impact, drift and pull request review | — | `tg context`, `tg impact`, `tg drift`, `tg review` |
-| Agent writes | — | `tg record`, `tg link`, `tg unlink`: validated, a diff first, never `decided_by` through MCP |
+| Agent writes | — | `tg record`, `tg link`, `tg unlink`, `tg confirm`: validated, a diff first, never `decided_by` through MCP |
 | Migration from the other | — | `tg migrate`: typed files, typed links with metadata, typed code edges |
-| MCP tools | 6 | 16 (adds `tg_cypher`, `tg_edges`, `tg_trace`, `tg_ontology`, `tg_context`, `tg_impact`, `tg_drift`, `tg_review`, `tg_record`, `tg_link`) |
+| MCP tools | 6 | 17 (adds `tg_cypher`, `tg_edges`, `tg_trace`, `tg_ontology`, `tg_context`, `tg_impact`, `tg_drift`, `tg_review`, `tg_record`, `tg_link`, `tg_confirm`) |
 | Search | Semantic, local model or API key | Lexical with no setup; hybrid with embeddings |
 | Obsidian | Folder opens as plain Markdown | Plugin resolves ids on click, shows findings, draws the graph |
 | Install | npm package with native grammars and a database client | One bundled file, no runtime dependencies |
@@ -160,11 +171,12 @@ The relations come from your ontology, the cue words from the sentence (`because
 | `tg role list` / `show <name>` / `resolve <marker>` | What each role of `.tg/config.json` sees; `show --content --subject <change>` prints the text for a reviewer, with hidden decisions as markers. Focuses a reader, is not access control |
 | `tg role agent <name> [--write]` | A Claude Code agent that reads the project only through the role: its own server, and a guard that keeps its file tools off docs and the folders the role excludes. Needs Claude Code 2.1.271 or later and a trusted folder |
 | `tg impact <target> \| --since <ref> \| --staged` | What code or a diff touches, the coverage it removes and the tests to run |
-| `tg drift` | Code newer than its intent, symbols newer than their docs, expired contradictions, code on superseded decisions; SARIF |
+| `tg drift` | Code newer than its intent, symbols newer than their docs, documentation behind its requirement, expired contradictions, code on superseded decisions; SARIF |
 | `tg review --since <ref>` | The pull request summary of a diff, as text, JSON or a Markdown comment; checks that decisions were approved |
 | `tg record <Type>` / `tg link` / `tg unlink` | Add a typed section, or add or remove one typed edge in the docs or in a code comment: validated, a diff first, written with `--write` |
+| `tg confirm <section> [<requirement>]` | Record that a section still matches the requirement it `describes`, and the code behind it, so `tg drift` reports it only after the next change |
 | `tg trace --html <dir>` | The same trace as a static site with links to the code (`--repo-url`, `--ref`), for example for GitHub Pages |
-| `tg trace [<capability...>] --gaps` | Which code implements, which tests verify and which docs explain each OpenSpec requirement |
+| `tg trace [<capability...>] --gaps` | Which code implements, which tests verify and which docs explain each OpenSpec requirement; `--undocumented` lists the ones nothing describes |
 | `tg validate` | Check a notes vault against its schema notes, with JSON or SARIF for CI |
 | `tg ontology export` / `import` | Exchange the ontology with RDF tools as SHACL, or as an OWL 2 ontology with `--format owl` (`tg schema` is an alias of `tg ontology`) |
 | `tg export` / `import` | Move notes between an Obsidian vault and a `lat.md/` folder or an OKF bundle |

@@ -20,6 +20,7 @@ export const CHECK_DIAGNOSTICS: Record<FindingKind, StyledText> = {
   section: `A section has no leading paragraph, or one longer than ${MAX_LEADING_LENGTH} characters`,
   element: 'An element id is used twice in one file, so links reach only the first',
   evidence: st`A ${st.value('session:')} link outside a ${st.value('<!-- tg:evidence -->')} block, an evidence line that is not a session anchor, or one whose quote is missing or longer than 200 characters`,
+  property: st`A ${st.value('@tg: {key: value}')} comment that is malformed, belongs to no section, or sets a property tg derives itself or its node already has`,
 };
 
 /** `tg ontology check`: the `kind` of each finding in `--json` output. */
@@ -31,8 +32,9 @@ export const ONTOLOGY_DIAGNOSTICS: Record<OntologyFinding['kind'] | RoleFindingK
   'inverse-mismatch': 'The two ends of one inverse or symmetric edge are both written, and disagree',
   'wrong-source': 'A typed edge starts at a type its edge type does not allow',
   'wrong-target': 'A typed edge ends at a type its edge type does not allow',
-  'undeclared-property': 'A typed edge carries a property its edge type does not declare',
-  'value-not-allowed': 'An edge property has a value its edge type does not allow',
+  'undeclared-property': 'A typed edge carries a property its edge type does not declare, or a comment sets one that neither the type of its node nor, for a section, Section declares',
+  'value-not-allowed': 'A property of an edge or in a comment has a value its declaration does not allow',
+  'unexpected-list': 'A property in a comment that is not declared many holds a list',
   'missing-element': 'A section has no element of a kind its type requires',
   'too-many-elements': 'A section has more than one element of a kind its type allows once',
   'missing-attribute': 'An element lacks an attribute its declaration requires',

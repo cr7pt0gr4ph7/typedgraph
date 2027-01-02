@@ -45,7 +45,7 @@ function edge(type: string, sign: 1 | -1, target: string, props: ParsedEdge['pro
 
 /**
  * Derive `CodeFile` and `CodeSymbol` nodes with `contains` edges and the
- * annotation edges written in comments. `resolveTarget` maps a non-code link
+ * annotation edges and properties written in comments. `resolveTarget` maps a non-code link
  * target (e.g. `auth#Login`) to the node key it should point at, or null.
  */
 // @tg: implements:: [[cli#Code layer]] {since: "2026-10-04"}
@@ -53,6 +53,7 @@ function edge(type: string, sign: 1 | -1, target: string, props: ParsedEdge['pro
 // @tg: implements:: [[openspec:code-layer#Code mode setting]]
 // @tg: implements:: [[openspec:code-layer#Derived code nodes]]
 // @tg: implements:: [[openspec:code-layer#Queryable code nodes]]
+// @tg: implements:: [[openspec:tg-annotations#Properties of code]]
 // @tg: implements:: [[openspec:code-layer#Contains edges]]
 export function buildCodeLayer(
   files: CodeSource[],
@@ -155,13 +156,15 @@ export function buildCodeLayer(
     nodes.get(parent ? symbolKey(file, parent) : file)?.edges.push(edge('contains', 1, key, {}, Number(f.startLine)));
   }
 
-  // Annotation edges.
+  // Annotation edges and properties.
   const resolved = new Set<string>();
   for (const sc of scanned.values()) {
     for (const a of sc.annotations) {
       const from = a.source.kind === 'symbol' ? symbolKey(a.file, a.source.symbolPath) : a.file;
       const node = nodes.get(from);
       if (!node) continue;
+      // What tg derives was already left out; a later comment wins over an earlier one.
+      Object.assign(node.frontmatter, a.props?.values);
       for (const e of a.edges) {
         const ct = codeTarget(e.target);
         const target = ct ? (nodes.has(symbolKey(ct.file, ct.symbol)) ? symbolKey(ct.file, ct.symbol) : null) : resolveTarget(e.target, a.file);
@@ -180,10 +183,10 @@ export function buildCodeLayer(
 /** Add one derived node to a graph; node `path` is the code file (the graph key is the node id) and `title` the symbol or file name. */
 // @tg: implements:: [[openspec:code-layer#Derived code nodes]]
 // @tg: implements:: [[openspec:code-layer#Queryable code nodes]]
-export function upsertCodeNode(graph: Graph, n: CodeNode): void {
-  graph.upsertNote({ path: n.path, text: '', frontmatter: n.frontmatter, edges: n.edges });
+export function upsertCodeNode(graph: Graph, n: CodeNode, extraLabels: string[] = []): void {
+  graph.upsertNote({ path: n.path, text: '', frontmatter: n.frontmatter, edges: n.edges, extraLabels });
   const node = graph.node(n.path);
   if (!node) return;
   node.props.path = typeof n.frontmatter.path === 'string' ? n.frontmatter.path : n.path;
-  node.props.title = typeof n.frontmatter.name === 'string' ? n.frontmatter.name : n.path.slice(n.path.lastIndexOf('/') + 1);
+  node.props.title = n.frontmatter.type === 'CodeSymbol' && typeof n.frontmatter.name === 'string' ? n.frontmatter.name : n.path.slice(n.path.lastIndexOf('/') + 1);
 }

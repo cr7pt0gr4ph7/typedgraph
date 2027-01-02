@@ -1,5 +1,6 @@
-import { lookupSymbol, scanAnnotations, type Annotation, type Graph, type GraphEdge } from '@typedgraph/core';
+import { lookupSymbol, noteMarkdown, parseEdges, scanAnnotations, type Annotation, type Graph, type GraphEdge } from '@typedgraph/core';
 import { z } from 'zod';
+import { documentEdges } from './documents.mjs';
 import { diffChanges, diffSince, isWorkTree, showFile, unstagedFiles, type Diff, type FileChange, type LineRange } from './git.mjs';
 import { annotationSymbol, byId, codeLoc, inFolder, intentGraph, intentOfTarget, fromCode, isSection, locOf, parseTarget, resolveAnnotationTarget, symbolRanges, uniqBy } from './intent.mjs';
 import { Project } from './project.mjs';
@@ -35,13 +36,18 @@ const changedIntent = ref.extend({
   removed: z.boolean(),
   implementedBy: z.array(codeRef),
   verifiedBy: z.array(codeRef),
+  /** Docs that describe it, by any edge but `constrains`. */
+  docs: z.array(ref),
 });
+
+/** A part of the documentation whose `describes` edge ends at a requirement the change touches. */
+const affectedDoc = z.object({ id: z.string(), file: z.string(), line: z.number(), requirement: z.string(), via: z.enum(['requirement', 'code']) });
 
 const lost = z.object({
   file: z.string(),
   symbol: z.string().nullable(),
   line: z.number(),
-  type: z.enum(['implements', 'verifies']),
+  type: z.enum(['implements', 'verifies', 'describes']),
   target: z.string(),
   test: z.string().nullable(),
   nowUncovered: z.boolean(),
@@ -56,6 +62,7 @@ export const impactShape = {
   changedIntent: z.array(changedIntent),
   lost: z.array(lost),
   tests: z.array(z.string()),
+  documentation: z.array(affectedDoc),
 };
 export const impactSchema = z.object(impactShape);
 export type Impact = z.infer<typeof impactSchema>;
@@ -160,6 +167,13 @@ const plainRef = (graph: Graph, id: string) => {
   return { id: l.id, title: l.title, file: l.file, line: l.line };
 };
 
+/** Sections that point at an intent, and notes and elements that document it. */
+const docsOf = (graph: Graph, id: string) =>
+  uniqBy(
+    graph.inEdges(id).filter((d) => (isSection(graph, d.source) ? d.type !== 'constrains' && d.type !== 'contains' : d.type === 'describes' && d.sign > 0)),
+    (d) => d.source,
+  ).map((d) => plainRef(graph, d.source)).sort(byId);
+
 // @tg: implements:: [[openspec:tg-impact#Code to intent]]
 function describeUnit(graph: Graph, project: Project, seed: UnitSeed): Unit {
   const { out, nodes } = unitEdges(graph, project, seed);
@@ -175,10 +189,7 @@ function describeUnit(graph: Graph, project: Project, seed: UnitSeed): Unit {
       kind: l.labels.find((x) => x !== 'Section') ?? l.labels[0] ?? 'Unknown',
       scenarios: scenarioIds.map((s) => ({ ...plainRef(graph, s), tests: sortCode(testsOf(graph, s)) })).sort(byId),
       tests: sortCode(testsOf(graph, e.target)),
-      docs: uniqBy(
-        graph.inEdges(e.target).filter((d) => isSection(graph, d.source) && d.type !== 'constrains' && d.type !== 'contains'),
-        (d) => d.source,
-      ).map((d) => plainRef(graph, d.source)).sort(byId),
+      docs: docsOf(graph, e.target),
     };
   }).sort((a, b) => byId(a, b) || (a.edge < b.edge ? -1 : 1));
 
@@ -217,6 +228,7 @@ function describeIntent(graph: Graph, id: string): z.infer<typeof changedIntent>
     removed: false,
     implementedBy: sortCode(uniqBy(implementedBy, (c) => `${c.file}|${c.symbol}|${c.line}`)),
     verifiedBy: sortCode(uniqBy(verifiedBy, (c) => `${c.file}|${c.line}|${c.test}`)),
+    docs: docsOf(graph, id),
   };
 }
 
@@ -226,7 +238,8 @@ function describeIntent(graph: Graph, id: string): z.infer<typeof changedIntent>
  */
 // @tg: implements:: [[openspec:tg-impact#Intent to code]]
 function removedIntents(project: Project, before: Project, base: string, changes: FileChange[]): z.infer<typeof changedIntent>[] {
-  const docs = changes.filter((c) => c.status !== 'added' && c.oldPath.endsWith('.md'));
+  const isDocs = project.docsFilter();
+  const docs = changes.filter((c) => c.status !== 'added' && c.oldPath.endsWith('.md') && !isDocs?.(c.oldPath));
   for (const c of docs) before.overlay(c.oldPath, showFile(project.root, base, c.oldPath) ?? '');
   const files = new Set(docs.map((c) => c.oldPath));
   const now = new Set([...project.index().sections(), ...(project.specIndex()?.requirements() ?? [])].map((x) => x.id));
@@ -241,10 +254,24 @@ function removedIntents(project: Project, before: Project, base: string, changes
 
 /** Coverage edges removed by the change, read from the changed files only. */
 // @tg: implements:: [[openspec:tg-impact#Lost coverage]]
+// @tg: implements:: [[openspec:tg-docs-trace#Documentation a change affects]]
 function lostCoverage(graph: Graph, project: Project, base: string, changes: FileChange[]): z.infer<typeof lost>[] {
   const key = (type: string, target: string, file: string, symbol: string | null, test: unknown) => `${type}|${target}|${file}|${symbol ?? ''}|${typeof test === 'string' ? test : ''}`;
   const out: z.infer<typeof lost>[] = [];
+  const isDocs = project.docsFilter();
+  const documented = new Set(documentEdges(project, graph).map((d) => d.target));
+  const documents = (path: string, text: string) =>
+    parseEdges(noteMarkdown(path, text), path).edges.flatMap((e) => (e.type === 'describes' && e.sign > 0 ? [{ target: resolveAnnotationTarget(project, e.subpath ? `${e.target}#${e.subpath}` : e.target), line: e.line + 1 }] : []));
   for (const c of changes) {
+    // Documentation counts per file: a section that was renamed or moved inside its file still describes the requirement.
+    if (c.status !== 'added' && isDocs?.(c.oldPath)) {
+      const now = new Set(c.status === 'deleted' ? [] : documents(c.path, project.text(c.path) ?? '').map((d) => d.target));
+      for (const d of documents(c.oldPath, showFile(project.root, base, c.oldPath) ?? '')) {
+        if (now.has(d.target)) continue;
+        const remaining = documented.has(d.target);
+        out.push({ file: c.oldPath, symbol: null, line: d.line, type: 'describes', target: d.target, test: null, nowUncovered: !remaining });
+      }
+    }
     // Docs are not code: an annotation quoted in markdown prose is an example, not an edge.
     if (c.status === 'added' || !project.isCodePath(c.oldPath)) continue;
     const baseText = showFile(project.root, base, c.oldPath);
@@ -273,6 +300,21 @@ function stagedProject(project: Project): Project {
   return staged;
 }
 
+/** The documentation to re-read: `describes` edges to the requirements the change touches, in their text or their code. */
+// @tg: implements:: [[openspec:tg-docs-trace#Documentation a change affects]]
+function affectedDocs(project: Project, graph: Graph, units: Unit[], changed: z.infer<typeof changedIntent>[], gone: z.infer<typeof lost>[]): z.infer<typeof affectedDoc>[] {
+  const owner = (id: string): string => {
+    const r = project.specIndex()?.requirements().find((q) => q.scenarios.some((s) => s.id === id));
+    return r?.id ?? id;
+  };
+  const byText = new Set(changed.map((c) => c.id));
+  const byCode = new Set(units.flatMap((u) => u.intents.filter((i) => i.edge === 'implements').map((i) => owner(i.id))));
+  for (const l of gone) if (l.type === 'implements') byCode.add(owner(l.target));
+  return documentEdges(project, graph)
+    .filter((d) => byText.has(d.target) || byCode.has(d.target))
+    .map((d) => ({ id: d.doc.id, file: d.file, line: d.line, requirement: d.target, via: byText.has(d.target) ? ('requirement' as const) : ('code' as const) }));
+}
+
 // ---- entry point ----------------------------------------------------------------------------------------------------
 
 export interface ImpactOptions {
@@ -289,8 +331,8 @@ export interface ImpactOptions {
  * Compute the impact of named targets or of a diff. Throws `ImpactInputError` for a bad target or ref. `workingGraph`
  * is the graph of `working`, when the caller has it; `--staged` reads the index and builds its own.
  */
-// @tg: implements:: [[openspec:tg-impact#Impact without git]] {reviewed: "fp:f3a9cf6d7018"}
-// @tg: implements:: [[openspec:tg-impact#Test selection]] {reviewed: "fp:f3a9cf6d7018"}
+// @tg: implements:: [[openspec:tg-impact#Impact without git]] {reviewed: "fp:a571db8d0710"}
+// @tg: implements:: [[openspec:tg-impact#Test selection]] {reviewed: "fp:a571db8d0710"}
 export function computeImpact(working: Project, opts: ImpactOptions, workingGraph?: Graph): Impact {
   const seeds: UnitSeed[] = [];
   const intentIds = new Set<string>();
@@ -315,8 +357,11 @@ export function computeImpact(working: Project, opts: ImpactOptions, workingGrap
     }
     const docs = new Set(project.index().sections().map((s) => s.filePath));
     const specFiles = new Set((project.specIndex()?.requirements() ?? []).map((r) => r.file));
+    const isDocs = project.docsFilter();
     for (const c of changes) {
       if (docs.has(c.path) || specFiles.has(c.path)) {
+        // User documentation follows the intent; a change to it asks nothing of requirements or code.
+        if (isDocs?.(c.path)) continue;
         for (const id of changedIntentIds(project, c)) intentIds.add(id);
         continue;
       }
@@ -368,5 +413,5 @@ export function computeImpact(working: Project, opts: ImpactOptions, workingGrap
     ...units.flatMap((u) => u.intents.flatMap((i) => [...i.tests, ...i.scenarios.flatMap((s) => s.tests)])),
     ...changedIntents.flatMap((c) => c.verifiedBy),
   ].map((t) => t.file))].sort();
-  return { version: 1, base, mode, units, changedIntent: changedIntents, lost: lostEdges, tests };
+  return { version: 1, base, mode, units, changedIntent: changedIntents, lost: lostEdges, tests, documentation: affectedDocs(project, graph, units, changedIntents, lostEdges) };
 }

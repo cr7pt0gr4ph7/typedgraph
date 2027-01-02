@@ -1,5 +1,5 @@
 // The documentation's pages in reading order, grouped as the sidebar and the overview show them.
-// @tg: implements:: [[openspec:website#Documentation split into pages]] {reviewed: "fp:7c574ba2c6f0"}
+// @tg: implements:: [[openspec:website#Documentation split into pages]] {reviewed: "fp:ad51e978bd54"}
 import { getCollection, render } from 'astro:content';
 import formerAnchors from './former-docs-anchors.json';
 
@@ -9,7 +9,7 @@ const GROUPS: { title: string; pages: string[]; links?: { href: string; title: s
   { title: 'Modelling', pages: ['edges', 'schemas', 'asciidoc', 'mdx'] },
   { title: 'Querying', pages: ['queries', 'graph-view'], links: [{ href: 'query-cheatsheet.html', title: 'Query cheat sheet' }] },
   { title: 'Sidecar', pages: ['sidecar'] },
-  { title: 'CLI (tg)', pages: ['cli', 'cli/search', 'cli/check', 'cli/query', 'cli/ontology', 'cli/trace', 'cli/edit', 'cli/agents', 'cli/setup', 'cli/help', 'cli/topics', 'cli/topics/configuration', 'cli/topics/finding-codes', 'cli/topics/theming', 'ci', 'changes', 'roles', 'writes', 'code', 'agents', 'export'] },
+  { title: 'CLI (tg)', pages: ['cli', 'cli/search', 'cli/check', 'cli/query', 'cli/ontology', 'cli/trace', 'cli/edit', 'cli/agents', 'cli/setup', 'cli/help', 'cli/topics', 'cli/topics/configuration', 'cli/topics/finding-codes', 'cli/topics/theming', 'ci', 'changes', 'documentation', 'roles', 'writes', 'code', 'agents', 'export'] },
   { title: 'More', pages: ['settings', 'faq'] },
 ];
 

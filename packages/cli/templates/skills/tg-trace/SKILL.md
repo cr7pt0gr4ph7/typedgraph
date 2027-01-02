@@ -1,6 +1,6 @@
 ---
 name: tg-trace
-description: Trace spec requirements (OpenSpec, Spec Kit, Kiro, BMAD, GSD) and architecture decision records to the code that implements them, the tests that verify their scenarios and the lat.md docs that explain them, with tg. Use when implementing or testing a requirement, when a project has openspec/, specs/, .kiro/specs/, a BMAD PRD, .planning/REQUIREMENTS.md or docs/adr/, before archiving a change, or when asked what is implemented, tested or covered.
+description: Trace spec requirements (OpenSpec, Spec Kit, Kiro, BMAD, GSD) and architecture decision records to the code that implements them, the tests that verify their scenarios and the docs that explain them, with tg, and keep user-facing documentation current when a requirement or its code changes. Use when implementing or testing a requirement, when a project has openspec/, specs/, .kiro/specs/, a BMAD PRD, .planning/REQUIREMENTS.md or docs/adr/, before archiving a change, or when asked what is implemented, tested, documented or covered.
 ---
 
 # Requirement traceability with tg
@@ -44,6 +44,28 @@ specs: ["speckit:001-user-auth", "adr:0003"]
 ---
 ```
 
+## Documentation for readers
+
+A section that describes a requirement to the readers of the product points at it with `describes`, one edge per line, when `tg ontology` lists that edge type (from the `docs` ontology of the gallery). It counts only in the files that `docs` in `.tg/config.json` names, a list of folders or globs with `!` to take files out:
+
+```markdown
+- describes:: [[openspec:auth#Token expiry]] {confidence: partial}
+```
+
+Intent flows from requirements and code to these files, never back: do not let code `implements` a page or a decision be `motivated_by` one. When a page is the only place that states a rule, write the requirement first and let the page describe it.
+
+In a page for readers, hide the edge in a comment: `<!-- @tg: describes:: [[openspec:auth#Token expiry]] -->`.
+
+Whether a requirement needs documentation stands in a comment directly below its heading: `<!-- @tg: {docs: required} -->` or `<!-- @tg: {docs: omit} -->`. A required one without a `describes` edge fails `tg drift` (`doc-missing`) and `tg trace --strict`. Write the section it asks for; never change the mark to make a check pass.
+
+To bring documentation up to date after a change:
+
+1. `tg drift --since main` lists `doc-requirement-changed`, `doc-code-changed` and `doc-requirement-missing`, each at the edge; `tg impact --since main --docs` prints the sections a branch affects, also before anything is confirmed.
+2. Read the section against the requirement and the code the finding names. Correct the text where it is wrong. For a missing requirement, follow the suggested link or remove what no longer exists.
+3. `tg confirm "<section>" --write` records that the section is right, as fingerprints on the edge. Editing the text does not clear a finding, only this does. Never confirm a section you have not read, and never write the fingerprints by hand.
+
+`--requirement-only` is for a section that only the requirement's text can make wrong, and `--change <name>` for documentation written ahead of an OpenSpec change that is not archived yet. `tg trace --undocumented` lists the requirements no documentation describes.
+
 ## Check and report
 
 ```bash
@@ -52,16 +74,17 @@ tg check                       # broken spec targets and frontmatter entries fai
 lat check                      # lat.md's own validator must pass too
 {{end}}
 tg trace                       # every capability: implements, verifies, docs per requirement
-tg trace auth billing --gaps   # only requirements still unimplemented or unverified
+tg trace auth billing --gaps   # only requirements still unimplemented, unverified or without required docs
 tg trace speckit:001-user-auth adr   # one Spec Kit feature, every ADR
 tg trace --json                # for scripts
 tg trace --html trace-site     # a static site for readers without a terminal
+tg trace --undocumented        # requirements without documentation, except those marked docs: omit
 tg trace --strict              # exit 1 while any gap remains (CI, once coverage is complete)
 tg edges --type verifies --to "openspec:auth#Token expiry"
 tg ontology check              # typed edges with undeclared names, wrong endpoints or properties
 ```
 
-A requirement is **implemented** when an `implements` edge reaches it or one of its scenarios, **verified** when every scenario has a `verifies` edge (or, with no scenarios, the requirement has one), and **documented** when a lat.md file names it. Decision records need no test; retired ones (superseded, deprecated, rejected, out of scope) are listed but never a gap. Missing links never fail `tg check`; only `tg trace --strict` enforces coverage.
+A requirement is **implemented** when an `implements` edge reaches it or one of its scenarios, **verified** when every scenario has a `verifies` edge (or, with no scenarios, the requirement has one), and **documented** when a section of the user documentation has a `describes` edge to it; in a project without `docs` in `.tg/config.json`, when a lat.md file names it in its frontmatter. Decision records need no test; retired ones (superseded, deprecated, rejected, out of scope) are listed but never a gap. Missing links never fail `tg check`; only `tg trace --strict` enforces coverage.
 
 ## Rules that keep links working
 

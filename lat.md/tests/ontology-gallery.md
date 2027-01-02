@@ -37,6 +37,10 @@ The techbook examples answer an editor's questions: a clean review still names i
 
 Unknown origins, permissions and finding statuses are reported.
 
+## Documentation nothing describes
+
+The query in the docs ontology's README, run over its examples, returns the one requirement no note describes.
+
 ## Ontologies compose
 
 All ontologies placed in one schema folder, with a note labelled by two ontologies at once, produce no diagnostics and the combined type count is the sum of the parts.

@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { qualifiedGroup, type RequirementTrace, type TraceLink } from '@typedgraph/core';
+import { isTraceGap, qualifiedGroup, traceGapsOf, type RequirementTrace, type TraceLink } from '@typedgraph/core';
 import { VERSION } from './cli.mjs';
 import { toJson } from './cli/json.mjs';
 
@@ -51,17 +51,6 @@ export function checkRef(ref: string): string {
   if (!urlPath(ref)) throw new TraceHtmlError(`--ref must be a commit, tag or branch, not "${ref}"`);
   return ref;
 }
-
-type Gap = 'unimplemented' | 'unverified' | 'undocumented';
-
-/** What a requirement lacks; a retired one lacks nothing. */
-function gapsOf(r: RequirementTrace): Gap[] {
-  if (r.requirement.status === 'retired') return [];
-  return [...(r.implemented ? [] : ['unimplemented' as const]), ...(r.verified ? [] : ['unverified' as const]), ...(r.documented ? [] : ['undocumented' as const])];
-}
-
-/** True for the gaps `tg trace --gaps` lists: a missing doc alone is none. */
-const isGap = (r: RequirementTrace): boolean => gapsOf(r).some((g) => g !== 'undocumented');
 
 const STYLE = `:root{color-scheme:light dark;--fg:#1c2024;--dim:#60646c;--bg:#fff;--line:#e0e1e6;--ok:#18794e;--bad:#c62a2f;--wait:#8f5b00;--link:#0b62c4}
 @media(prefers-color-scheme:dark){:root{--fg:#edeef0;--dim:#b0b4ba;--bg:#111113;--line:#2e3135;--ok:#3dd68c;--bad:#ff9592;--wait:#ffca16;--link:#70b8ff}}
@@ -142,9 +131,9 @@ ${body}
       q.status === 'pending' ? `<span class="wait">${h(q.change ? `pending in ${q.change}` : 'pending')}</span>` : '',
       q.status === 'retired' ? `<span class="dim">${h(`retired${q.props?.adrStatus ? `: ${q.props.adrStatus}` : ''}`)}</span>` : '',
       q.removedBy.length ? `<span class="wait">${h(`removed by ${q.removedBy.join(', ')}`)}</span>` : '',
-      ...gapsOf(r).map((g) => `<span class="bad">${g}</span>`),
+      ...traceGapsOf(r).map((g) => `<span class="bad">${g}</span>`),
     ].filter(Boolean);
-    return states.length ? states.join(' · ') : '<span class="ok">implemented, verified, documented</span>';
+    return states.length ? states.join(' · ') : `<span class="ok">implemented, verified${r.documented ? ', documented' : ''}</span>`;
   };
   const name = (r: RequirementTrace): string => {
     const { name: n, props } = r.requirement;
@@ -157,10 +146,10 @@ ${body}
     return `<article id="${anchors.get(r)!}">
 <h3>${name(r)}</h3>
 <p>${status(r)}</p>
-${r.requirement.text ? `<p>${h(r.requirement.text)}</p>\n` : ''}<dl>${row('Specified in', [link(r.requirement.file, r.requirement.line, `${r.requirement.file}:${r.requirement.line}`)])}${row('Implemented by', r.implementedBy.map(place))}${row('Verified by', r.verifiedBy.map(place))}${row('Explained in', r.documentedIn.map((f) => link(f, null, f)))}</dl>
+${r.requirement.text ? `<p>${h(r.requirement.text)}</p>\n` : ''}<dl>${row('Specified in', [link(r.requirement.file, r.requirement.line, `${r.requirement.file}:${r.requirement.line}`)])}${row('Implemented by', r.implementedBy.map(place))}${row('Verified by', r.verifiedBy.map(place))}${row('Explained in', [...r.documentedBy.map((d) => link(d.file, d.line, d.id)), ...r.documentedIn.map((f) => link(f, null, f))])}</dl>
 ${scenarios.length ? `<details${tested < scenarios.length ? ' open' : ''}><summary>${tested} of ${plural(scenarios.length, 'scenario')} tested</summary><ul>${scenarios.join('')}</ul></details>\n` : ''}</article>`;
   };
-  const count = (list: readonly RequirementTrace[]) => ({ all: list.length, implemented: list.filter((r) => r.implemented).length, verified: list.filter((r) => r.verified).length, documented: list.filter((r) => r.documented).length, gaps: list.filter(isGap).length });
+  const count = (list: readonly RequirementTrace[]) => ({ all: list.length, implemented: list.filter((r) => r.implemented).length, verified: list.filter((r) => r.verified).length, documented: list.filter((r) => r.documented).length, gaps: list.filter(isTraceGap).length });
   const summary = (list: readonly RequirementTrace[]): string => {
     const c = count(list);
     return `<p class="dim">${plural(c.all, 'requirement')}: ${c.implemented} implemented, ${c.verified} verified, ${c.documented} documented</p>`;
@@ -172,7 +161,8 @@ ${scenarios.length ? `<details${tested < scenarios.length ? ' open' : ''}><summa
     const c = count(p.reqs);
     return `<tr><td><a href="${p.file}">${h(p.name)}</a></td><td>${c.all}</td><td>${c.implemented}</td><td>${c.verified}</td><td>${c.documented}</td><td${c.gaps ? ' class="bad"' : ''}>${c.gaps}</td></tr>`;
   };
-  const verdict = total.gaps ? `<p class="bad"><a href="gaps.html">${plural(total.gaps, 'requirement')}</a> without code or without a test for every scenario</p>` : total.all ? '<p class="ok">Every requirement has code, and a test for every scenario</p>' : '';
+  const needsDocs = rows.some((r) => r.docs === 'required' && !r.documented && r.requirement.status !== 'retired');
+  const verdict = total.gaps ? `<p class="bad"><a href="gaps.html">${plural(total.gaps, 'requirement')}</a> without code${needsDocs ? ', without required documentation' : ''} or without a test for every scenario</p>` : total.all ? '<p class="ok">Every requirement has code, and a test for every scenario</p>' : '';
   files.set(
     'index.html',
     page(opts.title, 'index.html', `<h1>${h(opts.title)}</h1>
@@ -185,11 +175,11 @@ ${pages.map(line).join('\n')}
 </tbody>
 </table></div>`),
   );
-  const withGaps = pages.map((p) => ({ ...p, reqs: p.reqs.filter(isGap) })).filter((p) => p.reqs.length);
+  const withGaps = pages.map((p) => ({ ...p, reqs: p.reqs.filter(isTraceGap) })).filter((p) => p.reqs.length);
   files.set(
     'gaps.html',
     page(`Gaps · ${opts.title}`, 'gaps.html', `<h1>Gaps</h1>
-<p class="dim">Requirements without code, or with a scenario no test verifies</p>
+<p class="dim">Requirements without code${needsDocs ? ', without required documentation' : ''}, or with a scenario no test verifies</p>
 ${withGaps.length ? withGaps.map((p) => `<h2>${h(p.name)}</h2>\n<ul>\n${p.reqs.map((r) => `<li><a href="${p.file}#${anchors.get(r)!}">${name(r)}</a> ${status(r)}</li>`).join('\n')}\n</ul>`).join('\n') : '<p class="ok">None</p>'}`),
   );
   for (const p of pages) files.set(p.file, page(`${p.name} · ${opts.title}`, p.file, `<h1>${h(p.name)}</h1>\n${summary(p.reqs)}\n${p.reqs.map(requirement).join('\n')}`));

@@ -4,7 +4,7 @@ import Text from '../layouts/Text.astro';
 ---
 <Text
   title="Ontology Gallery"
-  description="Ready-made Typed Graph ontologies to download: Zettelkasten, book management, code, requirements, a team map, prompts and agents, and OKF. Plain Markdown, conflict-free when combined, exportable to SHACL."
+  description="Ready-made Typed Graph ontologies to download: Zettelkasten, book management, code, requirements, documentation, a team map, prompts and agents, and OKF. Plain Markdown, conflict-free when combined, exportable to SHACL."
   active="ontologies"
   meta="[Blog](blog.html) · Gallery"
   social={{ title: 'Ontology gallery: download, use and combine', description: 'Ready-made Typed Graph ontologies to download: Zettelkasten, book management, requirements and code, and prompts and agents.', type: 'website' }}
@@ -96,7 +96,7 @@ import Text from '../layouts/Text.astro';
     </div>
     <div class="card onto" id="code">
       <h3>Code</h3>
-      <p>What the code is meant to do and why: decisions, requirements, scenarios, constraints, concepts and changes. The same file <code>tg init</code> installs in a code project, so the requirements and team ontologies build on it.</p>
+      <p>What the code is meant to do and why: decisions, requirements, scenarios, constraints, concepts and changes. The same file <code>tg init</code> installs in a code project, so the docs, requirements and team ontologies build on it.</p>
       <p class="chips"><strong>6 types</strong> <span class="tag">Decision</span> <span class="tag">Requirement</span> <span class="tag">Scenario</span> <span class="tag">Constraint</span> <span class="tag">Concept</span> <span class="tag">Change</span></p>
       <p class="chips"><strong>10 edge types</strong> <span class="tag">implements</span> <span class="tag">verifies</span> <span class="tag">supersedes</span> <span class="tag">motivated_by</span> <span class="tag">constrains</span> <span class="tag">refines</span> <span class="tag">depends_on</span> <span class="tag">defines</span> <span class="tag">introduced_by</span> <span class="tag">changed_by</span> <span class="tag">+ contradicts from core</span></p>
       <p class="asks"><em>It answers:</em> Why is this decision the way it is? What is knowingly in conflict, and until when?</p>
@@ -118,6 +118,18 @@ import Text from '../layouts/Text.astro';
         <a class="btn primary" href="ontologies/requirements.zip" download>Download vault (.zip)</a>
         <a class="btn" href="ontologies/requirements/Requirements.md" download>Schema note (.md)</a>
         <a class="btn" href="https://github.com/Volland/typedgraph/tree/main/ontologies/requirements">GitHub</a>
+      </div>
+    </div>
+    <div class="card onto" id="docs">
+      <h3>User documentation</h3>
+      <p>One link from a section of your documentation to the requirement it describes, so <code>tg</code> can list what no one has described and which sections to read again after a change. A property, <code>docs</code>, marks requirements that must be described or need not be. The download includes the code ontology; in a tg project, copy only this note. See <a href="docs/documentation.html">how tg follows it</a>.</p>
+      <p class="chips"><strong>1 edge type</strong> <span class="tag">describes</span></p>
+      <p class="chips"><strong>1 section property</strong> <span class="tag">docs</span> <span class="tag">+ the code ontology</span></p>
+      <p class="asks"><em>It answers:</em> Which requirements does no documentation describe? Which are described only in part?</p>
+      <div class="buttons">
+        <a class="btn primary" href="ontologies/docs.zip" download>Download vault (.zip)</a>
+        <a class="btn" href="ontologies/docs/docs-types.md" download>Schema note (.md)</a>
+        <a class="btn" href="https://github.com/Volland/typedgraph/tree/main/ontologies/docs">GitHub</a>
       </div>
     </div>
     <div class="card onto" id="team">
@@ -187,7 +199,7 @@ import Text from '../layouts/Text.astro';
   <p>Copy the <code>.md</code> files from the ontology's <code>Types/</code> folder into your vault's schema folder. Nothing else changes: notes with no <code>type:</code> are untouched, and notes whose type matches a schema are validated against it. Validation is advisory, so a missing property or a disallowed edge is a warning on the note and never removes anything from the graph.</p>
 
   <h2>Combine several</h2>
-  <p>Put the schema notes of every ontology you want into the same <code>Types/</code> folder, with <code>core-types.md</code>. One note can then carry labels from two ontologies, for example <code>type: [Book, BookSource]</code> for a book that is also a source in your Zettelkasten, or <code>type: [Person, Member]</code> for a data owner in OKF who is also on your team. <code>all.zip</code> is exactly that: all ten ontologies composed in one vault, and a test keeps it free of conflicts.</p>
+  <p>Put the schema notes of every ontology you want into the same <code>Types/</code> folder, with <code>core-types.md</code>. One note can then carry labels from two ontologies, for example <code>type: [Book, BookSource]</code> for a book that is also a source in your Zettelkasten, or <code>type: [Person, Member]</code> for a data owner in OKF who is also on your team. <code>all.zip</code> is exactly that: all eleven ontologies composed in one vault, and a test keeps it free of conflicts.</p>
   <p>The rules that keep it that way: each type and edge type is declared by one ontology only (the reader reports a duplicate and uses the first by path). An ontology that needs another's types builds on it and ships it in its download, as Requirements and Team build on Code. A type that others build on leaves its outgoing edges open, so their edge types can start at it. In a project set up with <code>tg init</code>, <code>core-types.md</code> and <code>code-types.md</code> are already there under the same names, so copying a download's <code>Types/</code> folder replaces them instead of declaring anything twice.</p>
 
   <h2>Use it from a project or another tool</h2>

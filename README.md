@@ -104,11 +104,13 @@ tg context src/auth.ts#login        # before an edit: the constraints, decisions
 tg impact --since main              # after it: what the diff touches and the tests to run
 tg drift --since main               # code that moved on without its intent; debt past its deadline
 tg review --since main              # the pull request summary; --format markdown for a comment
+tg trace --undocumented             # requirements no documentation describes
+tg confirm "guide#Signing in"       # record that a section still matches its requirement
 tg record Decision --title "…" --summary "…"   # add a typed section: a diff first, --write to write
 tg role show security               # what one kind of reader sees of the docs
 ```
 
-Code points at docs with `// @lat: [[section]]` (a plain link) or a typed edge, `// @tg: implements:: [[auth#Login]] {since: 2}`. `tg mcp` serves the same commands to agents over MCP, including `tg_record` and `tg_link`, which let an agent propose docs but never write `decided_by`. In Obsidian, **Code in the graph** (settings or the Graph view dropdown) shows annotated symbols as nodes without writing anything to the vault. Design: `lat.md/cli.md`.
+Code points at docs with `// @lat: [[section]]` (a plain link) or a typed edge, `// @tg: implements:: [[auth#Login]] {since: 2}`. `tg mcp` serves the same commands to agents over MCP, including `tg_record`, `tg_link` and `tg_confirm`, which let an agent propose docs but never write `decided_by`. In Obsidian, **Code in the graph** (settings or the Graph view dropdown) shows annotated symbols as nodes without writing anything to the vault. Design: `lat.md/cli.md`.
 
 Tab completion for commands, sub-commands, options, their values and section ids, like git's: load the script your shell needs, and regenerate it after upgrading tg.
 

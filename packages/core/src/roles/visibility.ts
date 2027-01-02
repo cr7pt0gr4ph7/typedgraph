@@ -84,6 +84,12 @@ function holderOf(graph: Graph, id: string): string {
   return at;
 }
 
+/** The note a section node stands in, for a note outside the docs folder, whose sections with properties are nodes besides it. */
+function noteOf(graph: Graph, n: GraphNode): string | null {
+  const file = n.labels.includes('Section') ? n.props.file : null;
+  return typeof file === 'string' && file !== n.id && graph.node(file) ? file : null;
+}
+
 /** The nodes the queries select: elements stand for their holder, and a spec requirement brings its scenarios. */
 // @tg: implements:: [[openspec:tg-roles#Role selection]]
 function selectedIds(graph: Graph, queries: readonly string[], schemas: SchemaSet | undefined, limitMs: number | undefined): Set<string> {
@@ -134,7 +140,11 @@ export function roleVisibility(graph: Graph, role: RoleConfig, schemas?: SchemaS
     // @tg: implements:: [[openspec:tg-roles#Code stays visible]]
     if (isCodeOnly(graph, n)) out.set(n.id, 'visible');
     else if (excluded.has(holderOf(graph, n.id)) || excluded.has(n.id)) out.set(n.id, outside === 'silent' ? 'silent' : 'marker');
-    else out.set(n.id, !selected || selected.has(holderOf(graph, n.id)) ? 'visible' : outside);
+    else {
+      // Whoever sees a note sees its sections; a selected section does not show the note around it.
+      const note = selected ? noteOf(graph, n) : null;
+      out.set(n.id, !selected || selected.has(holderOf(graph, n.id)) || (note !== null && selected.has(note)) ? 'visible' : outside);
+    }
   }
   return out;
 }

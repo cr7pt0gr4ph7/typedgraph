@@ -1,4 +1,5 @@
 {
+  "docs": ["code"],
   "requirements": ["code"],
   "team": ["code"],
   "techbook": ["manuscript", "zettelkasten"]

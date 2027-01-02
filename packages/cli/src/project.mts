@@ -33,6 +33,7 @@ export class Project {
   private noteCache: string[] | null = null;
   private codeMatcher: ((path: string) => boolean) | null = null;
   private codeExclusionCache: Exclusion | null = null;
+  private docsCache: string[] | null = null;
   private schemaCache: SchemaSet | null = null;
 
   private schemaFolderValue: string | undefined;
@@ -116,23 +117,55 @@ export class Project {
   }
 
   /**
-   * Markdown and `.adoc` files outside the docs folders that match a `notes` entry of the config, and `.mdx` files that
-   * match one ending in `.mdx`: read as notes. An entry is a file, folder or glob, `!` takes files back out, and the
-   * last match wins. Schema notes, templates and what `notes.exclude` leaves out are never notes.
+   * Markdown and `.adoc` files outside the docs folders that the `notes` or the `docs` of the config name, and `.mdx`
+   * files that match an entry ending in `.mdx`: read as notes. An entry is a file, folder or glob, `!` takes files back
+   * out, and the last match wins. Schema notes, templates and what `notes.exclude` leaves out are never notes.
    */
   // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]] {confidence: partial}
   // @tg: implements:: [[openspec:tg-cli#Markdown notes outside the docs folder]] {confidence: partial}
   // @tg: implements:: [[openspec:tg-cli#MDX notes]]
   noteFiles(): string[] {
     if (!this.noteCache) {
-      const { include: globs = [], exclude = DEFAULT_EXCLUDE, useGitignore } = fileSelection(this.config().config.notes);
-      if (!globs.length) return (this.noteCache = []);
-      const matches = globMatcher(globs);
-      const matchesMdx = globMatcher(globs, (glob) => /\.mdx$/i.test(glob));
-      const skip = [...DOCS_DIRS.map((d) => `${d}/`), this.schemaFolder(), resolveTemplatesFolder(this.root, undefined).folder];
-      this.noteCache = walkProject(this.root, new Exclusion(this.root, exclude, useGitignore)).filter((e) => /\.(mdx?|adoc)$/i.test(e) && !skip.some((d) => e.startsWith(d)) && (/\.mdx$/i.test(e) ? matchesMdx(e) : matches(e)));
+      const inside = (e: string) => DOCS_DIRS.some((d) => e.startsWith(`${d}/`));
+      const docs = this.docsFiles().filter((e) => !inside(e));
+      this.noteCache = docs.length ? [...new Set([...this.listedNotes(), ...docs])].sort() : this.listedNotes();
     }
     return this.noteCache;
+  }
+
+  /** The notes that `notes` in the config names, without those only `docs` does. */
+  listedNotes(): string[] {
+    const { include = [], exclude = DEFAULT_EXCLUDE, useGitignore } = fileSelection(this.config().config.notes);
+    if (!include.length) return [];
+    const matches = this.documentMatcher(include);
+    return walkProject(this.root, new Exclusion(this.root, exclude, useGitignore)).filter((e) => !DOCS_DIRS.some((d) => e.startsWith(`${d}/`)) && matches(e));
+  }
+
+  /**
+   * Whether a path is user documentation by its name: a match of `docs` in the config, inside the docs folder or
+   * outside it. Null when the project does not say which files are.
+   */
+  // @tg: implements:: [[openspec:tg-docs-trace#Documentation files]]
+  docsFilter(): ((path: string) => boolean) | null {
+    const { docs } = this.config().config;
+    return docs?.length ? this.documentMatcher(docs) : null;
+  }
+
+  /** The user documentation. */
+  docsFiles(): string[] {
+    if (!this.docsCache) {
+      const isDocs = this.docsFilter();
+      this.docsCache = isDocs ? [...new Set([...this.mdFiles(), ...walkProject(this.root, new Exclusion(this.root, DEFAULT_EXCLUDE))])].filter(isDocs) : [];
+    }
+    return this.docsCache;
+  }
+
+  /** Whether config entries match a Markdown or AsciiDoc file, or one that ends in `.mdx` an MDX file; schema notes and templates never match. */
+  private documentMatcher(globs: readonly string[]): (path: string) => boolean {
+    const matches = globMatcher(globs);
+    const matchesMdx = globMatcher(globs, (glob) => /\.mdx$/i.test(glob));
+    const skip = [this.schemaFolder(), resolveTemplatesFolder(this.root, undefined).folder];
+    return (e) => /\.(mdx?|adoc)$/i.test(e) && !skip.some((d) => e.startsWith(d)) && (/\.mdx$/i.test(e) ? matchesMdx(e) : matches(e));
   }
 
   /** The notes with their text, for the graph. */

@@ -1,4 +1,4 @@
-import { schemaGraph, buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemantics, isKnownType, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, type StyledPart, type StyledText } from '@typedgraph/core';
+import { schemaGraph, buildLatGraph, canonicalType, canonicalView, checkDocuments, checkSectionProperties, edgeSemantics, isKnownType, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, type StyledPart, type StyledText } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag, PLAIN_FLAG } from '../cli.mjs';
 import { parseYaml } from '@typedgraph/node-vault';
 import { ONTOLOGY_GROUP } from '../cli/groups.mjs';
@@ -363,7 +363,7 @@ const edgeTypesCommand = command({
 });
 
 export interface OntologyFinding {
-  kind: 'abstract-type' | 'unknown-type' | 'unknown-edge' | 'inverse-mismatch' | 'wrong-source' | 'wrong-target' | 'undeclared-property' | 'value-not-allowed' | 'missing-element' | 'too-many-elements' | 'missing-attribute' | 'attribute-value-not-allowed' | 'unclosed-element' | 'missing-section';
+  kind: 'abstract-type' | 'unknown-type' | 'unknown-edge' | 'inverse-mismatch' | 'wrong-source' | 'wrong-target' | 'undeclared-property' | 'value-not-allowed' | 'unexpected-list' | 'missing-element' | 'too-many-elements' | 'missing-attribute' | 'attribute-value-not-allowed' | 'unclosed-element' | 'missing-section';
   file: string;
   line: number;
   edge: string;
@@ -489,6 +489,7 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
   }
   const graph = buildLatGraph(project.index(), { code: { mode: 'annotated', files: project.codeSources() }, specs: project.specIndex(), schemas: set, notes: project.noteInputs(), parseYaml }).graph;
   const documents = checkDocuments(project.index(), project.specIndex(), set).map((d): OntologyFinding => ({ kind: d.kind, file: d.file, line: d.line, edge: '', message: d.message, ...(d.messageParts ? { messageParts: d.messageParts } : {}) }));
+  const properties = checkSectionProperties(project.index(), project.specIndex(), set, project.annotations().annotations).map((d): OntologyFinding => ({ ...d, edge: '' }));
   const { fmt } = ctx;
   const missing: CheckFinding[] = hasSchemaNotes ? [] : [{ kind: MISSING_ONTOLOGY, file: folder.replace(/\/$/, '') || '.', line: null, edge: '', message: noOntology ?? '' }];
   const roles = roleFindings(project, set).map((f): CheckFinding => ({ kind: f.kind, file: CONFIG_FILE, line: null, edge: '', message: f.message }));
@@ -496,7 +497,7 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
   const findings = [
     ...missing,
     ...roles,
-    ...[...checkOntology(graph, set), ...documents].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message)),
+    ...[...checkOntology(graph, set), ...documents, ...properties].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message)),
   ].filter((f) => filter.keeps(f.kind));
   // Hidden by --only alone, a missing ontology still gets a word on stderr; --ignore missing-ontology silences it.
   const hidden = hasSchemaNotes ? null : hiddenOntologyWarning(filter, noOntology ?? '', fmt);
@@ -539,7 +540,7 @@ export const ontology = command({
     }),
     check: command({
       name: 'check',
-      summary: 'Check the types, typed edges, and required sections and elements of docs, the typed edges in code, and the roles of the config against the ontology',
+      summary: 'Check the types, typed edges, and required sections and elements of docs, the typed edges in code, the properties written in comments, and the roles of the config against the ontology',
       description: st`Links and comments that lead nowhere are found by ${st.cmd('tg check')}, and the properties of vault notes are checked by ${st.cmd('tg validate')}.`,
       seeAlso: [{ type: 'command', target: ['check'] }, { type: 'command', target: ['validate'] }, { type: 'topic', target: ['diagnostics'] }],
       flags: { json: jsonFlag('pretty'), 'schema-folder': SCHEMA_FOLDER_FLAG, only: ONLY_FLAG, ignore: IGNORE_FLAG },

@@ -86,6 +86,14 @@
       "description": "Files, folders or globs, relative to the project root, of the files scanned for code annotations and symbols. An entry starting with `!` takes files back out; the last match wins. Absent means every file. Markdown and AsciiDoc files, `lat.md/`, `tg.md/`, dot files and folders and what git ignores are left out, unless an object with `include`, `exclude` and `useGitignore` says otherwise.",
       "markdownDescription": "Files, folders or globs, relative to the project root, of the files scanned for code annotations and symbols. An entry starting with `!` takes files back out; the last match wins. Absent means every file. Markdown and AsciiDoc files, `lat.md/`, `tg.md/`, dot files and folders and what git ignores are left out, unless an object with `include`, `exclude` and `useGitignore` says otherwise."
     },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Files, folders or globs, relative to the project root, of the user documentation: Markdown and AsciiDoc files, inside or outside the docs folder. An MDX file counts only when an entry ends in `.mdx`, as `help/*.{md,mdx}` does. They are read as notes, and only they can describe a requirement with a `describes` edge. An entry starting with `!` takes files back out; the last match wins.",
+      "markdownDescription": "Files, folders or globs, relative to the project root, of the user documentation: Markdown and AsciiDoc files, inside or outside the docs folder. An MDX file counts only when an entry ends in `.mdx`, as `help/*.{md,mdx}` does. They are read as notes, and only they can describe a requirement with a `describes` edge. An entry starting with `!` takes files back out; the last match wins."
+    },
     "schemaFolder": {
       "type": "string",
       "description": "The schema folder, relative to the project root, as written (`Ontology`); absent means `Types/`.",

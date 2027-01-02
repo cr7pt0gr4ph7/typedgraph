@@ -4,6 +4,11 @@ export type { AddressedElement, FindMatch, LatFile, LinkResult } from './latmd/i
 export { flattenSections, leadingParagraphIssue, MAX_LEADING_LENGTH, paragraphText, parseFrontmatter, parseMarkdown, specEntries } from './latmd/markdown.js';
 export type { Frontmatter, LeadingIssue, ParsedMarkdown, Section, WikiRef } from './latmd/markdown.js';
 export { tgComments, withoutTgComments } from './latmd/comments.js';
+export type { TgComment } from './latmd/comments.js';
+export { checkSectionProperties } from './latmd/property-check.js';
+export type { SectionPropertyFinding, SectionPropertyFindingKind } from './latmd/property-check.js';
+export { readSectionProps } from './latmd/properties.js';
+export type { PropertyIssue, SectionProps, SectionPropsReading } from './latmd/properties.js';
 export { extOf, isSourceTarget, LAT_SOURCE_EXTENSIONS, SOURCE_EXTENSIONS, splitTarget, TG_SOURCE_EXTENSIONS, toPosix } from './latmd/links.js';
 export { checkLattice } from './latmd/check.js';
 export type { CheckInput, CheckScope, Finding, FindingKind } from './latmd/check.js';

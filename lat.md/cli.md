@@ -1,6 +1,6 @@
 ---
 type: Decision
-openspec: [code-layer, lat-resolver, lat-vault-integration, schema-notes, spec-frameworks, symbol-provider, tg-agent-integration, tg-annotations, tg-check, tg-cli, tg-context, tg-drift, tg-impact, tg-review, tg-roles, tg-search, tg-trace, tg-upgrade, tg-validate, tg-write, tg-sessions, tg-harvest]
+openspec: [code-layer, lat-resolver, lat-vault-integration, schema-notes, spec-frameworks, symbol-provider, tg-agent-integration, tg-annotations, tg-check, tg-cli, tg-context, tg-docs-trace, tg-drift, tg-impact, tg-review, tg-roles, tg-search, tg-trace, tg-upgrade, tg-validate, tg-write, tg-sessions, tg-harvest]
 ---
 # CLI
 
@@ -255,13 +255,15 @@ One grammar serves notes, docs and code (see [[edge-syntax#Inline edge form]]). 
 
 [[packages/core/src/code/annotations.ts#scanAnnotations]] finds them: `@lat:` uses lat.md's exact pattern (`//` or `#` comments, one link) so both tools see the same references, while `@tg:` also accepts block, JSDoc and SQL-style comments. [[packages/core/src/code/annotations.ts#checkAnnotationTarget]] (resolve one edge target) and [[packages/core/src/code/annotations.ts#schemaIssues]] (advisory checks against a schema note's `edges` list) are tested core helpers for other callers; `tg check` does not call them and resolves annotation targets through its own link check.
 
+`// @tg: {owner: auth-team}` sets properties on the same source instead of an edge ([[section-properties#Same owner as an edge]]). Such an annotation has no edges; `tg check` reports what it cannot read only when the comment starts its line, since elsewhere the text may be part of a string.
+
 An `implements` annotation may carry `{reviewed: "fp:<12 hex>"}`, the fingerprint of the declaration when someone last re-read it against its intent; `tg drift` prints the value to paste (see [[cli#Change drift#Fingerprints for review]]).
 
 ## Code layer
 
 Source files and symbols appear in the graph as derived `CodeFile` and `CodeSymbol` nodes, off by default in the plugin, `annotated` in the CLI, and never written into the vault.
 
-[[packages/core/src/code/layer.ts#buildCodeLayer]] turns scanned files into nodes: `CodeFile` (`lang`, `lines`) and `CodeSymbol` (`name`, `kind`, `lang`, `path`, `symbol`, `lines`), keyed `path` and `path#Class#method`, the same text a `[[path#symbol]]` link carries so links and nodes agree and no stub appears. `contains` edges run from a file to its top-level symbols and from a class to its members; annotation edges keep their type, sign and properties. Mode `annotated` keeps annotated symbols, what annotations point at and their files; `all` keeps every symbol. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the layer to the section graph for `tg cypher --code off|annotated|all` (or `TG_CODE`), and prose links to `[[src/x.ts#fn]]` become `references` edges to the symbol node. [[packages/core/src/graph/graph.ts#Graph]] takes an optional subpath resolver so a typed edge in a note, `[[src/auth.ts#login]]`, also ends at the symbol node.
+[[packages/core/src/code/layer.ts#buildCodeLayer]] turns scanned files into nodes: `CodeFile` (`lang`, `lines`) and `CodeSymbol` (`name`, `kind`, `lang`, `path`, `symbol`, `lines`), keyed `path` and `path#Class#method`, the same text a `[[path#symbol]]` link carries so links and nodes agree and no stub appears. `contains` edges run from a file to its top-level symbols and from a class to its members; annotation edges keep their type, sign and properties, and a property annotation adds to its node's. Mode `annotated` keeps annotated symbols, what annotations point at and their files; `all` keeps every symbol. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the layer to the section graph for `tg cypher --code off|annotated|all` (or `TG_CODE`), and prose links to `[[src/x.ts#fn]]` become `references` edges to the symbol node. [[packages/core/src/graph/graph.ts#Graph]] takes an optional subpath resolver so a typed edge in a note, `[[src/auth.ts#login]]`, also ends at the symbol node.
 
 In Obsidian, [[packages/plugin/src/code-layer.ts#CodeLayer]] reads vault source files read-only (folder from the `Code folder` setting) and keeps the nodes current on file changes. The `Code in the graph` setting and a dropdown in the Graph view switch the mode; a block header `code: hide` removes code nodes from one query's graph ([[packages/graph-ui/src/elements.ts#excludeCode]]), and results above the element cap still fall back to a table. Code nodes have distinct built-in styles below every configured style ([[visualization#Styling]]). The sidecar mirror does not yet carry code nodes because the sidecar reads only markdown. See [[architecture#Source of truth]].
 
@@ -317,7 +319,7 @@ Before, it counted one row per option. The spec framework labels wrap at 80 colu
 
 ### Write tools
 
-`tg mcp` also serves `tg_record` and `tg_link`, the only tools not marked read-only: a dry run unless `apply` is set, one write at a time, never `decided_by`, and `proposed_by` when started with `--proposed-by`.
+`tg mcp` also serves `tg_record`, `tg_link` and `tg_confirm`, the only tools not marked read-only: a dry run unless `apply` is set, one write at a time, never `decided_by`, and `proposed_by` when started with `--proposed-by`.
 
 `tg init` adds `--proposed-by "[[agents#<name>]]"` to the MCP entry when the schema folder has the team ontology and exactly one section is typed `TeamAgent`. See [[cli#Agent writes]].
 
@@ -417,7 +419,7 @@ The lattice becomes a property graph that `tg cypher`, `tg edges` and the MCP se
 
 A `@tg:` comment directly above a test call (`it`, `test`, `describe`, with `.each`, `.skip`, `.only` and similar) attaches to the file without a warning and puts `test: <name>` on each edge, so a test carries `@lat:` for its test-spec section and `@tg: verifies::` for the scenario it proves. A lat.md file lists what it explains as `openspec: [capability, "capability#Requirement"]` in frontmatter.
 
-`tg check` passes the index to [[packages/core/src/latmd/check.ts#checkLattice]], which reports unresolved `openspec:` annotation targets, unresolved spec links in lattice files (plain or typed, resolved against the same index rather than as sections) and unknown frontmatter entries; hosts that pass no index (plugin, export) skip these checks. Missing traceability is never a check finding. [[packages/core/src/openspec/trace.ts#traceRequirements]] builds the matrix for `tg trace [<capability...>] [--gaps] [--strict] [--json]` (`packages/cli/src/commands/trace.mts`): a requirement is implemented when an `implements` edge reaches it or a scenario, verified when every scenario has a `verifies` edge, and documented when frontmatter names it. `--strict` exits 1 on any unimplemented or unverified requirement. In a terminal the text is colored through the shared formatter (see [[cli#Color output]]): green `✓`, red `✗` and gaps, gray retired records and locations, each title in the color of its mark, yellow pending and removed states, bold headers and totals. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds `Requirement` and `Scenario` nodes linked by `contains`, and a plain spec link in a section becomes a `references` edge to its node, so `tg cypher`, `tg edges` and the `tg_trace` MCP tool see the same links.
+`tg check` passes the index to [[packages/core/src/latmd/check.ts#checkLattice]], which reports unresolved `openspec:` annotation targets, unresolved spec links in lattice files (plain or typed, resolved against the same index rather than as sections) and unknown frontmatter entries; hosts that pass no index (plugin, export) skip these checks. Missing traceability is never a check finding. [[packages/core/src/openspec/trace.ts#traceRequirements]] builds the matrix for `tg trace [<capability...>] [--gaps | --undocumented] [--strict] [--json]` (`packages/cli/src/commands/trace.mts`): a requirement is implemented when an `implements` edge reaches it or a scenario, verified when every scenario has a `verifies` edge, and documented when frontmatter names it or a `describes` edge reaches it ([[cli#Documentation of requirements]]). `--strict` exits 1 on any unimplemented or unverified requirement. In a terminal the text is colored through the shared formatter (see [[cli#Color output]]): green `✓`, red `✗` and gaps, gray retired records and locations, each title in the color of its mark, yellow pending and removed states, bold headers and totals. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds `Requirement` and `Scenario` nodes linked by `contains`, and a plain spec link in a section becomes a `references` edge to its node, so `tg cypher`, `tg edges` and the `tg_trace` MCP tool see the same links.
 
 ### HTML report
 
@@ -439,11 +441,84 @@ A path with `..` or a URL scheme stays plain text. `@` is escaped as well, in th
 
 `.tg-trace-html` lists the files a run wrote. A folder that is not empty and has no marker is refused, so `tg trace --html .` cannot overwrite a project, and a later run replaces or removes only the listed files.
 
+## Documentation of requirements
+
+A `describes` edge says that a section describes a requirement to its readers. The trace, impact and drift commands follow it, so documentation is re-read when what it describes changes.
+
+The edge type comes from the `docs` ontology ([[publishing#Ontology gallery]]) and starts at a section, a marked element or a note of the user documentation ([[cli#Documentation of requirements#Documentation files]]). `documentEdges` in `packages/cli/src/documents.mts` gives each edge the state of its requirement and of the code behind it. `tg trace --undocumented` lists what nothing describes, `tg impact --docs` prints the sections a change affects, `tg drift` reports `doc-requirement-changed`, `doc-code-changed`, `doc-requirement-missing` and `doc-missing`, and `tg confirm` records that a section was read again.
+
+In a note the edge starts at its section, a node labeled `Section`, or at the note when it stands above the first heading. Other edges of the note keep starting at the note, so queries over them return what they did. `tg confirm` takes the note's path while only one of its sections describes something. The edge may stand in a comment that readers do not see ([[edge-syntax#Edges in comments]]).
+
+### Documentation files
+
+The `docs` entries of `.tg/config.json` name the files that are user documentation, with the globs of `notes` and its rule for `.mdx`. A `describes` edge written anywhere else is not followed.
+
+- motivated_by:: [[cli#Documentation of requirements]] {weight: primary, note: "a lat.md section for developers does not describe a requirement to readers"}
+- motivated_by:: [[cli#Markdown notes]]
+
+`Project.docsFilter` in `packages/cli/src/project.mts` matches them, inside the docs folder and outside it, where a match is a note as well. `tg check` warns about a `describes` edge elsewhere and about entries that match nothing. With `docs` set, a lat.md file's frontmatter no longer makes a requirement documented. `tg trace --undocumented` needs the setting and exits 2 without it.
+
+### Intent flows to the documentation
+
+Requirements, decisions and code decide what the user documentation says, never the other way round. `tg check` fails on an edge by which one of them would follow the documentation.
+
+- motivated_by:: [[cli#Documentation of requirements]] {weight: primary, note: "a correction for readers must not change what the product promises"}
+
+`checkDocsFlow` in `packages/cli/src/documents.mts` knows which end of an edge type follows the other: the source of `implements`, `verifies`, `motivated_by`, `refines` and `depends_on`, the target of `constrains`, `defines` and `supersedes`. Other types, such as `owns`, are allowed both ways. `tg impact` does not treat edited documentation as changed intent.
+
+### Required and omitted
+
+`docs: required` or `docs: omit` in a property comment says whether a requirement needs documentation, and `docs: required` works on any section. Without the mark, missing documentation fails nothing.
+
+- motivated_by:: [[cli#Documentation of requirements]] {weight: primary, note: "many requirements are internal, so silence must not fail a build"}
+- motivated_by:: [[section-properties#Comment below the heading]]
+
+`docsNeed` in [[packages/core/src/openspec/trace.ts]] reads the mark. A required requirement counts as documented only with a `describes` edge, since a lat.md file that names the capability is written for developers. Without one it is a gap for `tg trace --gaps` and `--strict`, and the error `doc-missing` of `tg drift`, also with `--since`. Drift leaves out what an unarchived change adds, because its documentation may still be coming. `tg trace --undocumented` skips omitted ones.
+
+<option id="config-list" outcome="rejected">
+
+List the capabilities that need documentation in `.tg/config.json`. Whoever writes a requirement would not see it, and a rename would break it silently.
+
+</option>
+
+### Confirmed by fingerprint
+
+`tg confirm` writes what the section was compared with onto the edge: `reviewed` for the requirement's text and `reviewed_code` for the declarations that implement it.
+
+- motivated_by:: [[cli#Change drift#Fingerprints for review]]
+- motivated_by:: [[cli#Documentation of requirements]] {weight: primary, note: "editing a page does not mean it was compared with the requirement"}
+
+The requirement's fingerprint covers its text and scenarios without the heading and `@tg:` comments ([[packages/core/src/openspec/index.ts#SpecIndex]]), so a rename keeps it and the finding can name the new requirement. The code's fingerprint covers the set of implementing declarations, so adding or removing one counts and moving one does not. An edge never confirmed is judged by age, like code and its intent.
+
+<option id="edit-clears" outcome="rejected">
+
+Let any later edit of the page clear the finding. A typo fix would then hide a page that is wrong.
+
+</option>
+
+### Implementation changes are a separate finding
+
+`doc-code-changed` is its own code because most code changes leave a page right. `tg confirm --requirement-only` leaves `reviewed_code` out for a page that only the requirement can make wrong.
+
+- motivated_by:: [[cli#Documentation of requirements]] {weight: primary}
+
+### Pending text counts as confirmed
+
+`tg confirm --change <name>` records the text an unarchived OpenSpec change gives a requirement, so documentation written with the change is current before and after the archive.
+
+- motivated_by:: [[cli#Documentation of requirements]] {weight: primary, note: "archiving must not make every page of the change outdated"}
+
+### Missing targets are errors
+
+An edge to a requirement that no longer exists is an error on every run, also with `--since`, because the page describes something the product no longer promises under that name.
+
+- motivated_by:: [[cli#Change drift#Warnings scoped, errors always]]
+
 ## Change impact
 
 `tg impact` maps named code or a git diff to the intent that depends on it: requirements, decisions, constraints, scenarios with their tests, and docs. It also lists the coverage a diff removes.
 
-`computeImpact` in `packages/cli/src/impact.mts` takes targets (`path`, a folder meaning the annotated files and docs below it, `path#symbol`, a lat.md section or spec requirement, or a lat.md or spec file meaning its sections or requirements), `--since <ref>` or `--staged`. A diff splits into code units (the innermost declaration around each changed line, or the file) and changed intent (the innermost lat.md section and the spec requirement around each changed line). For a unit it lists what it `implements` or `verifies` with their scenarios, tests and explaining sections, the `constrains` edges reaching it or those targets, and `contradicts` edges both ways. For changed intent it lists the code implementing and verifying it. Lost coverage compares the annotations of the changed files at the base with the working tree; `nowUncovered` marks a target with no implementer or test left. `--tests` prints the verifying test files only. The JSON (`impactSchema`, `version: 1`) is also the `outputSchema` of the `tg_impact` MCP tool, whose `structuredContent` is that JSON. The walk runs on `intentGraph` in `packages/cli/src/intent.mts`, the graph `tg cypher --code annotated` queries, which `tg context` and `tg drift` reuse.
+`computeImpact` in `packages/cli/src/impact.mts` takes targets (`path`, a folder meaning the annotated files and docs below it, `path#symbol`, a lat.md section or spec requirement, or a lat.md or spec file meaning its sections or requirements), `--since <ref>` or `--staged`. A diff splits into code units (the innermost declaration around each changed line, or the file) and changed intent (the innermost lat.md section and the spec requirement around each changed line). For a unit it lists what it `implements` or `verifies` with their scenarios, tests and explaining sections, the `constrains` edges reaching it or those targets, and `contradicts` edges both ways. For changed intent it lists the code implementing and verifying it. Lost coverage compares the annotations of the changed files at the base with the working tree; `nowUncovered` marks a target with no implementer or test left. `--tests` prints the verifying test files only, and `--docs` the sections that document an affected requirement. The JSON (`impactSchema`, `version: 1`) is also the `outputSchema` of the `tg_impact` MCP tool, whose `structuredContent` is that JSON. The walk runs on `intentGraph` in `packages/cli/src/intent.mts`, the graph `tg cypher --code annotated` queries, which `tg context` and `tg drift` reuse.
 
 
 ### Merge base
@@ -674,7 +749,7 @@ The files of a change are not in the graph: they are drafts without stable ids. 
 
 ## Change drift
 
-`tg drift` reports typed relations that may no longer hold: code newer than what it implements, symbols newer than their docs, contradictions past `until`, and code on a superseded decision.
+`tg drift` reports typed relations that may no longer hold: code newer than what it implements, symbols newer than their docs, contradictions past `until`, code on a superseded decision, and documentation behind its requirement.
 
 `computeDrift` in `packages/cli/src/drift.mts` reads git history and writes nothing. Findings: `stale-intent`, `stale-doc`, `reviewed-invalid`, `implements-superseded` and `until-unreadable` are warnings (exit 1 with `--strict`); `contradiction-expired` is an error. Output is text, JSON (`version: 1`, the `tg_drift` output schema) or SARIF with `partialFingerprints`, through `sarifLog` (`packages/cli/src/sarif.mts`), shared with `tg validate`. `--as-of` fixes the date deadlines are read against.
 
@@ -716,7 +791,7 @@ The text summary then says how many of the edges were checked (`0 of 4 edges`) i
 
 ## Agent writes
 
-`tg record` adds a typed section, `tg link` one typed edge line and `tg unlink` takes one away, checked like `tg check` and `tg ontology check` before anything is written, and shown as a diff first.
+`tg record` adds a typed section, `tg link` one typed edge line, `tg unlink` takes one away and `tg confirm` renews its fingerprints, checked like `tg check` and `tg ontology check` before anything is written, and shown as a diff first.
 
 `tg record <Type> --title --summary [--body] [--edge]... [--file]` places the section at the end of the one file typed `<Type>` (or creates `<docs>/<plural>.md` and its docs index line) and shapes it from the type's template. `tg link <section> <edge-type> <target> [--props] [--negative]` adds the line after the section's last edge line, or after its leading paragraph, unless the section already has that edge under any spelling of its target. Without `--write` both print the diff and a SHA-256 base per file; `--write --base <hash>` refuses a file that changed since. The engine is `packages/cli/src/write.mts`; the text edits are [[packages/core/src/latmd/write.ts#edgeInsertion]] and its neighbours, which only ever insert lines.
 
@@ -1020,7 +1095,7 @@ Installers run before planning, so the skills they write are patched in the same
 
 The `notes` entries of `.tg/config.json` name files, folders or globs of Markdown, MDX and AsciiDoc files outside the docs folder that the CLI reads as notes, one typed node each with its properties.
 
-Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty graph and a passing check. `Project.noteFiles` in `packages/cli/src/project.mts` matches the entries ([[cli#File lists in the config]]) and leaves out the docs, schema and templates folders. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the nodes, resolves links between notes as a vault does through [[packages/core/src/graph/resolve.ts#pathResolver]], then tries docs sections; a link to a section of a note ends at the note. [[packages/core/src/latmd/index.ts#LatIndex#setNotes]] makes their sections findable and gives a name used in the docs folder to the docs folder, so `tg check` and `lat check` still agree on it. `checkNotes` reports a link to nothing as a warning, because a note may be planned before it is written, and warns when the entries match no file. What tg reads of an `.mdx` file is in [[mdx]]. Specs are in [[tests/markdown-notes]].
+Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty graph and a passing check. `Project.noteFiles` in `packages/cli/src/project.mts` matches the entries ([[cli#File lists in the config]]) and leaves out the docs, schema and templates folders. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the nodes, resolves links between notes as a vault does through [[packages/core/src/graph/resolve.ts#pathResolver]], then tries docs sections; a link to a section of a note ends at the note. A section with properties of its own ([[section-properties#Note sections as nodes]]) or a `describes` edge is a node besides it. [[packages/core/src/latmd/index.ts#LatIndex#setNotes]] makes their sections findable and gives a name used in the docs folder to the docs folder, so `tg check` and `lat check` still agree on it. `checkNotes` reports a link to nothing as a warning, because a note may be planned before it is written, and warns when the entries match no file. What tg reads of an `.mdx` file is in [[mdx]]. Specs are in [[tests/markdown-notes]].
 
 - motivated_by:: [[architecture#Source of truth]] {since: "0.41"}
 - motivated_by:: [[cli#Compatibility contract]] {since: "0.41", note: "docs names win over notes"}

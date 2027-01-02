@@ -16,13 +16,15 @@ export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
     const where = f.file ? `${fmt.location(`${f.file}${f.line ? `:${f.line}` : ''}`)}  ` : '';
     lines.push(`${where}${level} ${f.code}  ${f.message}`);
     if (f.suggestion && (f.code === 'stale-intent' || f.code === 'reviewed-invalid')) lines.push(`  ${fmt.muted('once re-read:')} ${f.suggestion}`);
+    if (f.suggestion && (f.code === 'doc-requirement-changed' || f.code === 'doc-code-changed')) lines.push(`  ${fmt.muted('once the docs are right:')} ${f.suggestion}`);
   }
-  if (r.history === 'none') lines.push(fmt.muted('Not a git work tree: stale-intent and stale-doc need history and were skipped.'));
+  if (r.history === 'none') lines.push(fmt.muted('Not a git work tree: stale-intent, stale-doc and docs never confirmed need history and were skipped.'));
   if (r.skipped) lines.push(fmt.muted(`${plural(r.skipped, 'edge')} skipped: this clone is shallow; fetch full history (fetch-depth: 0) to check them.`));
   const c = r.checked;
-  const edges = c.implements + c.docLinks;
+  const edges = c.implements + c.describes + c.docLinks;
+  const describes = c.describes ? `${plural(c.describes, 'describes edge')}, ` : '';
   // A skipped edge was not checked, so the count of a shallow clone leaves it out.
-  const counted = r.skipped ? `${edges - r.skipped} of ${plural(edges, 'edge')}` : `${plural(c.implements, 'implements edge')}, ${plural(c.docLinks, 'doc link')}`;
+  const counted = r.skipped ? `${edges - r.skipped} of ${plural(edges, 'edge')}` : `${plural(c.implements, 'implements edge')}, ${describes}${plural(c.docLinks, 'doc link')}`;
   const scope = `${counted} and ${plural(c.contradictions, 'deadline')} checked${r.base ? ` since ${r.base.slice(0, 7)}` : ''}`;
   if (!r.findings.length && r.skipped) lines.push(`No drift found: ${scope}.`);
   else if (!r.findings.length) lines.push(fmt.success(`No drift: ${scope}.`));
@@ -30,13 +32,13 @@ export function driftText(fmt: Formatter<StyleOptions>, r: Drift): string {
   return `${lines.join('\n')}\n`;
 }
 
-// @tg: implements:: [[openspec:tg-drift#Drift command]] {reviewed: "fp:ba46dd8d6894"}
+// @tg: implements:: [[openspec:tg-drift#Drift command]] {reviewed: "fp:4cd51e389128"}
 export const drift = command({
   name: 'drift',
   group: TRACEABILITY_GROUP,
-  summary: 'Find typed relations that may no longer hold: code newer than its intent, symbols newer than their docs, expired contradictions, code on superseded decisions',
-  description: st`Only an expired contradiction is an error; everything else is a warning. The comparisons of code with its intent and docs need git history: without it, or with one cut off as in a shallow clone, they are skipped. A ${st.code('stale-intent')} warning prints the annotation that records, once you have re-read both, that they still agree.`,
-  seeAlso: [{ type: 'command', target: ['review'] }, { type: 'command', target: ['impact'] }, { type: 'topic', target: ['diagnostics'] }],
+  summary: 'Find typed relations that may no longer hold: code newer than its intent, symbols newer than their docs, docs of requirements that changed, expired contradictions, code on superseded decisions',
+  description: st`An expired contradiction, docs that describe a missing requirement and a requirement marked ${st.value('docs: required')} without docs are errors; everything else is a warning. The comparisons of code with its intent and docs need git history: without it, or with one cut off as in a shallow clone, they are skipped. A ${st.code('stale-intent')} warning prints the annotation that records, once you have re-read both, that they still agree; for docs it prints the ${st.cmd('tg confirm')} command that does.`,
+  seeAlso: [{ type: 'command', target: ['review'] }, { type: 'command', target: ['impact'] }, { type: 'command', target: ['confirm'] }, { type: 'topic', target: ['diagnostics'] }],
   flags: {
     json: jsonFlag('pretty'),
     since: { kind: 'string', placeholder: 'ref', description: st`limit warnings to edges whose code or target changed since the merge base of ${st.placeholder('<ref>')} and HEAD; errors are always reported` },

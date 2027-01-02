@@ -55,8 +55,8 @@ function check(notes: NoteInput[]) {
 }
 
 describe('ontology gallery', () => {
-  it('has the ten ontologies and the shared core', () => {
-    expect(ALL).toEqual(['agents', 'code', 'core', 'library', 'manuscript', 'okf', 'requirements', 'schema', 'team', 'techbook', 'zettelkasten']);
+  it('has the eleven ontologies and the shared core', () => {
+    expect(ALL).toEqual(['agents', 'code', 'core', 'docs', 'library', 'manuscript', 'okf', 'requirements', 'schema', 'team', 'techbook', 'zettelkasten']);
   });
 
   // @tg: verifies:: [[tests/ontology-gallery#Same files as tg]] {since: "2026-11-18", level: unit}
@@ -221,6 +221,13 @@ describe('ontology gallery', () => {
     expect(review('later')).toEqual([expect.stringMatching(/later/)]);
     // A paper read for the slip box and cited in the book is one note with two labels.
     expect(found(md('both', 'type: [Source, PaperSource]\nkind: paper', 'authored_by:: [[Writer X]]\n')).filter((d) => !/unresolved|Writer X/i.test(d))).toEqual([]);
+  });
+
+  // @lat: [[tests/ontology-gallery#Documentation nothing describes]]
+  // @tg: verifies:: [[openspec:ontology-gallery#Docs ontology#Undocumented requirement found]] {level: unit}
+  it('finds the requirement no documentation describes', () => {
+    const query = readFileSync(join(ROOT, 'docs/README.md'), 'utf8').split('```cypher\n')[1]!.split('```')[0]!;
+    expect(new BuiltinEngine(build(load('docs'))).run(query).rows).toEqual([['Exports hold every document']]);
   });
 
   // @tg: verifies:: [[tests/ontology-gallery#Ontologies compose]] {since: "2026-10-06", level: unit}

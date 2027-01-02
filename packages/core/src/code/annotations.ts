@@ -1,5 +1,6 @@
 import { parseEdges, type Diagnostic, type Sign } from '../edges/parse.js';
 import type { Props } from '../edges/props.js';
+import { CODE_FILE_DERIVED, CODE_SYMBOL_DERIVED, mergeBlocks, readPropertyBlock, withoutDerived, type PropertyIssue, type SectionProps } from '../latmd/properties.js';
 import type { LatIndex, LinkResult } from '../latmd/index.js';
 import { edgeNames, type TypeSchema } from '../schema/schema.js';
 import { scanFile, type CodeSymbol } from './symbols.js';
@@ -15,13 +16,18 @@ export interface AnnotationEdge {
 export type AnnotationSource = { kind: 'symbol'; name: string; parent: string | null; symbolPath: string; line: number } | { kind: 'file' };
 
 export interface Annotation {
-  /** `lat` for `@lat:` links, `tg` for `@tg:` typed edges. */
+  /** `lat` for `@lat:` links, `tg` for `@tg:` typed edges or properties. */
   kind: 'lat' | 'tg';
   file: string;
   /** 1-based line of the annotation comment. */
   line: number;
+  /** Empty for an annotation that sets properties. */
   edges: AnnotationEdge[];
   source: AnnotationSource;
+  /** Properties of the source, from `@tg: {key: value}`. */
+  props?: SectionProps;
+  /** What keeps the properties, or some of them, from being read. */
+  issues?: PropertyIssue[];
 }
 
 export interface AnnotationScan {
@@ -37,6 +43,8 @@ export const ATTACH_WINDOW = 3;
 // @tg: implements:: [[openspec:tg-annotations#lat annotations]]
 const LAT_REF = /(?:\/\/|#)\s*@lat:\s*\[\[([^\]]+)\]\]/g;
 const TG_REF = /(?:\/\/+|#+|--|\/\*+|\*+|<!--|;+)\s*@tg:\s*(.*)$/;
+/** A comment that starts its line: elsewhere `@tg:` may be part of a string, whose text is no mistake to report. */
+const OWN_LINE = /^\s*(?:\/\/+|#+|--|\/\*+|\*+|;+)\s*@tg:/;
 const MDX_FILE = /\.mdx$/i;
 const MDX_COMMENT_START = /^\s*(?:\{?\s*\/\*|\*|\/\/|<!--)/;
 const MDX_COMMENT_LINE = /^\s*(?:\{\s*\/\*.*\*\/\s*\}|\/\/.*|<!--.*-->)\s*$/;
@@ -71,7 +79,7 @@ function parsePayload(payload: string, path: string, line: number): { edges: Ann
     for (const e of r.edges) edges.push({ type: e.type, sign: e.sign, target: e.subpath ? `${e.target}#${e.subpath}` : e.target, props: e.props });
     for (const d of r.diagnostics) diagnostics.push({ ...d, line });
     if (r.edges.length === 0 && r.diagnostics.length === 0) {
-      diagnostics.push({ path, line, column: 0, message: `@tg: could not read an edge from "${raw}"; expected \`type:: [[Target]] {props}\` or \`[[Target]]\``, code: 'edge-syntax' });
+      diagnostics.push({ path, line, column: 0, message: `@tg: could not read an edge from "${raw}"; expected \`type:: [[Target]] {props}\`, \`[[Target]]\` or \`{props}\``, code: 'edge-syntax' });
     }
   }
   return { edges, diagnostics };
@@ -138,6 +146,20 @@ function testCallAfter(lines: string[], runEnd1: number): string | null {
   return null;
 }
 
+const attachedToFile = (path: string, line: number): Diagnostic => ({ path, line, column: 0, message: `@tg: annotation is not followed by a declaration within ${ATTACH_WINDOW} lines; attached to the file`, code: 'annotation' });
+
+/** The annotation of a comment that holds a property block, for the declaration or file an edge there would start at. */
+// @tg: implements:: [[openspec:tg-annotations#Properties of code]]
+function scanProperties(file: string, line: number, payload: string, source: AnnotationSource): Annotation {
+  const issues: PropertyIssue[] = [];
+  const { values, issue } = readPropertyBlock(payload.replace(/\s*(?:\*\/|-->)\s*$/, ''));
+  if (issue) issues.push({ line, message: issue.message });
+  // Text after the block is no comment of this form, such as a string that quotes one.
+  const written = values && !issue ? mergeBlocks(source.kind === 'symbol' ? source.line : 0, [{ line, values }]) : undefined;
+  const props = source.kind === 'symbol' ? withoutDerived(written, CODE_SYMBOL_DERIVED, 'declaration', issues) : withoutDerived(written, CODE_FILE_DERIVED, 'source file', issues);
+  return { kind: 'tg', file, line, edges: [], source, ...(props ? { props } : {}), ...(issues.length ? { issues } : {}) };
+}
+
 /**
  * Find `@lat:` and `@tg:` annotations in one source file. `path` is
  * project-relative. Annotations attach to the declaration that follows the
@@ -168,8 +190,16 @@ export function scanAnnotations(path: string, text: string): AnnotationScan {
       annotations.push({ kind: 'lat', file: path, line: i + 1, edges: [{ type: 'references', sign: 1, target: m[1]!, props: {} }], source: sourceAt(i, runEnd1) });
     }
     const tg = TG_REF.exec(line);
-    // In an MDX page `@tg: {…}` sets properties for its readers as a note; it is no edge.
+    // In an MDX page `@tg: {…}` sets properties for its readers as a note; the scan passes over it.
     if (tg && !(mdx && tg[1]!.startsWith('{'))) {
+      if (tg[1]!.startsWith('{')) {
+        const r = scanProperties(path, i + 1, tg[1]!, testCallAfter(lines, runEnd1) === null ? attach(symbolsOf(), runEnd1) : { kind: 'file' });
+        if (r.props || OWN_LINE.test(line)) {
+          annotations.push(r);
+          if (r.source.kind === 'file' && r.props) diagnostics.push(attachedToFile(path, i + 1));
+          continue;
+        }
+      }
       const { edges, diagnostics: d } = parsePayload(tg[1]!, path, i + 1);
       diagnostics.push(...d);
       if (edges.length) {
@@ -180,7 +210,7 @@ export function scanAnnotations(path: string, text: string): AnnotationScan {
           continue;
         }
         const source = sourceAt(i, runEnd1);
-        if (source.kind === 'file' && !mdx) diagnostics.push({ path, line: i + 1, column: 0, message: `@tg: annotation is not followed by a declaration within ${ATTACH_WINDOW} lines; attached to the file`, code: 'annotation' });
+        if (source.kind === 'file' && !mdx) diagnostics.push(attachedToFile(path, i + 1));
         annotations.push({ kind: 'tg', file: path, line: i + 1, edges, source });
       }
     }
