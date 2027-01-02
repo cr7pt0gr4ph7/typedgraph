@@ -3,6 +3,7 @@ title: feat(cli): read Quarto and R Markdown pages as notes
 head: claude/quarto-notes
 base: main
 based_on: claude/rst-notes
+pr: 114
 ---
 `tg` reads `.qmd` and `.Rmd` files as it reads Markdown notes: checked by `tg check`, found by `tg locate`, `tg section` and `tg search`, and queryable with `tg cypher`.
 
