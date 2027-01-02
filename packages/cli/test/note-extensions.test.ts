@@ -215,3 +215,62 @@ it('validates both files of a vault and writes a missing inverse end into a .mar
   expect(readFileSync(join(dir, 'Acme.markdown'), 'utf8')).toContain('- hasEmployee:: [[Ada]]');
   expect((await tg(dir, 'sync')).out).not.toContain('hasEmployee::');
 });
+
+const EXPORTED = {
+  'docs/setup.markdown': '---\ntype: Guide\n---\n# Setup\n\nHow it is installed.\n\n## With npm\n\nMore.\n',
+  'docs/a file (x).markdown': '# File\n\nText.\n',
+  'docs/a.md': '# Short\n\nText.\n',
+  'docs/a.markdown': '# Long\n\nSee [[a]].\n',
+  'docs/b.asciidoc': '= Book\n',
+  'start.md':
+    '# Start\n\nRead [[setup]], [[setup.markdown#With npm|npm]], [[docs/a.markdown]], [S](docs/setup.markdown#with-npm "t"), [x](docs/a%20file%20%28x%29.markdown), ' +
+    '[y](<docs/a file (x).markdown>), [u](https://example.org/setup.markdown) and `[[setup.markdown]]`.\n\n- explains:: [[setup.markdown]] {since: "2"}\n- cites:: [A](docs/a.markdown) {n: 1}\n',
+};
+
+// @tg: verifies:: [[openspec:lat-vault-integration#Notes named .markdown in exports#Written as .md]] {level: integration}
+// @tg: verifies:: [[openspec:lat-vault-integration#Notes named .markdown in exports#Name taken]] {level: integration}
+// @lat: [[tests/note-extensions#Exports write .md]]
+it('exports .markdown notes as .md with their links, and keeps both notes of one name', async () => {
+  const dir = project(EXPORTED);
+  for (const format of ['lat', 'okf']) {
+    const out = mkdtempSync(join(tmpdir(), 'tg-note-extensions-out-'));
+    const r = await tg(dir, 'export', out, '--format', format, '--json');
+    const json = JSON.parse(r.out) as { report: { kind: string; count: number; examples: string[] }[] };
+    expect(r.code, r.out).toBe(0);
+    const read = (path: string) => readFileSync(join(out, format === 'lat' ? 'lat.md' : '', path), 'utf8');
+    expect(json.report.find((e) => e.kind === 'markdown-renamed')?.count).toBe(3);
+    expect(json.report.find((e) => e.kind === 'skipped-asciidoc')).toEqual({ kind: 'skipped-asciidoc', count: 1, examples: ['docs/b.asciidoc'] });
+    expect(json.report.find((e) => e.kind === 'name-clash')).toEqual({ kind: 'name-clash', count: 1, examples: ['docs/a.markdown -> docs/a-markdown.md'] });
+    expect(read('docs/a.md')).toContain('# Short');
+    expect(read('docs/a-markdown.md')).toContain('# Long');
+    expect(existsSync(join(out, format === 'lat' ? 'lat.md' : '', 'docs/setup.markdown'))).toBe(false);
+    const start = read('start.md');
+    for (const link of ['[S](docs/setup.md#with-npm "t")', '[x](docs/a%20file%20%28x%29.md)', '[y](<docs/a file (x).md>)', '[u](https://example.org/setup.markdown)', '`[[setup.markdown]]`', '[A](docs/a-markdown.md) {n: 1}']) expect(start).toContain(link);
+    for (const link of format === 'lat' ? ['[[setup]], [[setup#With npm|npm]], [[docs/a-markdown]]', 'explains: [[setup]]'] : ['[npm](/docs/setup.md#with-npm)', '(/docs/a-markdown.md)', 'explains:: [setup](/docs/setup.md) {since: "2"}']) expect(start).toContain(link);
+  }
+  const only = await tg(project({ 'one.markdown': '# One\n\nText.\n' }), 'export', mkdtempSync(join(tmpdir(), 'tg-note-extensions-out-')));
+  expect([only.code, only.out]).toEqual([0, expect.stringContaining('Exported 1 notes')]);
+});
+
+// @tg: verifies:: [[openspec:schema-notes#Schema notes named .markdown#Beside other schema notes]] {level: integration}
+// @tg: verifies:: [[openspec:schema-notes#Schema notes named .markdown#Only such notes]] {level: integration}
+// @lat: [[tests/note-extensions#Schema notes stay .md]]
+it('warns about a .markdown schema note and reads nothing from it', async () => {
+  const files = { 'lat.md/lat.md': '# Project\n\nDocs.\n', 'Types/more.markdown': '---\nschemas:\n  Extra: {}\n---\n# More\n', 'Types/README.markdown': '# Read me\n', 'Types/old/x.markdown': '---\nschemas: {}\n---\n' };
+  const both = project({ ...files, 'Types/types.md': TYPES });
+  for (const args of [[], ['--schema-only']]) {
+    const r = await tg(both, 'validate', '--json', ...args);
+    const { findings } = JSON.parse(r.out) as { findings: { code: string; severity: string; path: string }[] };
+    expect([r.code, findings.map((f) => [f.code, f.severity, f.path])]).toEqual([0, [['schema-note-extension', 'warning', 'Types/more.markdown']]]);
+  }
+  for (const args of [['ontology'], ['ontology', 'check'], ['ontology', 'export', 'shapes.ttl']]) {
+    const r = await tg(both, ...args);
+    expect([r.code, r.out.match(/warning Types\/\S+: not read as a schema note/g)], args.join(' ')).toEqual([0, ['warning Types/more.markdown: not read as a schema note']]);
+    expect(r.out).not.toContain('Extra');
+  }
+  const only = project(files);
+  for (const args of [['ontology'], ['cypher', 'RETURN 1']]) {
+    const r = await tg(only, ...args);
+    expect([r.code, r.out], args.join(' ')).toEqual([2, expect.stringContaining('Schema notes are .md files: rename more.markdown to end in .md to use it.')]);
+  }
+});

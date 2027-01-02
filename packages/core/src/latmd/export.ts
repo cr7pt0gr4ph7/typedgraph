@@ -1,14 +1,14 @@
-import { edgeLine, parseEdges } from '../edges/parse.js';
+import { edgeLine, markdownTarget, parseEdges } from '../edges/parse.js';
 import { findEmbeds, parseEmbed, resolveEmbed, viewEmbed, EMBED_PATTERN } from '../embeds/embeds.js';
 import { Graph } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
-import { noteFormat } from '../notes.js';
+import { noteFile, noteFormat, noteStem } from '../notes.js';
 import { LatIndex } from './index.js';
 import { parseMarkdown } from './markdown.js';
 import { frontmatterClose } from '../schema/frontmatter.js';
 
 export interface ExportNote {
-  /** Path within the exported folder, posix. Only `.md` notes are exported; `.adoc` notes are reported as left out. */
+  /** Path within the exported folder, posix. `.md` and `.markdown` notes are exported; AsciiDoc notes are reported as left out. */
   path: string;
   text: string;
 }
@@ -19,7 +19,10 @@ export interface ExportFile {
   text: string;
 }
 
-export type LossKind = 'typed-edge' | 'edge-properties' | 'negative-edge' | 'edge-embed' | 'unresolved-link' | 'added-heading' | 'generated-index' | 'index-entries' | 'skipped-asciidoc';
+export type LossKind = 'typed-edge' | 'edge-properties' | 'negative-edge' | 'edge-embed' | 'unresolved-link' | 'added-heading' | 'generated-index' | 'index-entries' | 'skipped-asciidoc' | MdNameKind;
+
+/** What {@link withMdNames} reports, in both exports. */
+export type MdNameKind = 'markdown-renamed' | 'name-clash';
 
 export interface LossEntry {
   kind: LossKind;
@@ -33,6 +36,11 @@ export interface ExportResult {
   report: LossEntry[];
 }
 
+export const MD_NAME_DESCRIPTIONS: Record<MdNameKind, string> = {
+  'markdown-renamed': '.markdown notes written as .md, links follow',
+  'name-clash': '.markdown notes given another name, because a note of that name exists as .md',
+};
+
 /** What each kind means in the printed report. */
 // @tg: implements:: [[openspec:lat-vault-integration#Loss report]]
 export const LOSS_DESCRIPTIONS: Record<LossKind, string> = {
@@ -45,6 +53,7 @@ export const LOSS_DESCRIPTIONS: Record<LossKind, string> = {
   'generated-index': 'directory index files generated',
   'index-entries': 'entries appended to existing directory index notes',
   'skipped-asciidoc': 'AsciiDoc notes left out (lat.md files are Markdown)',
+  ...MD_NAME_DESCRIPTIONS,
 };
 
 const LINK_RUN = /^((?:\s*\[\[[^\]]*\]\]\s*,?)+)\s*(.*)$/;
@@ -95,6 +104,65 @@ export function mapProse(text: string, fn: (line: string, n: number) => string):
     lines[i] = fn(lines[i]!, i + 1);
   }
   return lines.join('\n');
+}
+
+/** Percent-encode only what breaks a markdown link destination, keeping paths readable. */
+// @tg: implements:: [[openspec:okf-compat#OKF export projection]]
+export function encodePath(path: string): string {
+  return path.replace(/[%\s()<>#?[\]]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+}
+
+/** A Markdown link destination that ends in `.markdown`, with the `](` before it and an optional `#anchor` left in place. */
+const MARKDOWN_DEST = /(\]\(\s*)(<[^<>\n]*?\.markdown(?=[#>])|[^\s()<>#]+\.markdown(?=[#\s)]))/gi;
+
+/**
+ * The notes with every `.markdown` file named `.md`, because lat.md and OKF read only that, and the links to them
+ * rewritten where the old spelling would no longer reach them. A note whose `.md` name is taken gets `-markdown` added,
+ * so neither of the two is lost.
+ */
+// @lat: [[cli#Note extensions#Exports write .md]]
+// @tg: implements:: [[openspec:lat-vault-integration#Notes named .markdown in exports]]
+export function withMdNames<T extends ExportNote>(notes: readonly T[], report: { add(kind: MdNameKind, where: string): void }): T[] {
+  const taken = new Set(notes.map((n) => n.path.toLowerCase()));
+  const renames = new Map<string, string>();
+  for (const { path } of [...notes].sort((a, b) => a.path.localeCompare(b.path))) {
+    if (noteFile(path, 'shared')?.ext !== '.markdown') continue;
+    const stem = noteStem(path);
+    let next = `${stem}.md`;
+    for (let n = 1; taken.has(next.toLowerCase()); n++) next = `${stem}-markdown${n === 1 ? '' : `-${n}`}.md`;
+    taken.add(next.toLowerCase());
+    renames.set(path, next);
+    report.add('markdown-renamed', `${path} -> ${next}`);
+    if (next !== `${stem}.md`) report.add('name-clash', `${path} -> ${next}`);
+  }
+  if (!renames.size) return [...notes];
+  const before = pathResolver(() => notes.map((n) => n.path));
+  const named = (path: string) => renames.get(path) ?? path;
+  const after = pathResolver(() => notes.map((n) => named(n.path)));
+  return notes.map((note) => {
+    const path = named(note.path);
+    if (noteFile(path, 'shared')?.ext !== '.md') return note;
+    const wiki = (whole: string, bang: string, target: string, alias: string | undefined): string => {
+      const at = target.indexOf('#');
+      const file = (at === -1 ? target : target.slice(0, at)).trim();
+      const to = file ? before(file, note.path) : null;
+      if (!to || after(file, path) === named(to)) return whole;
+      const short = `${file.slice(0, file.lastIndexOf('/') + 1)}${noteStem(named(to).slice(named(to).lastIndexOf('/') + 1))}`;
+      const link = after(short, path) === named(to) ? short : noteStem(named(to));
+      return `${bang}[[${link}${at === -1 ? '' : target.slice(at)}${alias === undefined ? '' : `|${alias}`}]]`;
+    };
+    const markdown = (whole: string, open: string, dest: string): string => {
+      const angle = dest.startsWith('<');
+      const target = markdownTarget(angle ? dest.slice(1) : dest, note.path);
+      const to = target && before(target.target, note.path);
+      if (!to || !renames.has(to)) return whole;
+      const name = named(to).slice(named(to).lastIndexOf('/') + 1);
+      const folder = dest.slice(0, Math.max(dest.lastIndexOf('/') + 1, angle ? 1 : 0));
+      return `${open}${folder}${angle ? name : encodePath(name)}`;
+    };
+    const text = mapProse(note.text, (line) => outsideCode(line, (part) => part.replace(WIKI, wiki).replace(MARKDOWN_DEST, markdown)));
+    return { ...note, path, text };
+  });
 }
 
 function flattenEdges(path: string, text: string, report: Report): string {
@@ -227,11 +295,12 @@ function addIndexes(files: ExportFile[], report: Report): ExportFile[] {
 // @tg: implements:: [[openspec:lat-vault-integration#Loss report]]
 export function exportLattice(allNotes: ExportNote[]): ExportResult {
   const report = new Report();
-  const notes: ExportNote[] = [];
+  const markdown: ExportNote[] = [];
   for (const n of allNotes) {
     if (noteFormat(n.path) === 'adoc') report.add('skipped-asciidoc', n.path);
-    else notes.push(n);
+    else markdown.push(n);
   }
+  const notes = withMdNames(markdown, report);
   const paths = notes.map((n) => n.path);
   const graph = new Graph(pathResolver(() => paths));
   for (const n of notes) graph.upsertNote({ path: n.path, text: n.text, frontmatter: null });

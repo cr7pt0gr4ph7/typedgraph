@@ -40,4 +40,6 @@ The CLI, Obsidian, VS Code and the sidecar read `.markdown` files as `.md` notes
 
 A link without an extension finds these files too, and so does one that ends in `.md` or `.adoc` when no file has that exact name. Two files of one name in a folder, such as `setup.md` and `setup.markdown`, make `[[setup]]` ambiguous; write the extension to name one. An `include::` always names its file exactly.
 
-The setting that turns AsciiDoc off covers `.asciidoc`. The docs folder, schema notes and `tg export` take `.md` files only, and Obsidian's graph view edits the properties of `.md` notes only.
+The setting that turns AsciiDoc off covers `.asciidoc`. The docs folder and schema notes take `.md` files only; `tg validate` and `tg ontology` warn about a `.markdown` schema note. Obsidian's graph view edits the properties of `.md` notes only.
+
+`tg export` writes `.markdown` notes as `.md` and changes the links to them. If `a.md` exists too, `a.markdown` becomes `a-markdown.md` and the report says so.

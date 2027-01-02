@@ -1,6 +1,6 @@
 ---
 type: Scenario
-openspec: [tg-cli, node-vault-loader, schema-notes]
+openspec: [tg-cli, node-vault-loader, schema-notes, lat-vault-integration]
 lat:
   require-code-mention: true
 ---
@@ -39,6 +39,14 @@ An include finds only the exact name, and includes, cross references and links t
 ## Hidden edges
 
 An edge in a `<!-- @tg: … -->` comment of a `.markdown` note is there once with its properties, may end at a note without a heading, and a broken one is reported once, whether or not the file is scanned as code.
+
+## Exports write .md
+
+Both export formats write `.markdown` notes as `.md`, rewrite wiki links, Markdown links and edges to them, leave URLs and code alone, and keep a note whose name is taken under another one.
+
+## Schema notes stay .md
+
+`tg validate` and the `tg ontology` commands warn about a `.markdown` schema note and read nothing from it, say to rename it when it is the only one, and ignore a file without frontmatter.
 
 ## Not in the docs folder
 
@@ -86,7 +94,7 @@ Queries reach both files and a hidden edge, an edited `.markdown` file is picked
 
 ## Obsidian reads both
 
-The plugin indexes both files and a hidden edge, resolves links in either spelling, reports two spellings as ambiguous, and keeps `.markdown` with AsciiDoc off.
+The plugin indexes both files and a hidden edge, resolves links in either spelling, reports two spellings as ambiguous, warns about a `.markdown` schema note, and keeps `.markdown` with AsciiDoc off.
 
 ## Obsidian vault events
 

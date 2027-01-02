@@ -1,6 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { checkLattice, checkOkf, exportLattice, exportOkf, LOSS_DESCRIPTIONS, noteFormat, OKF_CHANGE_DESCRIPTIONS, type ExportFile, type Finding } from '@typedgraph/core';
+import { checkLattice, checkOkf, exportLattice, exportOkf, LOSS_DESCRIPTIONS, noteFile, noteFormat, OKF_CHANGE_DESCRIPTIONS, type ExportFile, type Finding } from '@typedgraph/core';
 import { existingDocsDir, isDocsFolder, targetFolder } from '../root.mjs';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, flags, register, type Ctx, type ParsedFlags, toJson, SETUP_GROUP, jsonFlag } from '../cli.mjs';
 import { formatFinding } from '../colors.mjs';
@@ -36,13 +36,15 @@ function verify(out: string): Finding[] {
   });
 }
 
+/** The notes an export reads; AsciiDoc ones only to report them as left out. */
+const EXPORTED_EXTENSIONS = ['.md', '.markdown', '.adoc', '.asciidoc'];
 
 /** Write an OKF v0.2 bundle into `out`, copy embedded attachments, then verify it with the OKF check. */
 // @tg: implements:: [[okf#Export]] {since: "2026-10-06", reviewed: "fp:82cd03d89003"}
 // @lat: [[okf#Export]]
 // @tg: implements:: [[openspec:okf-compat#OKF change report]] {reviewed: "fp:82cd03d89003"}
 function exportOkfBundle(ctx: Ctx, base: string, out: string, flags: ParsedFlags<typeof EXPORT_FLAGS>): number {
-  const { notes, others } = readOkfNotes(base, { asciidoc: true });
+  const { notes, others } = readOkfNotes(base, EXPORTED_EXTENSIONS);
   const exported = notes.filter((n) => noteFormat(n.path) !== 'adoc').length;
   if (!exported) {
     ctx.err(`no markdown notes found under ${base}\n`);
@@ -132,7 +134,7 @@ export const exportCmd = command({
     }
     if (format === 'okf') return exportOkfBundle(ctx, base, out, flags);
     const notes = walkProject(base)
-      .filter((p) => p.endsWith('.md') || noteFormat(p) === 'adoc')
+      .filter((p) => p.endsWith('.md') || (!/\.md$/i.test(p) && EXPORTED_EXTENSIONS.includes(noteFile(p)?.ext ?? '')))
       .map((p) => ({ path: p, text: readFileSync(join(base, p), 'utf8') }));
     const exported = notes.filter((n) => noteFormat(n.path) !== 'adoc').length;
     if (!exported) {

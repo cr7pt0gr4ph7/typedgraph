@@ -35,6 +35,17 @@ The system SHALL export a vault subset to a lat-conformant folder, flattening ty
 - **WHEN** export finishes
 - **THEN** `lat check` and `tg check` both pass on the output
 
+### Requirement: Notes named .markdown in exports
+`tg export` SHALL write a `.markdown` note as `.md` in both formats, and wiki links, Markdown links and typed edges to it SHALL reach the written file. When the `.md` name is taken, the note SHALL be written under a free name that adds `-markdown`. The report SHALL count the renamed notes and name each such clash.
+
+#### Scenario: Written as .md
+- **WHEN** a vault holds `docs/setup.markdown`, and `start.md` links `[[setup.markdown]]` and `[S](docs/setup.markdown)`
+- **THEN** the output has `docs/setup.md`, both links reach it, the output passes its check, and the report counts one renamed note
+
+#### Scenario: Name taken
+- **WHEN** a folder holds `a.md` and `a.markdown`
+- **THEN** the output has the first as `a.md` and the second as `a-markdown.md`, links to `a.markdown` reach the second, and the report names it
+
 ### Requirement: Loss report
 The system SHALL report every construct dropped or flattened by export as a count per kind with examples, and SHALL state that round trip is not guaranteed. `.adoc` notes are not exported, and the report SHALL count them as left out.
 

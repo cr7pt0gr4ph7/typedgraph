@@ -56,3 +56,16 @@ The system SHALL offer to write the missing end of each inverse or symmetric edg
 #### Scenario: Note named .markdown
 - **WHEN** `Ada.markdown` writes `worksAt:: [[Acme]]` and `Acme.markdown` has no `hasEmployee` line
 - **THEN** `- hasEmployee:: [[Ada]]` is added to `Acme.markdown`, and when `Ada.md` exists beside it the link is `[[Ada.markdown]]`
+
+## ADDED Requirements
+
+### Requirement: Schema notes named .markdown
+Schema notes SHALL be read from `.md` files only. For a `.markdown` file with frontmatter directly in the schema folder, `tg validate` and the plugin SHALL report a `schema-note-extension` warning, and `tg ontology`, `tg ontology check` and `tg ontology export` SHALL print it to stderr without a change of exit code. When the folder gives no schema notes, the "No ontology declared" message SHALL name such files and say to rename them.
+
+#### Scenario: Beside other schema notes
+- **WHEN** `Types/` holds `types.md` and `more.markdown`, both with frontmatter, and a `README.markdown` without
+- **THEN** only `types.md` is read, and the warning names `more.markdown` alone
+
+#### Scenario: Only such notes
+- **WHEN** `Types/` holds only `more.markdown`
+- **THEN** `tg ontology` exits 2 and its message says to rename `more.markdown`

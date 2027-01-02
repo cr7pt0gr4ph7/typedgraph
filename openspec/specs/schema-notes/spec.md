@@ -28,6 +28,17 @@ The system SHALL treat each markdown note directly in the configured schema fold
 - **WHEN** the schema folder is missing or empty
 - **THEN** the graph builds and queries run exactly as without the feature and no diagnostics are raised
 
+### Requirement: Schema notes named .markdown
+Schema notes SHALL be read from `.md` files only. For a `.markdown` file with frontmatter directly in the schema folder, `tg validate` and the plugin SHALL report a `schema-note-extension` warning, and `tg ontology`, `tg ontology check` and `tg ontology export` SHALL print it to stderr without a change of exit code. When the folder gives no schema notes, the "No ontology declared" message SHALL name such files and say to rename them.
+
+#### Scenario: Beside other schema notes
+- **WHEN** `Types/` holds `types.md` and `more.markdown`, both with frontmatter, and a `README.markdown` without
+- **THEN** only `types.md` is read, and the warning names `more.markdown` alone
+
+#### Scenario: Only such notes
+- **WHEN** `Types/` holds only `more.markdown`
+- **THEN** `tg ontology` exits 2 and its message says to rename `more.markdown`
+
 ### Requirement: Property declarations
 The system SHALL read for each type its properties, each with a name, a kind (text, number, boolean, date, datetime, link or list), an optional default value, a required flag, a `many` flag (default false) marking a list value, an optional `values` list of allowed values, and an optional `uri`. A property MAY be written as a kind shorthand (`born: date`), a mapping, or an entry in a list.
 

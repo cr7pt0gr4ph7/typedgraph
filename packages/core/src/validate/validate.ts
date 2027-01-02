@@ -4,7 +4,7 @@ import type { Diagnostic } from '../edges/parse.js';
 import { EmbedIndex } from '../embeds/embeds.js';
 import { Graph, type NoteInput } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
-import { DEFAULT_SCHEMA_FOLDER, isSchemaPath, normalizeFolder, readSchemaNote, schemaSetFromNotes, schemasFromGraph, validateSchemas, type SchemaSet } from '../schema/schema.js';
+import { DEFAULT_SCHEMA_FOLDER, isSchemaPath, misnamedSchemaNotes, normalizeFolder, readSchemaNote, schemaSetFromNotes, schemasFromGraph, validateSchemas, type SchemaSet } from '../schema/schema.js';
 import { splitFrontmatter } from '../schema/frontmatter.js';
 import { styleSourcesFromSchemas, type IconCheck } from '../style/style.js';
 import { noteDocumentDiagnostics } from '../elements/validate.js';
@@ -68,11 +68,16 @@ function notSchemaReason(note: Pick<NoteInput, 'text' | 'frontmatterError'>): st
  * `notes` are the markdown notes directly in the folder, none of them a schema
  * note: without any, the folder is missing, is not a directory or holds no
  * markdown note; with some, the message counts them and says, for the first
- * few, why each is no schema note.
+ * few, why each is no schema note. `misnamed` are the findings of `misnamedSchemaNotes`, which it asks to rename.
  */
 // @tg: implements:: [[openspec:tg-cli#Schema folder required]]
-export function noOntologyMessage(folder: string, notes: readonly Pick<NoteInput, 'path' | 'text' | 'frontmatterError'>[] = []): string {
+export function noOntologyMessage(folder: string, notes: readonly Pick<NoteInput, 'path' | 'text' | 'frontmatterError'>[] = [], misnamed: readonly Pick<Diagnostic, 'path'>[] = []): string {
   const name = normalizeFolder(folder) || './';
+  if (misnamed.length) {
+    const files = misnamed.slice(0, NAMED_NOTES).map((d) => d.path!.slice(d.path!.lastIndexOf('/') + 1));
+    const more = misnamed.length > NAMED_NOTES ? ` and ${misnamed.length - NAMED_NOTES} more` : '';
+    return `${noOntologyMessage(folder, notes)} Schema notes are .md files: rename ${files.join(', ')}${more} to end in .md to use ${misnamed.length === 1 ? 'it' : 'them'}.`;
+  }
   if (!notes.length) return `No ontology declared: ${name} has no schema notes. Run tg init to install one of the packaged ontologies, or add schema notes to ${name}.`;
   const found = notes.length === 1 ? 'has one markdown note, but it is not a schema note' : `has ${notes.length} markdown notes, but none of them is a schema note`;
   const named = notes.slice(0, NAMED_NOTES).map((n) => `${n.path.startsWith(name) ? n.path.slice(name.length) : n.path} ${notSchemaReason(n)}`);
@@ -90,6 +95,8 @@ export function isSchemaNote(note: Pick<NoteInput, 'path' | 'frontmatter' | 'fro
   return isSchemaPath(note.path, folder) && note.frontmatter != null && !note.frontmatterError;
 }
 
+const withFrontmatter = (n: NoteInput) => ({ path: n.path, hasFrontmatter: n.frontmatter != null || !!n.frontmatterError });
+
 /**
  * The `missing-ontology` error on the schema folder when it holds no schema
  * note (`isSchemaNote`): it is missing, is not a directory, or none of its
@@ -100,7 +107,7 @@ export function isSchemaNote(note: Pick<NoteInput, 'path' | 'frontmatter' | 'fro
 function missingOntologyFinding(notes: readonly NoteInput[], folder: string): VaultFinding | null {
   if (notes.some((n) => isSchemaNote(n, folder))) return null;
   const markdown = notes.filter((n) => isSchemaPath(n.path, folder));
-  return { code: MISSING_ONTOLOGY, severity: severityOf(MISSING_ONTOLOGY), path: normalizeFolder(folder).replace(/\/$/, '') || '.', line: null, message: noOntologyMessage(folder, markdown) };
+  return { code: MISSING_ONTOLOGY, severity: severityOf(MISSING_ONTOLOGY), path: normalizeFolder(folder).replace(/\/$/, '') || '.', line: null, message: noOntologyMessage(folder, markdown, misnamedSchemaNotes(notes.map(withFrontmatter), folder)) };
 }
 
 export interface DiagnosticSources {
@@ -109,6 +116,8 @@ export interface DiagnosticSources {
   /** Style diagnostics, which the host builds with its own settings and icon check. */
   style: readonly Diagnostic[];
   embeds?: EmbedIndex | null;
+  /** The schema folder, to warn about schema notes in it that are not named `.md`. */
+  schemaFolder?: string;
 }
 
 /**
@@ -117,7 +126,8 @@ export interface DiagnosticSources {
  */
 // @tg: implements:: [[openspec:tg-validate#Same findings as the plugin]] {reviewed: "fp:4a1a33be487e"}
 export function vaultDiagnostics(src: DiagnosticSources): Diagnostic[] {
-  return [...src.graph.diagnostics(), ...src.schemas.diagnostics, ...validateSchemas(src.graph, src.schemas), ...noteDocumentDiagnostics(src.graph, src.schemas), ...src.style, ...(src.embeds?.warnings(src.graph) ?? [])];
+  const notes = [...src.graph.nodes()].filter((n) => !n.stub).map((n) => ({ path: n.id, hasFrontmatter: Object.keys(n.props).some((k) => k !== 'path' && k !== 'title') }));
+  return [...(src.schemaFolder === undefined ? [] : misnamedSchemaNotes(notes, src.schemaFolder)), ...src.graph.diagnostics(), ...src.schemas.diagnostics, ...validateSchemas(src.graph, src.schemas), ...noteDocumentDiagnostics(src.graph, src.schemas), ...src.style, ...(src.embeds?.warnings(src.graph) ?? [])];
 }
 
 export interface ValidateOptions {
@@ -151,7 +161,7 @@ export function validateVault(notes: readonly NoteInput[], options: ValidateOpti
 function vaultFindings(notes: readonly NoteInput[], folder: string, options: ValidateOptions): VaultFinding[] {
   if (options.schemaOnly) {
     const schemaNotes = notes.filter((n) => isSchemaPath(n.path, folder)).map((n) => readSchemaNote(n.path, n.frontmatter));
-    return toFindings(schemaSetFromNotes(schemaNotes).diagnostics);
+    return toFindings([...schemaSetFromNotes(schemaNotes).diagnostics, ...misnamedSchemaNotes(notes.map(withFrontmatter), folder)]);
   }
   const paths = notes.map((n) => n.path);
   const graph = new Graph(pathResolver(() => paths), undefined, { linkEdges: options.linkEdges ?? false, frontmatterEdges: options.frontmatterEdges ?? false, parseYaml: options.parseYaml });
@@ -165,5 +175,5 @@ function vaultFindings(notes: readonly NoteInput[], folder: string, options: Val
   graph.setTypeAliases(schemas.aliases);
   graph.setTypeHierarchy(schemas.supertypes);
   const style = styleSourcesFromSchemas(schemas.schemas, options.iconExists, schemas.edgeTypes).diagnostics;
-  return toFindings(vaultDiagnostics({ graph, schemas, style, embeds }));
+  return toFindings(vaultDiagnostics({ graph, schemas, style, embeds, schemaFolder: folder }));
 }

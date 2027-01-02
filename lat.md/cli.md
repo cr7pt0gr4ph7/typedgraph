@@ -1037,9 +1037,25 @@ A line says how the file is read, which usual spelling a link may stand for, whe
 
 Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read `.markdown` and `.asciidoc` files wherever they read `.md` and `.adoc` ones, so a vault gives the same graph in each of them.
 
-The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache knows only `.md`, so the plugin reads the other files itself and asks the cache for each spelling of a link. Its property editor stays with `.md` notes, because Obsidian writes frontmatter only to those. The docs folder, schema notes, spec files and `tg export` take `.md` only: `lat check` and the spec tools fix those names, and an export would have to rename the files.
+The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache knows only `.md`, so the plugin reads the other files itself and asks the cache for each spelling of a link. Its property editor stays with `.md` notes, because Obsidian writes frontmatter only to those. The docs folder, schema notes and spec files take `.md` only, because `lat check` and the spec tools fix those names.
 
 - motivated_by:: [[asciidoc#Hosts route by extension]] {since: "0.48"}
+
+### Exports write .md
+
+`tg export` takes `.markdown` notes along and writes them as `.md`, because lat.md and OKF read only that name; before, they were missing from the output without a word.
+
+[[packages/core/src/latmd/export.ts#withMdNames]] renames them for both formats before anything else reads the notes, and rewrites wiki links, Markdown links and edges that the new name would break. When `a.md` and `a.markdown` stand in one folder, the second becomes `a-markdown.md`, so no note is lost, and the report names it as a `name-clash`.
+
+- motivated_by:: [[cli#Note extensions#Every host reads both spellings]] {since: "0.48"}
+
+### Schema notes stay .md
+
+A `.markdown` file with frontmatter in the schema folder is not read, and `tg validate`, the Obsidian plugin and the `tg ontology` commands warn to rename it.
+
+Plugin, VS Code, sidecar and CLI find schema notes by the `.md` name, and Obsidian can edit the frontmatter of those alone. [[packages/core/src/schema/schema.ts#misnamedSchemaNotes]] makes the `schema-note-extension` warning, which no exit code depends on without `--strict`. When the folder has no other schema note, the "No ontology declared" message names the file to rename. A file without frontmatter, such as a readme, gets no warning.
+
+- motivated_by:: [[cli#Code ontology#Schema folder required]] {since: "0.48"}
 
 ### Folders take in both spellings
 

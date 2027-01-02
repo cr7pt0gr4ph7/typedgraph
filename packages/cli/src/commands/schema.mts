@@ -9,7 +9,7 @@ import { IMPORT_EXPORT_GROUP } from '../cli/groups.mjs';
 import { resolveSchemaFolder, SCHEMA_FOLDER_FLAG, VAULT_FLAG } from '../config.mjs';
 import { targetFolder } from '../root.mjs';
 import { st } from '../cli/styling.mjs';
-import { missingOntology, readSchemaNotes } from '../schema-folder.mjs';
+import { misnamedWarnings, missingOntology, readSchemaNotes } from '../schema-folder.mjs';
 
 export { readSchemaNotes };
 
@@ -39,6 +39,7 @@ function runExport(ctx: Ctx, outArg: string, vault: string, folder: string, flag
     ctx.err(`${noOntology}\n`);
     return EXIT_ERROR;
   }
+  ctx.err(misnamedWarnings(ctx, vault, folder));
   const notes = readSchemaNotes(vault, folder);
   const set = schemaSetFromNotes(notes.map((n) => readSchemaNote(n.path, n.frontmatter)));
   const bodies = new Map(notes.map((n) => [n.path, splitFrontmatter(n.text).body]));

@@ -33,6 +33,7 @@ export {
   iriOf,
   isSchemaPath,
   mergeSchemas,
+  misnamedSchemaNotes,
   newNoteProperties,
   normalizeFolder,
   configFolder,

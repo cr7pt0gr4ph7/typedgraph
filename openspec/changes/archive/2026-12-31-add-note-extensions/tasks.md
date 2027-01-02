@@ -17,7 +17,12 @@
 - [x] 3.2 Read both in Obsidian through the vault, verified by `packages/plugin/test/asciidoc-index.test.ts`
 - [x] 3.3 Write inverse edges into `.markdown` notes, verified by `packages/core/test/note-extensions.test.ts`
 
-## 4. Documentation
+## 4. Exports and schema notes
 
-- [x] 4.1 Record the decisions in `lat.md/cli.md`, the test specs in `lat.md/tests/note-extensions.md`, and update help, the config schema, the site, the README and the changelog
-- [x] 4.2 Run `tg check`, `lat check`, `tg ontology check` and `tg trace tg-cli`
+- [x] 4.1 Write `.markdown` notes as `.md` in both exports, verified by `packages/cli/test/note-extensions.test.ts`
+- [x] 4.2 Warn about `.markdown` schema notes, verified by `packages/cli/test/note-extensions.test.ts` and `packages/plugin/test/asciidoc-index.test.ts`
+
+## 5. Documentation
+
+- [x] 5.1 Record the decisions in `lat.md/cli.md`, the test specs in `lat.md/tests/note-extensions.md`, and update help, the config schema, the site, the README and the changelog
+- [x] 5.2 Run `tg check`, `lat check`, `tg ontology check` and `tg trace tg-cli`

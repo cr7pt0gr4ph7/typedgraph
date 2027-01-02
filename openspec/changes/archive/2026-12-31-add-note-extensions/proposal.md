@@ -20,10 +20,12 @@ Some projects name their Markdown files `.markdown` and their AsciiDoc files `.a
 - `tg-cli`: adds both extensions, their links, and what is scanned.
 - `asciidoc-notes`: hosts index `.asciidoc`, a link that ends in `.adoc` may find one, and a template of that name makes one.
 - `node-vault-loader`: lists both.
-- `schema-notes`: missing inverse ends are written into `.markdown` notes.
+- `schema-notes`: missing inverse ends are written into `.markdown` notes, and a schema note of that name gets a warning.
+- `tg-validate`: the code of that warning.
+- `lat-vault-integration`: exports write `.markdown` notes as `.md`.
 
 ## Impact
 
-`packages/core` (table of note extensions, link resolver, parsers, section index), `packages/cli` (project, checks, roles, impact, review, init), `packages/node-vault`, `packages/plugin`, `packages/vscode`, `packages/sidecar`, `spec/tg-config.schema.json`. The docs folder, schema notes, spec files and `tg export` stay `.md` only.
+`packages/core` (table of note extensions, link resolver, parsers, section index), `packages/cli` (project, checks, roles, impact, review, init), `packages/node-vault`, `packages/plugin`, `packages/vscode`, `packages/sidecar`, `spec/tg-config.schema.json`. The docs folder, schema notes and spec files stay `.md` only.
 
 Binds: [[cli#Markdown notes]], [[cli#Compatibility contract]], [[openspec:tg-cli#Markdown notes outside the docs folder]].

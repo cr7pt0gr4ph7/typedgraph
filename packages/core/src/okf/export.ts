@@ -2,7 +2,7 @@ import { edgeLine } from '../edges/parse.js';
 import { noteFormat } from '../notes.js';
 import { Graph } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
-import { expandEmbeds, mapProse, outsideCode, Report } from '../latmd/export.js';
+import { encodePath, expandEmbeds, mapProse, MD_NAME_DESCRIPTIONS, outsideCode, Report, withMdNames, type MdNameKind } from '../latmd/export.js';
 import { splitFrontmatter, toYaml } from '../schema/frontmatter.js';
 
 /** OKF version the export targets and declares in the root `index.md`. */
@@ -10,7 +10,7 @@ import { splitFrontmatter, toYaml } from '../schema/frontmatter.js';
 export const OKF_VERSION = '0.2';
 
 export interface OkfNote {
-  /** Vault-relative posix path ending in `.md`. */
+  /** Vault-relative posix path ending in `.md` or `.markdown`. */
   path: string;
   text: string;
   /** Parsed YAML frontmatter, or null when there is none or it is empty. */
@@ -48,7 +48,8 @@ export type OkfChangeKind =
   | 'generated-index'
   | 'invalid-frontmatter'
   | 'skipped-asciidoc'
-  | 'asciidoc-link';
+  | 'asciidoc-link'
+  | MdNameKind;
 
 export interface OkfChange {
   kind: OkfChangeKind;
@@ -81,6 +82,7 @@ export const OKF_CHANGE_DESCRIPTIONS: Record<OkfChangeKind, string> = {
   'invalid-frontmatter': 'notes with unparseable frontmatter left as written (not conformant)',
   'skipped-asciidoc': 'AsciiDoc notes left out of the bundle (OKF concepts are Markdown)',
   'asciidoc-link': 'links to AsciiDoc notes written as plain text, with the edge type kept',
+  ...MD_NAME_DESCRIPTIONS,
 };
 
 const RESERVED = new Set(['index.md', 'log.md']);
@@ -90,12 +92,6 @@ const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const baseName = (p: string): string => p.slice(p.lastIndexOf('/') + 1);
 const dirName = (p: string): string => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const stem = (p: string): string => baseName(p).replace(/\.md$/i, '');
-
-/** Percent-encode only what breaks a markdown link destination, keeping paths readable. */
-// @tg: implements:: [[openspec:okf-compat#OKF export projection]]
-export function encodePath(path: string): string {
-  return path.replace(/[%\s()<>#?[\]]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
-}
 
 /** GitHub-style heading anchor. */
 export function slugify(heading: string): string {
@@ -326,7 +322,7 @@ export function exportOkf(allNotes: OkfNote[], options: OkfExportOptions = {}): 
   const defaultType = options.defaultType?.trim() || 'Note';
   const skipped = new Set(allNotes.filter((n) => noteFormat(n.path) === 'adoc').map((n) => n.path));
   for (const p of [...skipped].sort()) report.add('skipped-asciidoc', p);
-  const notes = allNotes.filter((n) => !skipped.has(n.path));
+  const notes = withMdNames(allNotes, report).filter((n) => !skipped.has(n.path));
   const paths = notes.map((n) => n.path);
   const renames = reservedRenames(paths, report);
   const mapped = (p: string): string => renames.get(p) ?? p;

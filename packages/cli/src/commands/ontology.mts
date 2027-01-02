@@ -8,7 +8,7 @@ import { runQuery, schemaGraphForRole } from './graph.mjs';
 import { CONFIG_FILE, resolveSchemaFolder, SCHEMA_FOLDER_FLAG } from '../config.mjs';
 import { ONTOLOGY_DIAGNOSTICS } from '../diagnostics.mjs';
 import { codeFilter, hiddenOntologyWarning, IGNORE_FLAG, IGNORE_MISSING_ONTOLOGY_FLAG, ONLY_FLAG } from '../finding-flags.mjs';
-import { MISSING_ONTOLOGY } from '../schema-folder.mjs';
+import { misnamedIn, misnamedWarnings, MISSING_ONTOLOGY } from '../schema-folder.mjs';
 import { TypedMap } from '../cli/args.mjs';
 import { roleFindings, type RoleFindingKind, type RoleLens } from '../roles.mjs';
 import { suggestName as suggestEdgeName } from '../suggest-name.mjs';
@@ -49,7 +49,7 @@ function load(ctx: Ctx, flags: TypedMap<{'schema-folder'?: string}>): Loaded | {
   if (error) return { error };
   const notes = readSchemaNotes(ctx.root, folder);
   const hasSchemaNotes = notes.some((n) => isSchemaNote(n, folder));
-  return { set: schemaSetFromNotes(notes.map((n) => readSchemaNote(n.path, n.frontmatter))), folder, hasSchemaNotes, noOntology: hasSchemaNotes ? null : noOntologyMessage(folder, notes), files: notes.map((n) => n.path) };
+  return { set: schemaSetFromNotes(notes.map((n) => readSchemaNote(n.path, n.frontmatter))), folder, hasSchemaNotes, noOntology: hasSchemaNotes ? null : noOntologyMessage(folder, notes, misnamedIn(ctx.root, folder)), files: notes.map((n) => n.path) };
 }
 
 /** `n things`, with the count styled as a number. */
@@ -595,6 +595,7 @@ function withOntology<F extends TypedMap<{'schema-folder'?: string}>>(task: (ctx
       ctx.err(`${loaded.error}\n`);
       return EXIT_ERROR;
     }
+    if (loaded.hasSchemaNotes) ctx.err(misnamedWarnings(ctx, ctx.root, loaded.folder));
     return task(ctx, loaded, flags);
   };
 }
