@@ -56,6 +56,14 @@ So a page that passes `tg check` cleanly is one Sphinx can build, as with [[mdx#
 
 - motivated_by:: [[edge-syntax#Edges in comments]] {since: "0.50"}
 
+## Left out of exports
+
+`tg export` writes no `.rst` note in either format, as with `.mdx`. Its report does not name the files left out, only links to them.
+
+The lat.md format turns such a link into plain text. An OKF bundle keeps it as a link to a concept that is not written yet.
+
+- motivated_by:: [[okf#Export]] {since: "0.50"}
+
 ## Roles that hide a note
 
 `tg section` shows a page as written, so a `:ref:`, `:doc:` or `toctree` entry that names a hidden note is redacted with its title by [[packages/core/src/roles/redact.ts#redactLinks]].

@@ -17,6 +17,7 @@ Rendering was checked with docutils 0.23.2 and Sphinx 9.2.0. Counts come from th
 - Links that need more than the notes: intersphinx, `autosectionlabel`, and Python roles such as `:class:`.
 - `:glob:` in a `toctree`, used by 10 of 395.
 - `.rst` in the docs folder, and hosts other than the CLI.
+- `tg export`: both formats leave `.rst` notes out, as they do `.mdx`. The report counts links to them as links outside the export and does not name the files.
 
 ## Decisions
 
