@@ -69,7 +69,7 @@ Rules.
 
 ## Session limit
 
-One hour, see [[decisions#Zebratitle tokens|zebraalias]] and [it](decisions.md#zebratitle-tokens).
+One hour, see [[decisions#Zebratitle tokens|zebraalias]] and [zebraalias](decisions.md#zebratitle-tokens).
 
 - constrains:: [[decisions#Zebratitle tokens]] {strength: must, reason: "zebrareason"}
 - constrains:: [[openspec:auth#Login]]
@@ -323,6 +323,52 @@ describe('commands behind a role', () => {
     const content = (await tg(root, ['role', 'show', 'reviewer', '--content'])).out;
     expect(content).toContain('More walrus.');
     expect(content).not.toMatch(/zebra/i);
+  });
+
+  // @tg: verifies:: [[openspec:tg-roles#Hidden links in visible text#Markdown link in a leading paragraph]] {level: integration}
+  // @lat: [[tests/tg-roles#Leaks#Link text in a leading paragraph]]
+  it.each(['marker', 'silent'] as const)('hides the text of Markdown links in a leading paragraph with %s', async (outside) => {
+    const root = project(role({ outside }), {
+      'lat.md/constraints.md': '---\ntype: Constraint\n---\n# Constraints\n\nRules.\n\n## Session limit\n\nOne *walrus* hour, see [zebraalias](decisions.md#zebratitle-tokens), [the\nzebraalias](<decisions.md#zebratitle-tokens> "Zebratitle"), [zebraalias][z] and [the rate](constraints.md#rate-limit).\n\n[z]: decisions.md#zebratitle-tokens\n\n## Rate limit\n\nAs in [[constraints#Session limit]].\n',
+    });
+    const { call } = await connect(root);
+    const seen = [
+      await call('tg_search', { query: 'walrus' }),
+      await call('tg_locate', { query: 'Session limit' }),
+      await call('tg_refs', { query: 'lat.md/constraints#Constraints#Rate limit' }),
+      await call('tg_section', { query: 'lat.md/constraints#Constraints#Rate limit' }),
+      await call('tg_expand', { text: 'see [[constraints#Session limit]]' }),
+      await call('tg_cypher', { query: "MATCH (c:Constraint {title: 'Session limit'}) RETURN c.summary" }),
+      await call('tg_context', { targets: [LIMIT] }),
+    ].map((r) => r.text);
+    const link = outside === 'silent' ? 'another section' : `${markerOf('reviewer', HIDDEN)} (Decision)`;
+    // Visible links and emphasis read as they do without a role.
+    for (const at of [0, 1, 5]) expect(seen[at]).toContain(`One walrus hour, see ${link}, ${link}, ${link} and the rate.`);
+    for (const text of seen) expect(text).not.toMatch(/zebra/i);
+  });
+
+  // @lat: [[tests/tg-roles#Leaks#HTML links in a leading paragraph]]
+  it('hides the words of HTML links and components in the leading paragraph of a page', async () => {
+    const config = { notes: ['book', 'book/*.mdx'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } };
+    const head = '---\ntype: Chapter\n---\n';
+    const inline = 'Opening about walrus, see <a href="Zebranote">zebraalias</a>, [zebraalias](Zebranote) and <b>this</b>.\n';
+    const wrapped = '<Card href="Zebranote">\n\nZebrawords walrus.\n\n</Card>\n\nMore.\n';
+    const after = '<Card title="Zebraheading" href="Zebranote" />\n\nPlain walrus.\n';
+    const root = project(role(), {
+      '.tg/config.json': JSON.stringify(config),
+      ...Object.fromEntries(['md', 'mdx'].flatMap((ext) => Object.entries({ inline, wrapped, after }).map(([name, text]) => [`book/${name}-${ext}.${ext}`, `${head}# Title\n\n${text.replaceAll('"Zebranote"', `"Zebranote.${ext}"`).replaceAll('(Zebranote)', `(Zebranote.${ext})`)}`]))),
+      'book/bare.mdx': `${head}${inline.replaceAll('"Zebranote"', '"Zebranote.mdx"').replaceAll('(Zebranote)', '(Zebranote.mdx)')}`,
+      'book/Zebranote.md': '---\ntype: Idea\n---\n# Zebraheading\n\nZebratext.\n',
+      'book/Zebranote.mdx': '---\ntype: Idea\n---\n# Zebraheading\n\nZebratext.\n',
+    });
+    const { call } = await connect(root);
+    const found = (await call('tg_search', { query: 'walrus', limit: 20 })).text;
+    const summaries = (await call('tg_cypher', { query: 'MATCH (c:Section) RETURN c.summary' })).text;
+    const marker = `${markerOf('reviewer', 'book/Zebranote.mdx')} (Idea)`;
+    for (const name of ['inline-md', 'inline-mdx', 'after-md', 'after-mdx', 'bare']) expect(found).toContain(`book/${name}`);
+    expect(found.split(`Opening about walrus, see ${marker}, ${marker} and`)).toHaveLength(3);
+    expect(found).toContain('Plain walrus.');
+    for (const text of [found, summaries]) expect(text).not.toMatch(/zebra/i);
   });
 
   // @tg: verifies:: [[openspec:tg-roles#Hidden links in visible text#Component that links a hidden note]] {level: integration}

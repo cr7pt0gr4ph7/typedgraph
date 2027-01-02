@@ -18,6 +18,8 @@ export interface Section {
   startLine: number;
   endLine: number;
   firstParagraph: string;
+  /** First and last line of that paragraph, 1-based, when the section has one. */
+  firstParagraphLines?: [number, number];
 }
 
 export interface WikiRef {
@@ -126,8 +128,8 @@ function headingText(raw: string): string {
 }
 
 /** Paragraph text as lat.md's inlineText sees it: markers of emphasis and link syntax dropped, code and wiki links kept. */
-function paragraphText(lines: string[]): string {
-  let t = lines.map((l) => l.replace(/^[ \t]+/, '')).join('\n').replace(/[ \t]+$/g, '');
+export function paragraphText(written: string): string {
+  let t = written.replace(/^[ \t]+/gm, '').replace(/[ \t]+$/g, '');
   t = t.replace(/\[\[([^\]|]*)(?:\|[^\]]*)?\]\]/g, '[[$1]]');
   t = t.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
   t = t.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '$1$2').replace(/\*([^*]+)\*/g, '$1');
@@ -161,7 +163,7 @@ export function parseMarkdown(filePath: string, text: string): ParsedMarkdown {
     line: number;
   }
   const headings: Heading[] = [];
-  const paragraphs: { after: number; text: string }[] = []; // after = index into headings (-1 before the first)
+  const paragraphs: { after: number; start: number; lines: string[] }[] = []; // after = index into headings (-1 before the first)
   const linkBlocks: { start: number; lines: string[] }[] = [];
 
   const startsBlock = (l: string, inPara: boolean): boolean => {
@@ -269,7 +271,7 @@ export function parseMarkdown(filePath: string, text: string): ParsedMarkdown {
       linkBlocks.push({ start: start + 1, lines: para });
       continue;
     }
-    paragraphs.push({ after: headings.length - 1, text: paragraphText(para) });
+    paragraphs.push({ after: headings.length - 1, start: start + 1, lines: para });
     linkBlocks.push({ start: start + 1, lines: para });
   }
 
@@ -302,7 +304,9 @@ export function parseMarkdown(filePath: string, text: string): ParsedMarkdown {
   });
   for (const p of paragraphs) {
     const s = flat[p.after];
-    if (s && !s.firstParagraph) s.firstParagraph = p.text;
+    if (!s || s.firstParagraph) continue;
+    s.firstParagraph = paragraphText(p.lines.join('\n'));
+    s.firstParagraphLines = [p.start, p.start + p.lines.length - 1];
   }
 
   // Wiki links.

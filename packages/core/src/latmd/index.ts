@@ -77,7 +77,9 @@ function markdownNoteSections(path: string, source: string): Section[] {
   const file = path.replace(/\.md$/i, '');
   const heading = file.slice(file.lastIndexOf('/') + 1);
   const body = splitFrontmatter(text).body.trim();
-  return [{ id: `${file}#${heading}`, heading, depth: 1, file, filePath: path, children: [], startLine: 1, endLine: text.split(/\r?\n/).length, firstParagraph: body.split(/\n\s*\n/)[0]!.trim() }];
+  const firstParagraph = body.split(/\n\s*\n/)[0]!.trim();
+  const start = text.slice(0, text.length - splitFrontmatter(text).body.trimStart().length).split('\n').length;
+  return [{ id: `${file}#${heading}`, heading, depth: 1, file, filePath: path, children: [], startLine: 1, endLine: text.split(/\r?\n/).length, firstParagraph, firstParagraphLines: [start, start + firstParagraph.split('\n').length - 1] }];
 }
 
 const MAX_DISTANCE_RATIO = 0.4;
