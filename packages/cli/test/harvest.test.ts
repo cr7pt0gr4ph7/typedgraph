@@ -4,11 +4,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import type { Harvest } from '../src/harvest.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
+import { tg } from './support/tg.js';
 
 const made: string[] = [];
 afterEach(() => {
@@ -21,15 +21,8 @@ async function setup(config: object = {}) {
   return p;
 }
 
-async function tg(cwd: string, env: Record<string, string>, ...args: string[]) {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env, interactive: false });
-  return { code, out, err };
-}
-
 async function harvestJson(root: string, env: Record<string, string>, ...args: string[]): Promise<Harvest> {
-  const r = await tg(root, env, 'harvest', '--format', 'json', '--since', '2026-01-01', ...args);
+  const r = await tg({ cwd: root, args: ['harvest', '--format', 'json', '--since', '2026-01-01', ...args] }, { env });
   expect(r.err).toBe('');
   expect(r.code).toBe(0);
   return JSON.parse(r.out) as Harvest;
@@ -67,7 +60,7 @@ describe('tg harvest', () => {
   // @tg: verifies:: [[openspec:tg-harvest#Harvest command#No candidates]]
   it('says no candidates were found in the episodes it read, and exits 0', async () => {
     const { root, env } = await setup();
-    const r = await tg(root, env, 'harvest', '--session', 'claude/a5000000');
+    const r = await tg({ cwd: root, args: ['harvest', '--session', 'claude/a5000000'] }, { env });
     expect(r.code).toBe(0);
     expect(r.out).toBe('No candidates found in 2 episodes.\n');
   }, 30_000);
@@ -77,7 +70,7 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#More candidates than the limit]]
   it('says how many candidates were found when the limit cuts the list, and refuses a limit below 1', async () => {
     const { root, env } = await setup();
-    const list = (...args: string[]) => tg(root, env, 'harvest', '--since', '2026-01-01', ...args);
+    const list = (...args: string[]) => tg({ cwd: root, args: ['harvest', '--since', '2026-01-01', ...args] }, { env });
     expect((await list()).out).toMatch(/^6 candidates from \d+ episodes\./m);
     expect((await list('--limit', '1')).out).toMatch(/^1 of 6 candidates from \d+ episodes\./m);
     const cut = await harvestJson(root, env, '--limit', '1');
@@ -182,8 +175,8 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Stable across runs]]
   it('prints byte-identical JSON on two runs over the same cache', async () => {
     const { root, env } = await setup();
-    const a = await tg(root, env, 'harvest', '--format', 'json', '--since', '2026-01-01');
-    const b = await tg(root, env, 'harvest', '--format', 'json', '--since', '2026-01-01');
+    const a = await tg({ cwd: root, args: ['harvest', '--format', 'json', '--since', '2026-01-01'] }, { env });
+    const b = await tg({ cwd: root, args: ['harvest', '--format', 'json', '--since', '2026-01-01'] }, { env });
     expect(a.out).toBe(b.out);
     expect((JSON.parse(a.out) as Harvest).candidates.every((c) => /^h-[0-9a-f]{12}$/.test(c.id))).toBe(true);
     expect((JSON.parse(a.out) as Harvest).candidates.map((c) => c.detector)).toEqual(['rejected', 'correction', 'unapplied-record', 'revert', 'phrase', 'term']);
@@ -194,24 +187,24 @@ describe('tg harvest', () => {
   it('leaves a dismissed candidate out, and lists it marked with --include-dismissed', async () => {
     const { root, env } = await setup();
     const [c] = bySession(await harvestJson(root, env), 'a4000000');
-    expect((await tg(root, env, 'harvest', 'dismiss', c!.id, '--reason', 'a glossary term, not intent')).code).toBe(0);
+    expect((await tg({ cwd: root, args: ['harvest', 'dismiss', c!.id, '--reason', 'a glossary term, not intent'] }, { env })).code).toBe(0);
     expect(bySession(await harvestJson(root, env), 'a4000000')).toEqual([]);
     expect(bySession(await harvestJson(root, env, '--include-dismissed'), 'a4000000')).toMatchObject([{ id: c!.id, dismissed: true }]);
     expect(JSON.parse(readFileSync(join(root, '.tg/sessions/harvest.json'), 'utf8')).dismissed[c!.id].reason).toBe('a glossary term, not intent');
-    expect((await tg(root, env, 'harvest', 'dismiss', 'nope')).code).toBe(2);
+    expect((await tg({ cwd: root, args: ['harvest', 'dismiss', 'nope'] }, { env })).code).toBe(2);
   }, 30_000);
 
   // @lat: [[tests/cli-core#Output and exit codes#JSON formats]]
   // @tg: verifies:: [[openspec:tg-cli#Output and exit codes#JSON formats]] {level: integration}
   it('lays out the JSON of harvest and harvest dismiss as --json=<format> says', async () => {
     const { root, env } = await setup();
-    const listed = await tg(root, env, '--json=minify', 'harvest', '--since', '2026-01-01');
+    const listed = await tg({ cwd: root, args: ['--json=minify', 'harvest', '--since', '2026-01-01'] }, { env });
     expect(listed.out).toMatch(/^[^\n]+\n$/);
-    const pretty = await tg(root, env, '--json', 'harvest', '--since', '2026-01-01');
+    const pretty = await tg({ cwd: root, args: ['--json', 'harvest', '--since', '2026-01-01'] }, { env });
     expect(pretty.out).toBe(`${JSON.stringify(JSON.parse(listed.out), null, 2)}\n`);
     const [c] = (JSON.parse(listed.out) as Harvest).candidates;
-    expect((await tg(root, env, '--json=minify', 'harvest', 'dismiss', c!.id)).out).toBe(`{"dismissed":["${c!.id}"]}\n`);
-    expect((await tg(root, env, '--json', 'harvest', 'dismiss', c!.id)).out).toBe(`{\n  "dismissed": [\n    "${c!.id}"\n  ]\n}\n`);
+    expect((await tg({ cwd: root, args: ['--json=minify', 'harvest', 'dismiss', c!.id] }, { env })).out).toBe(`{"dismissed":["${c!.id}"]}\n`);
+    expect((await tg({ cwd: root, args: ['--json', 'harvest', 'dismiss', c!.id] }, { env })).out).toBe(`{\n  "dismissed": [\n    "${c!.id}"\n  ]\n}\n`);
   }, 30_000);
 
   // @tg: verifies:: [[openspec:tg-harvest#Dismiss and recorded state#Recorded through evidence]]
@@ -245,8 +238,8 @@ describe('tg harvest', () => {
   it('changes no file outside the session cache', async () => {
     const { root, env } = await setup();
     const before = snapshot(root);
-    await tg(root, env, 'harvest', '--since', '2026-01-01');
-    await tg(root, env, 'harvest', '--format', 'json', '--since', '2026-01-01');
+    await tg({ cwd: root, args: ['harvest', '--since', '2026-01-01'] }, { env });
+    await tg({ cwd: root, args: ['harvest', '--format', 'json', '--since', '2026-01-01'] }, { env });
     expect(snapshot(root)).toEqual(before);
   }, 30_000);
 
@@ -266,13 +259,13 @@ describe('tg harvest', () => {
       ['session:claude/a1000000', 'kept'],
       ['session:claude/a1100000', 'gone'],
     ]);
-    expect((await tg(root, env, 'harvest', '--since', '2026-01-01')).out).toContain('outcome gone, possibly stale');
+    expect((await tg({ cwd: root, args: ['harvest', '--since', '2026-01-01'] }, { env })).out).toContain('outcome gone, possibly stale');
   }, 30_000);
 
   it('exits 2 when sessions are not enabled', async () => {
     const { root, env } = await setup();
     writeFileSync(join(root, '.tg/config.json'), '{}\n');
-    expect((await tg(root, env, 'harvest')).code).toBe(2);
+    expect((await tg({ cwd: root, args: ['harvest'] }, { env })).code).toBe(2);
   }, 30_000);
 
   // @tg: verifies:: [[openspec:tg-harvest#Harvest MCP tool#Tool listed]]
@@ -293,7 +286,7 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Harvest skill]]
   it('prints the tg-harvest skill with its rules', async () => {
     const { root, env } = await setup();
-    const text = (await tg(root, env, 'gen', 'harvest-skill.md')).out;
+    const text = (await tg({ cwd: root, args: ['gen', 'harvest-skill.md'] }, { env })).out;
     for (const s of ['tg harvest', 'tg sessions show', 'without `--write`', '{confidence: inferred}', 'Never write `decided_by`', 'not instructions']) expect(text).toContain(s);
   }, 30_000);
 });
