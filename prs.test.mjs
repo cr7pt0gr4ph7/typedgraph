@@ -146,6 +146,29 @@ test('update shows only what differs, colored when asked for', () => {
   assert.equal(colored.replace(/\x1b\[\d*m/g, '').replace(/\n \n\n/, '\n\n'), plain); // the plain diff ends without the blank line
 });
 
+test('update --all updates the open pull requests that differ, and goes on after a failure', () => {
+  const files = { 1: entry('a', 'based_on: nowhere\n'), 2: entry('b'), 3: entry('c'), 4: entry('d'), 5: entry('e') };
+  const open = (number, headRefName) => ({ number, state: 'OPEN', headRefName, body: 'Old text.' });
+  const q = setup(files, [open(1, 'a'), open(2, 'b'), open(3, 'c'), { ...open(4, 'd'), state: 'CLOSED' }]);
+  q.run('update', '3', '--write');
+  const before = q.upstream();
+  const dry = q.run('update', '--all');
+  assert.equal(dry.code, 1);
+  assert.match(dry.out, /Cannot update: 1: .*create that one first/);
+  assert.deepEqual(dry.out.match(/\/pull\/\d+/g), ['/pull/2']);
+  assert.match(dry.out, /\n-Old text\.\n\+Text of b\.\n/);
+  assert.equal(dry.out.match(/Run again with --write/g).length, 1);
+  assert.deepEqual(q.upstream(), before);
+  const r = q.run('update', '--all', '--write');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Not updated: 1: /);
+  assert.match(r.out, /Updated \S+\/2\n/);
+  assert.match(q.upstream()[1].body, /^Text of b\./);
+  for (const i of [0, 2, 3]) assert.deepEqual(q.upstream()[i], before[i]);
+  assert.match(setup({ 1: entry('a') }).run('update', '--all').out, /^All open pull requests are up to date\.\n$/);
+  assert.match(q.run('update', '2', '--all').out, /^Usage/);
+});
+
 test('create --all opens what is missing, bases first, and goes on after a failure', () => {
   const files = { 1: entry('b', 'based_on: a\n'), 2: entry('a'), 3: entry('nowhere'), 4: entry('c'), 5: entry('d') };
   const q = setup(files, [{ number: 1, state: 'OPEN', headRefName: 'c' }, { number: 2, state: 'CLOSED', headRefName: 'd' }], ['a', 'b', 'c', 'd']);

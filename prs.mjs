@@ -17,6 +17,7 @@ const USAGE = `Usage: node prs.mjs <command>
   create <name> [--write]  open the pull request
   create --all [--write]   open the pull requests of all entries that are not submitted
   update <name> [--write]  set title and description of the open pull request
+  update --all [--write]   set title and description of all open pull requests that differ from their entry
   prune [--write]          remove the entries of merged pull requests
 
 Without --write a command only shows what it would do.`;
@@ -188,6 +189,38 @@ function createAll(write) {
   if (!write) console.log('\nRead a description with "create <name>". Run again with --write to open them.');
 }
 
+// ---- update ------------------------------------------------------------------------
+
+/** Shows or, with `write`, makes the change to the open pull request `p`. False when there is nothing to change. */
+function updateOne(entry, p, write) {
+  const body = description(entry);
+  if (p.title === entry.title && same(p.body, body)) return false;
+  if (write) {
+    exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);
+    console.log(`Updated ${p.url}`);
+  } else console.log(`${p.url}\n\n${diff(`${p.title}\n\n${p.body}`, `${entry.title}\n\n${body}`)}\n`);
+  return true;
+}
+
+function updateAll(write) {
+  let changed = 0;
+  let failed = 0;
+  for (const e of entries()) {
+    // One that fails does not keep the others from being updated.
+    try {
+      const p = find(e);
+      if (p?.state === 'OPEN' && updateOne(e, p, write)) changed++;
+    } catch (error) {
+      if (!(error instanceof Failure)) throw error;
+      console.error(`${write ? 'Not updated' : 'Cannot update'}: ${e.name}: ${error.message}`);
+      process.exitCode = 1;
+      failed++;
+    }
+  }
+  if (!changed && !failed) console.log('All open pull requests are up to date.');
+  if (changed && !write) console.log('Run again with --write to replace what is upstream.');
+}
+
 // ---- commands -----------------------------------------------------------------------
 
 const commands = {
@@ -236,16 +269,11 @@ const commands = {
   },
 
   update(entry, write) {
+    if (!entry) return updateAll(write);
     const p = find(entry);
     if (p?.state !== 'OPEN') fail(`${entry.name} has no open pull request`);
-    const body = description(entry);
-    if (p.title === entry.title && same(p.body, body)) return console.log(`${p.url} is up to date`);
-    if (!write) {
-      console.log(`${p.url}\n\n${diff(`${p.title}\n\n${p.body}`, `${entry.title}\n\n${body}`)}\n\nRun again with --write to replace what is upstream.`);
-      return;
-    }
-    exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);
-    console.log(`Updated ${p.url}`);
+    if (!updateOne(entry, p, write)) console.log(`${p.url} is up to date`);
+    else if (!write) console.log('Run again with --write to replace what is upstream.');
   },
 
   prune(_, write) {
@@ -264,7 +292,7 @@ const commands = {
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
-const all = args[0] === 'create' && args.includes('--all');
+const all = ['create', 'update'].includes(args[0]) && args.includes('--all');
 const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all'));
 const named = ['create', 'update'].includes(command) && !all;
 try {
