@@ -15,7 +15,7 @@ import { Project } from '../src/project.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder, tg, write } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 
@@ -118,13 +118,6 @@ const TOKEN = `export class Session {
   cache(): void {}
 }
 `;
-
-function write(dir: string, files: Record<string, string>): void {
-  for (const [p, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, p)), { recursive: true });
-    writeFileSync(join(dir, p), text);
-  }
-}
 
 async function project(opts: { team?: boolean; extra?: Record<string, string> } = {}): Promise<string> {
   const dir = folder({

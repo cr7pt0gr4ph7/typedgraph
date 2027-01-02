@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { runAction } from '../../../action/check/action.mjs';
 import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchName, MARKER, planComment, pullRequestOf, upsertComment, verdict } from '../../../action/check/lib.mjs';
 import '../src/commands/index.mjs';
 import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
-import { tg } from './support/tg.js';
+import { tg, write } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -29,12 +29,6 @@ const temp = (prefix: string) => {
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
 const gitOut = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
-function write(dir: string, files: Record<string, string>): void {
-  for (const [p, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, p)), { recursive: true });
-    writeFileSync(join(dir, p), text);
-  }
-}
 function commit(dir: string, message: string): void {
   git(dir, 'add', '-A');
   git(dir, '-c', 'user.email=t@example.com', '-c', 'user.name=T', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);

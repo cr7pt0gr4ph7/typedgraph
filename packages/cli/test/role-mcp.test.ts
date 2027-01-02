@@ -1,5 +1,5 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -8,18 +8,11 @@ import { type Io } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createRoleMcpServer } from '../src/commands/mcp-server.mjs';
 import { servedRole, type RoleScope } from '../src/role-scope.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder, tg, write } from './support/tg.js';
 
 const TG = '@' + 'tg:';
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
-
-const write = (root: string, files: Record<string, string>) => {
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(root, path)), { recursive: true });
-    writeFileSync(join(root, path), text);
-  }
-};
 
 const TYPES = `---
 schemas:

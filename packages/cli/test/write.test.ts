@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { keepsEveryLine } from '@typedgraph/core';
@@ -8,7 +8,7 @@ import '../src/commands/index.mjs';
 import { teamAgent, withMcp } from '../src/commands/init.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { writeSchema, type WriteResult } from '../src/write.mjs';
-import { folder, tg } from './support/tg.js';
+import { folder, tg, write } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
 const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
@@ -22,13 +22,6 @@ async function json(cwd: string, ...args: string[]): Promise<{ code: number; r: 
   const x = await tg({ cwd, args: [...args, '--json'] });
   expect(x.err).toBe('');
   return { code: x.code, r: writeSchema.parse(JSON.parse(x.out)) };
-}
-
-function write(dir: string, files: Record<string, string>): void {
-  for (const [p, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, p)), { recursive: true });
-    writeFileSync(join(dir, p), text);
-  }
 }
 
 const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
