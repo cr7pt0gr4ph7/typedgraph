@@ -1031,7 +1031,7 @@ Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty grap
 
 A line says how the file is read, which usual spelling a link may stand for, whether annotations are scanned in it, and whether it needs an entry of its own in `notes`. Every host reads both spellings of Markdown and AsciiDoc ([[cli#Note extensions#Every host reads both spellings]]). `cliOnly` would keep an extension to the CLI: core functions that Obsidian, VS Code and the sidecar call too take a `NoteScope`, `shared` by default, and only the CLI passes `cli`. Specs are in [[tests/note-extensions]].
 
-- motivated_by:: [[cli#Markdown notes]] {since: "0.48"}
+- motivated_by:: [[cli#Markdown notes]] {since: "0.50"}
 
 ### Every host reads both spellings
 
@@ -1039,7 +1039,7 @@ Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read `.markdown` and
 
 The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache knows only `.md`, so the plugin reads the other files itself and asks the cache for each spelling of a link. Its property editor stays with `.md` notes, because Obsidian writes frontmatter only to those. The docs folder, schema notes and spec files take `.md` only, because `lat check` and the spec tools fix those names.
 
-- motivated_by:: [[asciidoc#Hosts route by extension]] {since: "0.48"}
+- motivated_by:: [[asciidoc#Hosts route by extension]] {since: "0.50"}
 
 ### Exports write .md
 
@@ -1047,7 +1047,7 @@ The settings that turn `.adoc` off cover `.asciidoc`. Obsidian's metadata cache 
 
 [[packages/core/src/latmd/export.ts#withMdNames]] renames them for both formats before anything else reads the notes, and rewrites wiki links, Markdown links and edges that the new name would break. When `a.md` and `a.markdown` stand in one folder, the second becomes `a-markdown.md`, so no note is lost, and the report names it as a `name-clash`.
 
-- motivated_by:: [[cli#Note extensions#Every host reads both spellings]] {since: "0.48"}
+- motivated_by:: [[cli#Note extensions#Every host reads both spellings]] {since: "0.50"}
 
 ### Schema notes stay .md
 
@@ -1055,7 +1055,7 @@ A `.markdown` file with frontmatter in the schema folder is not read, and `tg va
 
 Plugin, VS Code, sidecar and CLI find schema notes by the `.md` name, and Obsidian can edit the frontmatter of those alone. [[packages/core/src/schema/schema.ts#misnamedSchemaNotes]] makes the `schema-note-extension` warning, which no exit code depends on without `--strict`. When the folder has no other schema note, the "No ontology declared" message names the file to rename. A file without frontmatter, such as a readme, gets no warning.
 
-- motivated_by:: [[cli#Code ontology#Schema folder required]] {since: "0.48"}
+- motivated_by:: [[cli#Code ontology#Schema folder required]] {since: "0.50"}
 
 ### Folders take in both spellings
 
@@ -1063,7 +1063,7 @@ A folder or open glob in `notes` covers `.markdown` and `.asciidoc`, because the
 
 An upgrade can therefore bring findings for files nobody listed by name. The changelog and the site say so and name the entry that takes them out, `!docs/**/*.markdown`. `tg init` proposes `.asciidoc` files as it does `.adoc` ones; `.markdown` files alone make no proposal, as `.md` files do not.
 
-- motivated_by:: [[cli#Note extensions]] {since: "0.48"}
+- motivated_by:: [[cli#Note extensions]] {since: "0.50"}
 
 ### Links between spellings
 
@@ -1071,7 +1071,7 @@ A link without an extension finds either spelling, and one that ends in `.md` or
 
 Two spellings of one name in a folder are ambiguous. Section ids keep `.markdown`, as MDX ids keep `.mdx`, so two such files never share an id. `include::` names its file exactly, as Asciidoctor reads it, so `tg check` reports one that only another spelling would satisfy.
 
-- motivated_by:: [[mdx#Links and ids]] {since: "0.48"}
+- motivated_by:: [[mdx#Links and ids]] {since: "0.50"}
 
 ### Annotations in either spelling
 
@@ -1079,7 +1079,7 @@ Two spellings of one name in a folder are ambiguous. Section ids keep `.markdown
 
 The edge lines of a `.markdown` note come from the note and its `@tg:` comments from the scan, so none counts twice; [[mdx#Notes that hold annotations]] decides the same for MDX. In `.asciidoc` the comments are the note's own edges, as in `.adoc`.
 
-- motivated_by:: [[cli#Code files]] {since: "0.48"}
+- motivated_by:: [[cli#Code files]] {since: "0.50"}
 
 ## File lists in the config
 
