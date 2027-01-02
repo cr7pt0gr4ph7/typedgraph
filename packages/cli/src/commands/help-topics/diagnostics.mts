@@ -10,7 +10,7 @@ export const DIAGNOSTICS_HELP: TopicContent = {
 };
 
 /** `tg help diagnostics`: the finding codes of every command that reports findings, each with what it means. */
-// @tg: implements:: [[openspec:tg-cli#Help topics]]
+// @tg: implements:: [[openspec:tg-cli#Help topics]] {reviewed: "fp:932492f30274"}
 export const diagnosticsTopic = command({
   name: 'diagnostics',
   aliases: ['diagnostic'],
