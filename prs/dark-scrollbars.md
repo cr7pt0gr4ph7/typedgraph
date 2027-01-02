@@ -2,6 +2,7 @@
 title: "fix(site): make scrollbars blend in in dark mode"
 head: claude/inspiring-tesla-3hu4cw
 base: main
+pr: 119
 ---
 In dark mode, browsers drew light scrollbars on the website, which stood out most beside the list of pages in the [documentation](https://typedgraph.org/docs/edges.html). Scrollbars now have a muted purple thumb, and the page shows behind it.
 
