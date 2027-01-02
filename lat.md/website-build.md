@@ -58,11 +58,13 @@ The texts are in `docs/user-guide/`, next to the other documents of the reposito
 
 Below its text each topic page links to its Markdown file in GitHub's editor, on `main` of `Volland/typedgraph`. The overview has no such link, as it is put together from the pages.
 
-A topic that grows too long gets sub-pages in a folder with its name: `cli/check.md` becomes `docs/cli/check.html` and belongs to `cli.md`. They fold beneath it in the sidebar, are linked from its card on the overview, and follow it in reading order. *Commands* has them, with a section for each `tg` command.
+A topic that grows too long gets sub-pages in a folder with its name: `cli/check.md` becomes `docs/cli/check.html` and belongs to `cli.md`. They fold beneath it in the sidebar, are linked from its card on the overview, and follow it in reading order. *Commands* has them, with a section for each `tg` command. *Additional topics* among them is divided once more.
 
 Each topic names its overview icon in its frontmatter (`icon: download`). The icons are from Lucide; only the files in use are copied to `site/src/icons/`, with their license, because the package adds 70 MB to every install.
 
 `site/src/layouts/Docs.astro` shows the list of pages with the sections of the current one beneath it. A bar on the line beside them marks the section being read; it is one element that slides from section to section, and jumps when the reader asks for reduced motion. On phones the list is folded behind *All pages*; without scripts it stays open. `site/src/docs-page.ts` holds what the pages do in the browser. `site/build.mjs` bundles it rather than Astro, because Astro would load it from an absolute address and the site's links are relative.
+
+The list keeps its place from page to page: the page that was clicked stays under the mouse. The number of pixels alone would not do, as the sections of the page before are gone from the list. So a page leaves the height of every link in `sessionStorage`, unless the list is at its top, and the next one puts its own link there. A page that is out of view, for example after a search, is scrolled into it. The script is in `Docs.astro`, right after the list, so that the list never jumps.
 
 ## Cheat sheet boxes come from headings
 
@@ -108,7 +110,7 @@ A `tg-help` block on a documentation page names a command, and the build puts th
 
 - motivated_by:: [[website-build#One documentation page per topic]] {weight: primary}
 
-The hand-written text had fallen behind: options were missing and no argument was described. `commandHelp` in `packages/cli/src/cli/help.mts` gathers what the help says, `tg help` lays it out for a terminal, and [[site/src/cli-help.ts#helpHtml]] as HTML. `site/build.mjs` bundles the latter to `site/.generated/`, because Astro's configuration cannot load the CLI's sources; restart `npm run site` after changing a command. The block also takes the help topics in `TOPICS` there, whose text is data (`TopicContent`). The build fails on a command `tg` does not have, and a test fails when one has no section.
+The hand-written text had fallen behind: options were missing and no argument was described. `commandHelp` in `packages/cli/src/cli/help.mts` gathers what the help says, `tg help` lays it out for a terminal, and [[site/src/cli-help.ts#helpHtml]] as HTML. `site/build.mjs` bundles the latter to `site/.generated/`, because Astro's configuration cannot load the CLI's sources; restart `npm run site` after changing a command. The block also takes the help topics in `TOPICS` there, whose text is data (`TopicContent`). Each has a page below *Additional topics*, where the sections of the topic are headings, and a mention such as `tg help themes` in any command's help links to that page. The build fails on a command `tg` does not have, and a test fails when one has no section. A `tg-exit-codes` block lists what each exit code means in general, in the table commands have for theirs.
 
 The sub-pages follow the groups of `tg --help`. A sub-command's section stands below its parent's, with a smaller heading, and is not in the sidebar. They are a reference; topic pages such as `docs/changes.html` explain when to use a command.
 
@@ -120,7 +122,7 @@ Each command starts with its usage line, which readers look for first, then says
 
 - motivated_by:: [[website-build#Command help comes from the CLI]] {weight: primary}
 
-Arguments and options share one *Options* table, because in the usage line they stand side by side too. The colors follow the styles of the terminal (`cliFlag` becomes the class `cli-flag`) and use the colors of the code blocks. Exit codes carry the names the CLI's source gives them, such as `0 (EXIT_OK)`, only here and not in `tg help`.
+Arguments and options share one *Options* table, because in the usage line they stand side by side too. The colors follow the styles of the terminal (`cliFlag` becomes the class `cli-flag`) and use the colors of the code blocks. Exit codes carry the names the CLI's source gives them, such as `0 (EXIT_OK)`, only here and not in `tg help`. In a table cell with nothing but links to commands, as in the list on *Commands*, these have the color of commands too.
 
 Each argument and option of a usage line is a link to its row; `site/src/docs-page.ts` scrolls there only as far as needed and highlights the row for a moment. While the mouse is over the link, the name in that row has the link's background, only behind its text. Rows have ids like `tg-check--json` and `tg-check-arg-scope`, where `arg` keeps an argument apart from a sub-command's heading. The usage of a parent command also lists its sub-commands, whose links lead to their sections. The style sheet wraps usage lines like the terminal does, between options and with later lines below the first argument, so phones need no sideways scrolling.
 

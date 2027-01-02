@@ -1,7 +1,7 @@
 ---
 /** A documentation page: the list of pages beside the content. */
-// @tg: implements:: [[openspec:website#Documentation navigation]] {reviewed: "fp:6d02ef067708"}
-// @tg: implements:: [[openspec:website#Page contents on phones]] {reviewed: "fp:6d02ef067708"}
+// @tg: implements:: [[openspec:website#Documentation navigation]] {reviewed: "fp:2bbca7469fb8"}
+// @tg: implements:: [[openspec:website#Page contents on phones]] {reviewed: "fp:2bbca7469fb8"}
 import { docsGroups, type DocsPage } from '../docs';
 import pin from '../icons/pin.svg?raw';
 import pinOff from '../icons/pin-off.svg?raw';
@@ -31,25 +31,45 @@ const current = (here: boolean) => (here ? ({ class: 'current', 'aria-current': 
           <>
             <div class="group">{group.title}</div>
             {i === 0 && <a href={`${up}docs.html`} {...current(!page)}>Overview</a>}
-            {group.pages.filter((p) => !p.parent).map((p) => {
-              const children = group.pages.filter((child) => child.parent === p.slug);
-              const open = [page?.slug, page?.parent].includes(p.slug);
-              const id = `docs-pages-${p.slug}`;
-              return (
-                <>
-                  <DocsNavItem item={p} page={page} up={up}>
-                    {children.length > 0 && (
-                      <button type="button" aria-label={`Sub-pages of ${p.title}`} aria-expanded={String(open)} aria-controls={id}><svg aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 5 5-5 5"></path></svg></button>
-                    )}
-                  </DocsNavItem>
-                  {children.length > 0 && <div id={id} class="children" hidden={!open}>{children.map((child) => <DocsNavItem item={child} page={page} up={up} />)}</div>}
-                </>
-              );
-            })}
+            {group.pages.filter((p) => !p.parent).map((p) => <DocsNavItem item={p} pages={group.pages} page={page} up={up} />)}
             {group.links.map((link) => <a href={up + link.href}>{link.title} ↗</a>)}
           </>
         ))}
       </div>
+      <script is:inline>
+        // The list keeps its place from page to page. Here rather than in docs.js, so it is there before the list is first shown.
+        {
+          const KEY = 'typedgraph-docs-nav';
+          const list = document.getElementById('docs-pages');
+          const links = [...list.querySelectorAll('a:not(.section)')]; // the same on every page
+          const placeOf = (link) => (link.offsetParent ? link.offsetTop - list.scrollTop : null);
+          let last = null;
+          try {
+            last = JSON.parse(sessionStorage.getItem(KEY));
+          } catch {
+            /* storage unavailable */
+          }
+          if (last) list.scrollTop = last.top;
+          const current = links.findIndex((link) => link.matches('.current'));
+          const link = links[current];
+          // The sections of the page before are gone and those of this one are new, so the link that was followed decides, not the number of pixels.
+          const before = last?.places[current] ?? null;
+          const height = Math.min(list.clientHeight, innerHeight - list.getBoundingClientRect().top); // at the top of a page the end of the list is below the window
+          if (before !== null && before >= 0 && before < height) list.scrollTop = link.offsetTop - before;
+          // After a link in the text or a search, the page may be out of view in the list.
+          const { scrollTop } = list;
+          if (link.offsetTop < scrollTop) list.scrollTop = link.offsetTop;
+          else if (link.offsetTop + link.offsetHeight > scrollTop + height) list.scrollTop = link.offsetTop + link.offsetHeight - height;
+          addEventListener('pagehide', () => {
+            try {
+              if (list.scrollTop > 0) sessionStorage.setItem(KEY, JSON.stringify({ top: list.scrollTop, places: links.map(placeOf) }));
+              else sessionStorage.removeItem(KEY);
+            } catch {
+              /* storage unavailable */
+            }
+          });
+        }
+      </script>
     </nav>
     <main class="doc">
       {page && page.sections.length > 0 && (

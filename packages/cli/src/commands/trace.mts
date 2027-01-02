@@ -51,6 +51,10 @@ export const trace = command({
       ctx.err(`--${forHtml[0]} needs --html <dir>\n`);
       return EXIT_ERROR;
     }
+    if (flags.get('ref') !== undefined && flags.get('repo-url') === undefined) {
+      ctx.err('--ref needs --repo-url <url>: it names the commit in the links to that repository\n');
+      return EXIT_ERROR;
+    }
     if (html !== undefined && (ctx.json || flags.get('gaps'))) {
       ctx.err(`--html writes the gaps page and trace.json itself; leave out ${ctx.json ? '--json' : '--gaps'}\n`);
       return EXIT_ERROR;
@@ -67,7 +71,7 @@ export const trace = command({
     }
     const specs = project.specIndex();
     if (!specs) {
-      ctx.err(`no spec framework in ${ctx.root}: tg reads openspec/, Spec Kit specs/ (with .specify/), .kiro/specs/, BMAD, .planning/REQUIREMENTS.md and docs/adr/; run tg init to set one up\n`);
+      ctx.err(`no spec framework in ${ctx.root}: tg reads openspec/, Spec Kit specs/ (with .specify/), .kiro/specs/, BMAD, .planning/REQUIREMENTS.md, OpenFlow docs/current/ and docs/adr/; run tg init to set one up\n`);
       return EXIT_ERROR;
     }
     const unknown = args.filter((c) => !specs.hasCapability(c));

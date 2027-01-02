@@ -414,7 +414,7 @@ h2 {
 /* ---- docs ---- */
 .docs {
   display: grid;
-  grid-template-columns: 230px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   gap: 40px;
   padding-top: 36px;
   padding-bottom: 70px;
@@ -514,6 +514,7 @@ h2 {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
   margin-top: 16px;
   padding-bottom: 24px;
 }
@@ -768,8 +769,9 @@ h2 {
 .command-help pre a:hover, .command-help td:first-child code.pointed { background: var(--accent-soft); }
 /* The colors of the command line's help, by the names of its styles (packages/core/src/styling.ts). */
 .cli-command { color: var(--code-name); font-weight: 600; }
+a .cli-command { white-space: nowrap; }
 .cli-flag { color: var(--code-link); font-weight: 600; white-space: nowrap; }
-.cli-enum, .cli-topic { color: var(--code-number); }
+.cli-enum, .cli-topic, .diagnostic-code { color: var(--code-number); }
 .cli-placeholder { color: var(--code-string); font-style: italic; }
 .cli-default { color: var(--code-string); }
 .cli-modifier { color: var(--muted); }

@@ -59,6 +59,10 @@ Every anchor in `site/src/former-docs-anchors.json`, the headings of the former 
 
 On `docs/edges.html` the sidebar marks that page alone and lists its sections; the breadcrumb names its group, and the links lead to the pages before and after it.
 
+## Sidebar keeps its place
+
+After scrolling the sidebar, a followed link is as high as before, although the sections above it are gone. One that is out of view is scrolled into it, and an unscrolled sidebar stores nothing.
+
 ## Edit link
 
 Every topic page and sub-page links to its own Markdown file in GitHub's editor, right above the previous and next links, and that file exists in the repository.
@@ -66,6 +70,8 @@ Every topic page and sub-page links to its own Markdown file in GitHub's editor,
 ## Sub-pages
 
 On `docs/cli/check.html` the sidebar shows the sub-pages of *Commands* and marks that one, and the breadcrumb leads to *Commands*. On `docs/edges.html` they are folded until the button is pressed.
+
+On `docs/cli/topics/theming.html` two levels are unfolded and in the breadcrumb.
 
 ## Old link to a section
 
@@ -165,9 +171,21 @@ Every argument and option in a usage line links to a table row that exists. A cl
 
 With the mouse over `--json` in the usage of `tg check`, only the name in the row of `--json` is marked, and no longer once the mouse leaves.
 
-## Config keys and finding codes
+## Help topics as pages
 
-*Config file* and *Finding codes* on *Commands* hold the introduction and every row that `tg help config-file` and `tg help diagnostics` print, and the same example file.
+*Configuration*, *Finding codes* and *Theming* hold the introduction and every row that `tg help config-file`, `tg help diagnostics` and `tg help themes` print, and the same example file. The sections of a topic are the sections of its page.
+
+## Links to help topics
+
+Each `tg help <topic>` that the help of a command names, and each such topic in the list of `tg help`, links to the page of that topic if it has one.
+
+## Exit codes on Commands
+
+*Exit codes* on *Commands* lists each exit code of `tg` with its name and meaning, unfolded. A `tg-exit-codes` block with another code makes the build fail.
+
+## Commands in tables
+
+Each command in the table on *Commands* is marked as a command, and a command among other text in a table, as on *Agent writes*, is not. The style sheet has a color for commands and for finding codes.
 
 ## Every command documented
 

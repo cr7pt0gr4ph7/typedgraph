@@ -1,13 +1,13 @@
 import { schemaGraph, buildLatGraph, canonicalType, canonicalView, checkDocuments, edgeSemantics, isKnownType, isPlain, ELEMENT_LABEL, readSchemaNote, schemaSetFromNotes, isSchemaNote, noOntologyMessage, subtypesOf, withSupertypes, type EdgeTypeSchema, type ElementSchema, type Graph, type GraphNode, type PropertySchema, type SchemaSet, type SectionSchema, TypeSchema, st, styledMessage, type StyledPart, type StyledText } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, type Ctx, toJson, jsonFlag, PLAIN_FLAG } from '../cli.mjs';
-import { usageText } from '../cli/help.mjs';
 import { parseYaml } from '@typedgraph/node-vault';
 import { ONTOLOGY_GROUP } from '../cli/groups.mjs';
 import { NoLatDir, Project } from '../project.mjs';
 import { exportCommand, importCommand, readSchemaNotes } from './schema.mjs';
 import { runQuery, schemaGraphForRole } from './graph.mjs';
 import { CONFIG_FILE, resolveSchemaFolder, SCHEMA_FOLDER_FLAG } from '../config.mjs';
-import { codeFilter, IGNORE_FLAG, IGNORE_MISSING_ONTOLOGY_FLAG, ONLY_FLAG } from '../finding-flags.mjs';
+import { ONTOLOGY_DIAGNOSTICS } from '../diagnostics.mjs';
+import { codeFilter, hiddenOntologyWarning, IGNORE_FLAG, IGNORE_MISSING_ONTOLOGY_FLAG, ONLY_FLAG } from '../finding-flags.mjs';
 import { MISSING_ONTOLOGY } from '../schema-folder.mjs';
 import { TypedMap } from '../cli/args.mjs';
 import { roleFindings, type RoleFindingKind, type RoleLens } from '../roles.mjs';
@@ -392,7 +392,7 @@ function where(graph: Graph, sourceId: string, line: number): { file: string; li
 }
 
 /** A note outside the docs folder: its id is its file. */
-const isNote = (n: GraphNode) => !n.stub && n.props.path === n.id && /\.(md|adoc)$/i.test(n.id);
+const isNote = (n: GraphNode) => !n.stub && n.props.path === n.id && /\.(mdx?|adoc)$/i.test(n.id);
 
 /** Typed edges in docs, notes and code that the ontology does not allow. */
 // @tg: implements:: [[openspec:tg-cli#Ontology check]]
@@ -433,7 +433,7 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
     if (STRUCTURAL.has(e.type)) continue;
     // Edges of a note count lines from 0, those of docs sections and code from 1.
     const source = graph.node(e.source);
-    const at = where(graph, e.source, source && isNote(source) ? e.line + 1 : e.line);
+    const at = where(graph, e.source, source && isNote(source) && !e.code ? e.line + 1 : e.line);
     const push = (kind: OntologyFinding['kind'], m: StyledText) => out.push({ kind, ...at, edge: e.type, ...styledMessage(m) });
     const types = (names: string[], separator?: string) => st.join(names.map(st.type), separator);
     if (!declared.has(e.type)) {
@@ -447,7 +447,9 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
     if (!et) continue;
     // A node of a subtype is a node of each of its supertypes, so `from: LegalEntity` accepts a Person.
     const [starts, ends] = canonical.reversed ? [et.to, et.from] : [et.from, et.to];
-    const from = writtenTypesOf(graph, graph.node(e.source));
+    // An edge line of a note is no code, also when the page holds annotations.
+    const written = writtenTypesOf(graph, source);
+    const from = source && isNote(source) && !e.code ? written.filter((t) => t !== 'CodeFile') : written;
     // A session anchor not cached here ends at a `SessionRef` placeholder, which stands for the Session or Episode it names.
     const writtenTo = writtenTypesOf(graph, graph.node(e.target));
     const to = writtenTo.includes('SessionRef') ? [/#e\d+|#t\d+/.test(e.target) ? 'Episode' : 'Session'] : writtenTo;
@@ -471,10 +473,10 @@ export function checkOntology(graph: Graph, set: SchemaSet): OntologyFinding[] {
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message));
 }
 
-// @tg: implements:: [[openspec:tg-cli#Ontology check]] {reviewed: "fp:b468defc9656"}
-// @tg: implements:: [[openspec:document-elements#Document shape validation]] {reviewed: "fp:b468defc9656"}
+// @tg: implements:: [[openspec:tg-cli#Ontology check]] {reviewed: "fp:07bf7604b3bf"}
+// @tg: implements:: [[openspec:document-elements#Document shape validation]] {reviewed: "fp:07bf7604b3bf"}
 function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded, flags: TypedMap<{ 'schema-folder'?: string; only?: string[]; ignore?: string[] }>): number {
-  const filter = codeFilter(flags.get('only'), flags.get('ignore'));
+  const filter = codeFilter(flags.get('only'), flags.get('ignore'), ONTOLOGY_DIAGNOSTICS);
   let project: Project;
   try {
     project = new Project(ctx.root, { schemaFolder: folder });
@@ -497,10 +499,8 @@ function runCheck(ctx: Ctx, { set, folder, hasSchemaNotes, noOntology }: Loaded,
     ...[...checkOntology(graph, set), ...documents].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.message.localeCompare(b.message)),
   ].filter((f) => filter.keeps(f.kind));
   // Hidden by --only alone, a missing ontology still gets a word on stderr; --ignore missing-ontology silences it.
-  if (!hasSchemaNotes && filter.only && !filter.only.has(MISSING_ONTOLOGY) && !filter.ignore.has(MISSING_ONTOLOGY)) {
-    const only = [...filter.only, MISSING_ONTOLOGY].join(',');
-    ctx.err(`${fmt.warning('warning')} ${noOntology} --only hides the ${MISSING_ONTOLOGY} finding: report it with --only ${only}, or pass --ignore ${MISSING_ONTOLOGY} to skip it without this warning.\n`);
-  }
+  const hidden = hasSchemaNotes ? null : hiddenOntologyWarning(filter, noOntology ?? '', fmt);
+  if (hidden) ctx.err(hidden);
   if (ctx.json) {
     ctx.out(`${toJson({ folder, findings }, ctx.jsonFormat)}\n`);
   } else if (findings.length) {
@@ -535,14 +535,7 @@ export const ontology = command({
         [EXIT_ERROR]: 'usage error, the schema folder cannot be loaded or no ontology declared',
       },
       supportsRole: true,
-      run(ctx, args, flags) {
-        // Words that name no sub-command end up here.
-        if (args.length) {
-          ctx.err(`usage: ${usageText(ontology)}\n`);
-          return EXIT_ERROR;
-        }
-        return withOntology(runList)(ctx, args, flags);
-      },
+      run: withOntology(runList),
     }),
     check: command({
       name: 'check',
@@ -574,10 +567,6 @@ export const ontology = command({
       supportsRole: true,
       run(ctx, args, flags) {
         const query = args.join(' ').trim();
-        if (!query) {
-          ctx.err(`usage: ${usageText(ontology.subCommands!.cypher!, ['ontology', 'cypher'])}\n`);
-          return EXIT_ERROR;
-        }
         return withOntology(runCypher(query))(ctx, args, flags);
       },
     }),

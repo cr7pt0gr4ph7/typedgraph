@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { DEFAULT_SCHEMA_FOLDER, isSpecTarget, LatIndex, parseMarkdown, readSchemaNote, schemaSetFromNotes, splitFrontmatter, type EdgeTypeSchema, type SchemaSet, type Section, type SpecIndex } from '@typedgraph/core';
 import { parse as parseYaml } from 'yaml';
 import { command, EXIT_ERROR, EXIT_OK, register, SETUP_GROUP, type Ctx, toJson, jsonFlag } from '../cli.mjs';
 import { unifiedDiff } from '../diff.mjs';
 import { NoLatDir, Project } from '../project.mjs';
-import { existingDocsDir, type DocsDir } from '../root.mjs';
+import { existingDocsDir, targetFolder, type DocsDir } from '../root.mjs';
 import { AGENTS, detectAgents } from './agents.mjs';
 import { forTemplates, TEMPLATES } from './gen.mjs';
 import { planInit, type Change } from './init.mjs';
@@ -492,7 +492,7 @@ export const migrate = command({
     [EXIT_ERROR]: 'usage error, no docs folder, uncommitted changes, or symlinks that lead outside the project',
   },
   run(ctx: Ctx, args, flags) {
-    const root = resolve(ctx.cwd, args[0] ?? '.');
+    const root = targetFolder(ctx, args[0]);
     if (!existingDocsDir(root)) {
       ctx.err(`${root} has no lat.md/ or tg.md/ docs folder; nothing to migrate. Run tg init to start one.\n`);
       return EXIT_ERROR;
@@ -537,6 +537,7 @@ export const migrate = command({
     if (ctx.json) {
       ctx.out(`${toJson({ root, write, files: plan.changes.map((c) => ({ path: c.path, created: c.before === null })), typed: plan.typed, edges: plan.edges, upgraded: plan.upgraded, unresolved: plan.unresolved, notes: plan.notes }, ctx.jsonFormat)}\n`);
     } else if (!plan.changes.length) {
+      for (const n of plan.notes) ctx.out(`Note: ${n}\n`);
       ctx.out(`Nothing to migrate.${plan.unresolved.length ? ` ${plan.unresolved.length} link${plan.unresolved.length === 1 ? '' : 's'} left plain; see tg migrate --dry-run --json or the tg-migrate skill.` : ''}\n`);
     } else {
       const { fmt } = ctx;

@@ -2,9 +2,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { satteri } from '@astrojs/markdown-satteri';
 import { parse } from 'yaml';
-import { helpHtml } from './.generated/cli-help.mjs'; // made by build.mjs
+import { exitCodesHtml, helpHtml } from './.generated/cli-help.mjs'; // made by build.mjs
 import { inlineCode, shikiConfig } from './highlight.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -50,17 +51,20 @@ const pageLinks = () => {
   };
 };
 
-/** A ```` ```tg-help ```` block names a command, and the page shows its help there: usage and summary in place of the block, the tables after the text that follows it. */
+/** A ```` ```tg-help ```` block names a command, and the page shows its help there: usage and summary in place of the block, the tables after the text that follows it. A ```` ```tg-exit-codes ```` block lists what the codes mean in general. */
 const commandHelp = {
   name: 'command-help',
   code(node, ctx) {
+    if (node.lang === 'tg-exit-codes') return { raw: exitCodesHtml(node.value) };
     if (node.lang !== 'tg-help') return;
-    const { intro, tables } = helpHtml(node.value);
+    const from = posix.dirname(fileURLToPath(ctx.fileURL).split(`/${GUIDE}`)[1]);
+    const withLinks = (html) => html.replace(/href="docs:([^"]+)"/g, (_, page) => `href="${posix.relative(from, page)}.html"`);
+    const { intro, tables } = Object.fromEntries(Object.entries(helpHtml(node.value)).map(([part, html]) => [part, withLinks(html)]));
     const { children } = ctx.parent(node);
-    const from = ctx.indexOf(node);
-    const heading = children.findIndex((child, i) => i > from && child.type === 'heading');
+    const at = ctx.indexOf(node);
+    const heading = children.findIndex((child, i) => i > at && child.type === 'heading');
     const last = children[(heading < 0 ? children.length : heading) - 1];
-    if (last === children[from]) return { raw: `${intro}\n\n${tables}` };
+    if (last === children[at]) return { raw: `${intro}\n\n${tables}` };
     ctx.insertAfter(last, { raw: tables });
     return { raw: intro };
   },
@@ -90,6 +94,18 @@ const standfirstAndNote = () => ({
     }
   },
 });
+
+/** In a table cell with nothing but links to commands, such as `tg check`, they look like the command does in its help. */
+const commandLinks = {
+  name: 'command-links',
+  element: {
+    filter: ['td'],
+    visit(node, ctx) {
+      if (!/^tg(?: [a-z-]+)+(?:, tg(?: [a-z-]+)+)*$/.test(ctx.textContent(node))) return;
+      for (const link of node.children) if (link.tagName === 'a' && link.children[0]?.tagName === 'code') ctx.setProperty(link.children[0], 'className', ['cli-command']);
+    },
+  },
+};
 
 const element = (tagName, className, children, properties = {}) => ({ type: 'element', tagName, properties: { ...(className && { className }), ...properties }, children });
 const isHeading = (node, tagName) => node.type === 'element' && node.tagName === tagName;
@@ -191,7 +207,7 @@ export const markdown = {
   shikiConfig,
   processor: satteri({
     mdastPlugins: [pageLinks, commandHelp],
-    hastPlugins: [standfirstAndNote, emptyTableHeads, cheatSheet],
+    hastPlugins: [standfirstAndNote, emptyTableHeads, commandLinks, cheatSheet],
     // `{#anchor .class}` after a heading. Not `attributes`, which would also read braces after code and emphasis in ordinary text.
     features: { smartPunctuation: false, headingAttributes: true },
   }),

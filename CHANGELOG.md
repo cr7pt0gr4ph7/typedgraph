@@ -2,10 +2,22 @@
 
 All notable changes to the Typed Graph plugin, the `tg` CLI, the core library and the sidecar. The VS Code extension keeps its own [changelog](packages/vscode/CHANGELOG.md).
 
-## Unreleased
+## 0.48.0 — 2027-01-02
+
+You can now query your ontology as a graph and hide typed edges in Markdown comments, and checks are much faster on projects with many spec links. Most of this release is by [@cr7pt0gr4ph7](https://github.com/cr7pt0gr4ph7) (Lukas Waslowski).
 
 ### Added
 
+- **`@typedgraph/explorer`**, a web page for exploring OpenSpec requirements. Run `npx @typedgraph/explorer` in a project with a `lat.md/` or `tg.md/` folder and open the link it prints.
+  - Each requirement shows its scenarios with their tests, the code that implements it and the design docs that explain it, with the source beside it. Each capability has a page with its purpose and requirements. Docs sections show the same links from their side.
+  - An overview with the gaps by capability and the pending changes, search from every page with `/`, and a switch from each page to its Markdown file.
+  - Resting on a link shows what it leads to. Search takes a kind first, such as `function: login` or `design: token`, and the bar of the overview lists the requirements behind each figure.
+  - Search also looks into the text of requirements and documents. `--full-text-search off`, or `fullTextSearch` in `.tg/explorer.json`, limits it to names. A static site searches names only.
+  - A line below the results opens a help on the search operators. Click one to use it, or start with `?` to search the help.
+  - Pages follow the files as they change. The explorer only reads, and listens on this machine only unless `--host` is given.
+  - `build` writes the pages as a static site that works on GitHub Pages and other hosts, in any folder, and `preview` serves it to look at it first. `dev` is the live server and runs when no command is given. `.tg/explorer.json` holds a project's options, such as the output folder.
+  - `--include-code`, `--include-tests` and `--include-design`, or `includeCode`, `includeTests` and `includeDesign` in `.tg/explorer.json`, set what the pages and a static site show of the code, the tests and the design docs: `full`, `stats` (only counts) or `off`.
+  - The command's output is colored like that of `astro dev`; `NO_COLOR` and `FORCE_COLOR` work as in `tg`.
 - **The ontology as a graph.** Every type, edge type, property, element, section and edge rule a schema note declares is now a node, typed by the new `schema` ontology in `ontologies/schema/` (`tgs:SchemaType`, `tgs:SchemaEdgeType`, `tgs:SchemaProperty`, ... with edges such as `tgs:subtype_of`, `tgs:has_property`, `tgs:allows_edge`, `tgs:edge_from`, `tgs:edge_to` and `tgs:inverse_of`). Each type and edge type points with `tgs:declared_by` (`rdfs:isDefinedBy`) at the `tgs:SchemaFile` that declares it.
   - The names start with `tgs:`, so your ontology can have its own `subtype_of` or `has_property`. Cypher writes them in backticks: `` MATCH (t:`tgs:SchemaType`)-[:`tgs:has_property`]->(p) RETURN t.name, p.name ``. The TGS 0.8 draft reserves `tgs:` names, and declaring one is not reported as `invalid-name`.
   - `tg ontology cypher '<query>'` queries the ontology alone; `tg cypher --ontology` joins it to docs and code with a `tgs:instance_of` edge from each typed node to its type (`inferred: true` for supertypes).
@@ -15,10 +27,18 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
   - VS Code: the graph panel has an Ontology scope and the command "Typed Graph: Open Ontology Graph".
 - **Built-in ontology.** `ontologies/builtin/Types/builtin-types.md` declares `Section`, `CodeFile`, `CodeSymbol` and `Element` with the properties tg sets on them (required where tg always sets them), and the derived `contains` and `references` edge types. Copy it into `Types/` to see them in `tg ontology`, export them to SHACL or check notes typed with them by hand. Session nodes and edges such as `links_to` are not described. It is not part of the ontology gallery.
 - **Edges in comments.** `<!-- @tg: motivated_by:: [[constraints#Session limit]] -->` in Markdown is an edge that readers of the page do not see. It works for every edge type, starts where a visible edge line in its place would, and `tg check` follows its link. `tg unlink` removes it with its comment.
+- **`code` setting.** A list in `.tg/config.json` of the files scanned for `@lat:` and `@tg:` annotations, such as `["src", "!src/generated"]`. Without it every file is scanned as before.
+- **`exclude` and `useGitignore`.** `code` and `notes` can be an object, such as `{ "include": ["src"], "exclude": [], "useGitignore": false }`. `exclude` replaces what is left out by default, so `[]` also reads Markdown and `lat.md/` as code. A plain list is the same as only `include`.
+- **Braces in `notes`.** An entry may name a file, a folder or a glob of either, with groups such as `guide/**/*.{adoc,md}`.
+- **MDX notes.** `.mdx` files are read like `.md` notes: properties, sections, links and typed edges. `import` and `export` blocks, JSX tags and `{expressions}` are left out; Markdown between tags is read. Name them in `notes` with an entry that ends in `.mdx`, such as `docs/**/*.{md,mdx}`.
+- **Edge properties in MDX.** Write them with escaped braces, `- rel:: [[X]] \{since: "2.3"\}`, because MDX reads `{…}` as JavaScript. `tg check` warns about unescaped ones.
+- **Links to MDX pages.** A link without an extension, or one that ends in `.md`, finds the `.mdx` page.
+- **Code edges from parts of an MDX page.** `{/* @tg: implements:: [[X]] */}` above or inside a section, a component with an `id` or an `export` belongs to that part. Annotated pages and parts are nodes in `tg cypher`, `[[docs/login.mdx#^form]]` links to one, and `tg link` and `tg unlink` write these comments. The code layers of Obsidian and VS Code show them too.
 
 ### Changed
 
 - **The GitHub Action finishes sooner.** After `tg check`, it runs `tg validate`, `tg drift` and both `tg review` reports at the same time, and no longer waits for code scanning to process its uploads.
+- **Nested dot files and folders.** `notes` and `code` leave them out by default, as those at the top level were and as `lat check` does. To read them, give the setting an `exclude` of its own, which replaces the defaults.
 
 ### Fixed
 
@@ -27,6 +47,8 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 - **Code below a nested template string is found again.** After some template strings inside another one, or an escaped backtick, `tg` missed the declarations further down a TypeScript or JavaScript file. `@tg:` and `@lat:` comments there attached to the whole file, so `tg impact` and `tg review` reported false "Lost coverage" and `tg drift` compared the wrong fingerprint.
 - **`Element` is a built-in type.** Like `Section`, `CodeFile` and `CodeSymbol`, the `Element` label tg gives element nodes no longer raises `unknown-type` when an ontology names it without declaring it.
 - **Edges shown in code blocks.** An edge line or `@tg:` comment in a fenced block that is itself shown inside a longer fence (four backticks around three) is no longer read as an edge, and the edges after such a block are no longer skipped.
+- **Heading right below an HTML comment.** It was dropped without a blank line between them.
+- **Class of an annotated method.** With only the method annotated, the graph lacked the `contains` edge from its class.
 
 ## 0.47.0 — 2026-12-26
 

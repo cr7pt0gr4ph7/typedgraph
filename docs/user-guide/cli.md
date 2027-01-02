@@ -6,7 +6,29 @@ icon: square-terminal
 
 *Check, search and query a project's docs from the command line with `tg`.*
 
-`tg` works on a `lat.md/` folder, the same format as [lat.md](../../articles/tg-and-lat-md-compared.md). Sections can carry typed edges as well as plain links: a line `- motivated_by:: [[constraints#GDPR]] {since: 2}` after a section's leading paragraph is a named edge with properties in `tg cypher`, and an ordinary wiki link for lat.md. Install with `npm install -g @typedgraph/cli`. It finds the project by walking up to the nearest `lat.md/`, `tg.md/` or `.tg/` folder; `--dir` overrides. Exit codes: 0 ok, 1 findings or nothing found, 2 usage or internal error. `--json` prints machine-readable output on read commands.
+`tg` reads and checks the docs in a project's `lat.md/` folder, in the same format as [lat.md](../../articles/tg-and-lat-md-compared.md). Install it with npm:
+
+```bash
+npm install -g @typedgraph/cli
+```
+
+Besides plain links, a section can have typed edges. They are list items after its first paragraph:
+
+```markdown title="lat.md/decisions.md"
+## Short-lived access tokens
+
+Access tokens expire after 15 minutes.
+
+- motivated_by:: [[constraints#GDPR]] {since: 2}
+```
+
+In `tg cypher` this is an edge with a name and properties. For lat.md it stays an ordinary wiki link.
+
+`tg` finds the project by itself, from any folder inside it: it goes up to the nearest folder with a `lat.md/`, a `tg.md/` or a `.tg/` in it. Use `--dir` to name another one.
+
+Commands that read the graph print JSON for scripts with `--json`.
+
+## Available commands
 
 | Commands | What they do |
 | --- | --- |
@@ -18,6 +40,7 @@ icon: square-terminal
 | [`tg record`](cli/edit.md#tg-record), [`tg link`](cli/edit.md#tg-link), [`tg unlink`](cli/edit.md#tg-unlink), [`tg dashboard`](cli/edit.md#tg-dashboard), [`tg sync`](cli/edit.md#tg-sync) | Add sections, edges and dashboards. See [Agent writes](writes.md). |
 | [`tg mcp`](cli/agents.md#tg-mcp), [`tg hook`](cli/agents.md#tg-hook), [`tg role`](cli/agents.md#tg-role), [`tg sessions`](cli/agents.md#tg-sessions), [`tg harvest`](cli/agents.md#tg-harvest) | Connect agents and search their past sessions. See [Agents and hooks](agents.md) and [Roles](roles.md). |
 | [`tg init`](cli/setup.md#tg-init), [`tg upgrade`](cli/setup.md#tg-upgrade), [`tg migrate`](cli/setup.md#tg-migrate), [`tg export`](cli/setup.md#tg-export), [`tg import`](cli/setup.md#tg-import), [`tg completion`](cli/setup.md#tg-completion), [`tg gen`](cli/setup.md#tg-gen) | Set a project up, and move data in and out. See [Agents and hooks](agents.md) and [Export and import](export.md). |
+| [`tg help`](cli/help.md#tg-help) | Show the options of a command, or a help topic. See [Additional topics](cli/topics.md). |
 
 ## Global options
 
@@ -27,39 +50,27 @@ Every command takes these, before or after its name.
 tg
 ```
 
-## tg help
+## Exit codes
 
-```tg-help
-tg help
+Scripts and CI can tell from the exit code how a command ended. The help of each command says what its codes mean.
+
+```tg-exit-codes
+0 success
+1 the command has findings, or found nothing
+2 wrong usage, or an internal error
 ```
 
 ## The ontology folder {#schema-folder}
 
-The commands `cypher`, `gen`, `init`, `migrate`, `ontology`, `sync`, `upgrade` and `validate` take `--schema-folder dir`. Without it tg reads `schemaFolder` from the committed `.tg/config.json` (`{"schemaFolder": "Ontology"}`), else `Types/`. `tg init --schema-folder Ontology` writes the ontology notes there and records the folder in the config, so later commands, the plugin's *Sync settings with .tg/config.json* setting and the VS Code extension (unless `typegraph.schemaFolder` overrides it) follow it.
+The ontology is in `Types/` unless you choose another folder. To set a project up with a folder of your own, run:
 
-## Config file
-
-```tg-help
-tg help config-file
+```bash
+tg init --schema-folder Ontology
 ```
 
-```json title=".tg/config.json"
-{
-  "schemaFolder": "Ontology",
-  "notes": ["manuscript", "!manuscript/drafts"],
-  "sync": { "inverseEdges": { "placement": "end" } },
-  "roles": {
-    "reviewer": { "purpose": "Review designs", "select": ["MATCH (d:Decision) RETURN d"] }
-  }
-}
-```
+This writes the ontology notes there and records the folder as `schemaFolder` in the committed [`.tg/config.json`](cli/topics/configuration.md). Later commands use it, and so do:
 
-See [Roles](roles.md) for the `roles` key. In a terminal, `tg help config-file` prints this.
+- the Obsidian plugin, with its setting *Sync settings with .tg/config.json*
+- the VS Code extension, unless its setting `typegraph.schemaFolder` names another folder
 
-## Finding codes
-
-```tg-help
-tg help diagnostics
-```
-
-In a terminal, `tg help diagnostics` prints this.
+To use another folder just once, give `--schema-folder` to `cypher`, `gen`, `init`, `migrate`, `ontology`, `sync`, `upgrade` or `validate`.

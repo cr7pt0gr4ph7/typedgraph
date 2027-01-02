@@ -137,7 +137,7 @@ describe('tg help config-file', () => {
       expect(out).toContain('.tg/config.json');
       const keys = out.split('Keys:\n')[1]!.split('\n\n')[0]!.split('\n').filter((l) => /^ {3}\S/.test(l)).map((l) => l.trim().split(/\s+/)[0]);
       expect(keys).toEqual(Object.keys(CONFIG_KEYS));
-      expect(keys).toEqual(['notes', 'schemaFolder', 'templatesFolder', 'parser', 'sync', 'sessions', 'harvest', 'roles']);
+      expect(keys).toEqual(['notes', 'code', 'schemaFolder', 'templatesFolder', 'parser', 'sync', 'sessions', 'harvest', 'roles']);
       expect(out).toContain('(default: Types)');
       const example = JSON.parse(out.split('Example:\n')[1]!) as Record<string, unknown>;
       expect(example.schemaFolder).toBe('Ontology');
