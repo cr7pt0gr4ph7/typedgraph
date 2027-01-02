@@ -8,6 +8,12 @@ import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
 import { useTestTheme } from './support/test-theme.js';
 
+// Standard input is file descriptor 0; here it is always empty.
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return { ...fs, readFileSync: (...args: Parameters<typeof fs.readFileSync>) => (args[0] === 0 ? '' : fs.readFileSync(...args)) };
+});
+
 const FIXTURES = join(import.meta.dirname, 'fixtures');
 const SEEDED = join(FIXTURES, 'seeded');
 const UPSTREAM = join(FIXTURES, 'upstream-lat-md');
@@ -118,6 +124,18 @@ it('expand names a ref it cannot locate and asks for a correction', async () => 
   expect(bad.code).toBe(1);
   expect(bad.out).toContain('[[zzz]]');
   expect(bad.out).toContain('Ask the user to correct the reference.');
+});
+
+// @lat: [[tests/tg-check#Refs and expand#Expand without text]]
+// @tg: verifies:: [[openspec:tg-check#Refs and expand#No text given]] {level: integration}
+it('expand without text is a usage error that names --stdin, and empty text is fine', async () => {
+  for (const args of [[], ['--json']]) {
+    const r = await tg(SEEDED, 'expand', ...args);
+    expect(r).toMatchObject({ code: 2, out: '' });
+    expect(r.err).toMatch(/^no text to expand; .*--stdin.*\nusage: tg expand /);
+  }
+  expect(await tg(SEEDED, 'expand', '')).toEqual({ code: 0, out: '', err: '' });
+  expect(await tg(SEEDED, 'expand', '--stdin')).toEqual({ code: 0, out: '', err: '' });
 });
 
 // @tg: verifies:: [[tests/cli-core#Output and exit codes#No match]] {since: "2026-10-08", level: unit}
