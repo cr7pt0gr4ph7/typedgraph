@@ -19,8 +19,11 @@ const USAGE = `Usage: node prs.mjs <command>
   create --all [--write]   open the pull requests of all entries that are not submitted
   update <name> [--write]  set title and description of the open pull request
   update --all [--write]   set title and description of all open pull requests that differ from their entry
-  sync <name> [--write]    create the pull request, or update it when it is open
-  sync --all [--write]     create --all, then update --all
+  sync <name> [--write]    create the pull request, update it when it is open, or remove the entry when it is merged
+  sync --all [--write]     prune, then create --all, then update --all
+    --no-prune             keep the entries of merged pull requests
+    --no-create            open no pull requests
+    --no-update            leave open pull requests as they are
   prune [--write]          remove the entries of merged pull requests
 
 Without --write a command only shows what it would do.`;
@@ -287,6 +290,23 @@ function updateAll(write, before) {
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }
 
+// ---- prune -------------------------------------------------------------------------
+
+/** Removes those of these entries whose pull request is merged, or shows them. False when there are none. */
+function removeMerged(list, write) {
+  const merged = list.map((e) => ({ e, p: find(e) })).filter(({ p }) => p?.state === 'MERGED');
+  if (!merged.length) return false;
+  for (const { e, p } of merged) {
+    if (write) say(NOTICE, `Removed ${e.name}, merged as ${p.url}`);
+    else say(PLAN, `Would remove ${e.name}, merged as ${p.url}`);
+    const now = tip(e.head);
+    if (now && now !== p.headRefOid) say(NOTICE, `  ${e.head} has moved since: check it for commits that are not upstream`);
+    if (write) rmSync(join(DIR, `${e.name}.md`));
+  }
+  if (write) publish(`Remove merged: ${merged.map(({ e }) => e.name).join(', ')}`);
+  return true;
+}
+
 // ---- commands -----------------------------------------------------------------------
 
 const commands = {
@@ -348,25 +368,27 @@ const commands = {
     else if (!write) say(MINOR, 'Run again with --write to replace what is upstream.');
   },
 
-  sync(entry, write) {
-    if (!entry) return updateAll(write, createAll(write));
-    if (write) { prepare(); entry = parse(entry.name); }
+  sync(entry, write, skip) {
+    if (write) prepare();
+    if (!entry) {
+      const removed = !skip.prune && removeMerged(entries(), write);
+      if (skip.create && skip.update) return removed || say(MINOR, 'No merged pull requests to remove.');
+      if (removed) console.log();
+      if (skip.update) return commands.create(undefined, write);
+      return updateAll(write, skip.create ? undefined : createAll(write));
+    }
+    entry = parse(entry.name);
+    const p = find(entry);
+    if (p?.state === 'MERGED' && !skip.prune) return removeMerged([entry], write);
+    if (!p && skip.create) return say(MINOR, `${entry.name} has no pull request`);
+    if (p?.state === 'OPEN' && skip.update) return say(MINOR, `${entry.name} is open: ${p.url}`);
     // create refuses a closed or merged one.
-    commands[find(entry)?.state === 'OPEN' ? 'update' : 'create'](entry, write);
+    commands[p?.state === 'OPEN' ? 'update' : 'create'](entry, write);
   },
 
   prune(_, write) {
     if (write) prepare();
-    const merged = entries().map((e) => ({ e, p: find(e) })).filter(({ p }) => p?.state === 'MERGED');
-    if (!merged.length) return say(MINOR, 'No merged pull requests to remove.');
-    for (const { e, p } of merged) {
-      if (write) say(NOTICE, `Removed ${e.name}, merged as ${p.url}`);
-      else say(PLAN, `Would remove ${e.name}, merged as ${p.url}`);
-      const now = tip(e.head);
-      if (now && now !== p.headRefOid) say(NOTICE, `  ${e.head} has moved since: check it for commits that are not upstream`);
-      if (write) rmSync(join(DIR, `${e.name}.md`));
-    }
-    if (write) publish(`Remove merged: ${merged.map(({ e }) => e.name).join(', ')}`);
+    if (!removeMerged(entries(), write)) say(MINOR, 'No merged pull requests to remove.');
   },
 };
 
@@ -374,12 +396,16 @@ const args = process.argv.slice(2);
 const write = args.includes('--write');
 const NAMED = ['create', 'update', 'sync'];
 const all = NAMED.includes(args[0]) && args.includes('--all');
-const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all'));
+const SKIP = ['--no-prune', '--no-create', '--no-update'];
+const skipped = args[0] === 'sync' ? args.filter((a) => SKIP.includes(a)) : [];
+const skip = { prune: skipped.includes('--no-prune'), create: skipped.includes('--no-create'), update: skipped.includes('--no-update') };
+const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all') && !skipped.includes(a));
 const named = NAMED.includes(command) && !all;
 try {
   if (!Object.hasOwn(commands, command ?? '') || rest.length || named !== Boolean(name) || name?.startsWith('-')) fail(USAGE);
+  if (skip.prune && skip.create && skip.update) fail(`${SKIP.join(', ')} together leave nothing to do`);
   const entry = named ? entries().find((e) => e.name === name) ?? fail(`no entry prs/${name}.md`) : undefined;
-  commands[command](entry, write);
+  commands[command](entry, write, skip);
 } catch (e) {
   if (!(e instanceof Failure)) throw e;
   if (e.message === USAGE) console.error(USAGE);

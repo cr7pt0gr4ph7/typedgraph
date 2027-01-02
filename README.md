@@ -29,7 +29,7 @@ Then, in that folder:
 4. `node prs.mjs create --all` lists every entry that is not submitted. With `--write` it opens them all, each after the one it is based on, also **only when the user asked for it**. One that fails does not stop the others.
 5. `node prs.mjs update <name>` shows, as a diff, what would change in the title and description of an open pull request: `-` lines are upstream now, `+` lines come from the entry. `--write` overwrites the title and description upstream, so first move edits made there into the entry.
 6. `node prs.mjs update --all` shows that diff for every open pull request that differs from its entry. With `--write` it updates them all, **only when the user asked for it**. One that fails does not stop the others.
-7. `node prs.mjs sync <name>` creates the pull request, or updates it when it is open already. `node prs.mjs sync --all` does `create --all` and then `update --all`. Use `--write` **only when the user asked for it**.
+7. `node prs.mjs sync <name>` creates the pull request, updates it when it is open already, or removes the entry when it is merged. `node prs.mjs sync --all` does `prune`, `create --all` and then `update --all`. `--no-prune`, `--no-create` and `--no-update` leave out a step. Use `--write` **only when the user asked for it**.
 
 Without `--write` nothing changes, upstream or here. With it, `create`, `sync` and `prune` also commit and push this branch, so the worktree must be clean.
 

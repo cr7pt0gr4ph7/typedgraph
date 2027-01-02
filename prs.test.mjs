@@ -229,6 +229,39 @@ test('sync --all creates what is missing, then updates what differs', () => {
   assert.match(q2.run('sync', '--all', '--write').out, /^No new entries to submit\.\n\nUpdated \S+\/100 \(1: .*\)\n\nUpdated 1 pull request\.\n$/);
 });
 
+test('sync prunes first, and --no-prune, --no-create and --no-update leave out a step', () => {
+  const files = { new: entry('a'), open: entry('b'), merged: entry('c') };
+  const make = () => setup(files, [{ number: 1, state: 'OPEN', headRefName: 'b', body: 'Old text.' }, { number: 2, state: 'MERGED', headRefName: 'c' }], ['a', 'b', 'c']);
+  const did = (q, out) => [!existsSync(q.entry('merged')) && /^Removed merged, /m.test(out), q.upstream().length === 3, q.upstream()[0].body !== 'Old text.'];
+  for (const [flags, expected] of [
+    [[], [true, true, true]],
+    [['--no-prune'], [false, true, true]],
+    [['--no-create'], [true, false, true]],
+    [['--no-update'], [true, true, false]],
+    [['--no-create', '--no-update'], [true, false, false]],
+  ]) {
+    const q = make();
+    const dry = q.run('sync', '--all', ...flags);
+    assert.equal(dry.code, 0, dry.out);
+    assert.deepEqual([/^Would remove merged/m, /^Would open new/m, /^Would update /m].map((r) => r.test(dry.out)), expected);
+    assert.deepEqual(did(q, dry.out), [false, false, false]);
+    const r = q.run('sync', '--all', '--write', ...flags);
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(did(q, r.out), expected);
+    assert.equal(q.pushed().includes('prs/merged.md'), !expected[0]);
+    assert.equal(q.git('status', '--porcelain'), '');
+  }
+  const q = make();
+  assert.match(q.run('sync', '--all', '--no-prune', '--no-create', '--no-update').out, /nothing to do/);
+  assert.match(q.run('update', '--all', '--no-prune').out, /^Usage/);
+  assert.match(q.run('sync', 'new', '--write', '--no-create').out, /^new has no pull request\n$/);
+  assert.match(q.run('sync', 'open', '--write', '--no-update').out, /^open is open: \S+\/1\n$/);
+  assert.match(q.run('sync', 'merged', '--write', '--no-prune').out, /merged is merged already/);
+  assert.deepEqual(did(q, ''), [false, false, false]);
+  assert.match(q.run('sync', 'merged', '--write').out, /^Removed merged, /);
+  assert.deepEqual(q.pushed(), ['prs/new.md', 'prs/open.md']);
+});
+
 test('--all ends with a summary of what was done', () => {
   const open = (number, headRefName) => ({ number, state: 'OPEN', headRefName, body: 'Old text.' });
   const end = (q, ...args) => /(?:^|\n)(\n(?:Created \d|Updated \d|\d+ pull).*)\n/.exec(q.run(...args).out)?.[1];
@@ -258,7 +291,7 @@ test('each kind of line has its color when asked for', () => {
   expect(['sync', '--all'], [36, 'Would open one'], [31, 'Cannot open four'], [36, 'Would update \\S+'], [2, 'Run again .*']);
   expect(['prune'], [36, 'Would remove three, .*']);
   const git = [[2, 'Committed ".*"'], [2, 'Pushed to \\S+']];
-  expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [2, '\\(one: feat: a "quoted"\\)'], [32, 'Updated \\S+'], [2, '\\(two: feat: b "quoted"\\)'], [31, 'Not opened: .*'], ...git);
+  expect(['sync', '--all', '--write', '--no-prune'], [32, 'Opened \\S+'], [2, '\\(one: feat: a "quoted"\\)'], [32, 'Updated \\S+'], [2, '\\(two: feat: b "quoted"\\)'], [31, 'Not opened: .*'], ...git);
   expect(['prune', '--write'], [33, 'Removed three, merged as \\S+'], ...git);
   expect(['prune'], [2, 'No merged .*']);
   assert.match(q.run('update', '--all').out, /^All 2 open pull requests are up to date\.\n$/);
