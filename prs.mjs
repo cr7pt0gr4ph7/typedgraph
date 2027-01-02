@@ -19,6 +19,8 @@ const USAGE = `Usage: node prs.mjs <command>
   update <name> [--write]  set title and description of the open pull request
   update --all [--write]   set title and description of all open pull requests that differ from their entry
   prune [--write]          remove the entries of merged pull requests
+    --commit               with --write: also commit the removal
+    --push                 with --write: also commit the removal and push it
 
 Without --write a command only shows what it would do.`;
 
@@ -142,9 +144,12 @@ function prepare() {
   exec('git', ['pull', '--quiet', '--rebase', 'origin', branch]);
 }
 
-function publish(message) {
+function commit(message) {
   exec('git', ['add', '--all', 'prs']);
   exec('git', ['commit', '--quiet', '-m', message]);
+}
+
+function push() {
   exec('git', ['push', '--quiet', 'origin', `HEAD:${branch}`]);
 }
 
@@ -265,7 +270,8 @@ const commands = {
     const number = /\/pull\/(\d+)$/.exec(url)?.[1] ?? fail(`no number in the answer of gh: add "pr:" to prs/${entry.name}.md by hand`);
     const file = join(DIR, `${entry.name}.md`);
     writeFileSync(file, readFileSync(file, 'utf8').replace(/\r?\n---\r?\n/, (end) => `\npr: ${number}${end}`));
-    publish(`Record upstream pull request ${number} of ${entry.name}`);
+    commit(`Record upstream pull request ${number} of ${entry.name}`);
+    push();
   },
 
   update(entry, write) {
@@ -276,7 +282,7 @@ const commands = {
     else if (!write) console.log('Run again with --write to replace what is upstream.');
   },
 
-  prune(_, write) {
+  prune(_, write, flags) {
     if (write) prepare();
     const merged = entries().map((e) => ({ e, p: find(e) })).filter(({ p }) => p?.state === 'MERGED');
     if (!merged.length) return console.log('No merged pull requests to remove.');
@@ -286,19 +292,26 @@ const commands = {
       if (now && now !== p.headRefOid) console.log(`  ${e.head} has moved since: check it for commits that are not upstream`);
       if (write) rmSync(join(DIR, `${e.name}.md`));
     }
-    if (write) publish(`Remove merged: ${merged.map(({ e }) => e.name).join(', ')}`);
+    if (!flags.length) return;
+    commit(`Remove merged: ${merged.map(({ e }) => e.name).join(', ')}`);
+    console.log('Committed the removal');
+    if (!flags.includes('--push')) return;
+    push();
+    console.log(`Pushed to ${branch}`);
   },
 };
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
 const all = ['create', 'update'].includes(args[0]) && args.includes('--all');
-const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all'));
+const flags = args[0] === 'prune' ? args.filter((a) => ['--commit', '--push'].includes(a)) : [];
+const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all') && !flags.includes(a));
 const named = ['create', 'update'].includes(command) && !all;
 try {
   if (!Object.hasOwn(commands, command ?? '') || rest.length || named !== Boolean(name) || name?.startsWith('-')) fail(USAGE);
+  if (flags.length && !write) fail(`${flags.join(' and ')} can only be used together with --write`);
   const entry = named ? entries().find((e) => e.name === name) ?? fail(`no entry prs/${name}.md`) : undefined;
-  commands[command](entry, write);
+  commands[command](entry, write, flags);
 } catch (e) {
   if (!(e instanceof Failure)) throw e;
   console.error(e.message);
