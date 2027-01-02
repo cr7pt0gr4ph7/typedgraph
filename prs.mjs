@@ -246,7 +246,7 @@ function updateAll(write, opening = []) {
       failed++;
     }
   }
-  if (!changed && !failed) say(MINOR, 'All open pull requests are up to date.');
+  if (!changed && !failed) console.log('All open pull requests are up to date.');
   if (changed && !write) say(MINOR, 'Run again with --write to replace what is upstream.');
 }
 

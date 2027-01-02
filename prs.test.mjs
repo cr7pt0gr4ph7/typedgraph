@@ -242,6 +242,7 @@ test('each kind of line has its color when asked for', () => {
   expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [2, '\\(one: feat: a "quoted"\\)'], [32, 'Updated \\S+'], [2, '\\(two: feat: b "quoted"\\)'], [31, 'Not opened: .*'], ...git);
   expect(['prune', '--write'], [33, 'Removed three, merged as \\S+'], ...git);
   expect(['prune'], [2, 'No merged .*']);
+  assert.match(q.run('update', '--all').out, /^All open pull requests are up to date\.\n$/);
   expect(['update', 'nope'], [31, 'no entry .*']);
   assert.match(q.run().out, /^Usage/);
 });
