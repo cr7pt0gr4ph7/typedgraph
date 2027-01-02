@@ -1,10 +1,10 @@
 import { existsSync, statSync } from 'node:fs';
 import { checkOkf } from '@typedgraph/core';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, register, toJson, VALIDATION_GROUP, type Ctx, jsonFlag } from '../cli.mjs';
-import { st } from '../cli/styling.mjs';
 import { formatFinding } from '../colors.mjs';
 import { readOkfNotes } from '../okf.mjs';
 import { targetFolder } from '../root.mjs';
+import { st } from '../cli/styling.mjs';
 
 // @tg: implements:: [[openspec:okf-compat#OKF conformance check]] {reviewed: "fp:9161e7dee8a1"}
 export const okf = command({

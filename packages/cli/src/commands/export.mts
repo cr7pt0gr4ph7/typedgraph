@@ -38,9 +38,9 @@ function verify(out: string): Finding[] {
 
 
 /** Write an OKF v0.2 bundle into `out`, copy embedded attachments, then verify it with the OKF check. */
-// @tg: implements:: [[okf#Export]] {since: "2026-10-06", reviewed: "fp:d209de3cba1d"}
+// @tg: implements:: [[okf#Export]] {since: "2026-10-06", reviewed: "fp:82cd03d89003"}
 // @lat: [[okf#Export]]
-// @tg: implements:: [[openspec:okf-compat#OKF change report]] {reviewed: "fp:d209de3cba1d"}
+// @tg: implements:: [[openspec:okf-compat#OKF change report]] {reviewed: "fp:82cd03d89003"}
 function exportOkfBundle(ctx: Ctx, base: string, out: string, flags: ParsedFlags<typeof EXPORT_FLAGS>): number {
   const { notes, others } = readOkfNotes(base, { asciidoc: true });
   const exported = notes.filter((n) => noteFormat(n.path) !== 'adoc').length;

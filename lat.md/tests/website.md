@@ -21,7 +21,7 @@ The Pages workflow has the same paths for pull requests as for pushes, they incl
 
 ## Same frame on every page
 
-Every page but `404.html` has the same navigation and footer links, each page in the navigation marks its own entry, and no page source brings a header, footer or `<head>` of its own.
+All pages but `404.html` share their navigation and footer links, each marks its entry in the navigation, and no source file brings a header, footer or `<head>`.
 
 ## Missing address in a folder
 
