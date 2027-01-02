@@ -2,6 +2,7 @@
 title: fix(build): pass options of "npm run cli" on to tg
 head: claude/fix-cli-options
 base: main
+pr: 97
 ---
 `npm run cli` now passes options on to `tg`:
 
