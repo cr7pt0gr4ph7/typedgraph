@@ -1,3 +1,5 @@
+import type { SpecIndex } from '../openspec/index.js';
+import type { PropertyIssue, SectionProps } from './properties.js';
 import { flattenSections, parseMarkdown, type ParsedMarkdown, type Section, type WikiRef } from './markdown.js';
 import { flattenElements, type ElementOccurrence } from '../elements/scan.js';
 import { adocSections } from './adoc.js';
@@ -69,10 +71,9 @@ function addSuffixes(index: Map<string, Set<string>>, file: string): void {
   }
 }
 
-/** The sections of a Markdown note, with lat.md ids; a note without headings is one section named after its file. */
-function markdownNoteSections(path: string, source: string): Section[] {
-  const text = noteMarkdown(path, source);
-  const flat = flattenSections(parseMarkdown(path, text).roots);
+/** The sections of a parsed Markdown note, with lat.md ids; a note without headings is one section named after its file. */
+function markdownNoteSections(path: string, text: string, parsed: ParsedMarkdown): Section[] {
+  const flat = flattenSections(parsed.roots);
   if (flat.length) return flat;
   const file = path.replace(/\.md$/i, '');
   const heading = file.slice(file.lastIndexOf('/') + 1);
@@ -96,6 +97,8 @@ export class LatIndex {
   private flatCache: Section[] = [];
   /** Sections of notes outside the lattice: found by locate, section and search, never checked as lat.md. */
   private noteSections: Section[] = [];
+  /** Types, properties written in comments and unreadable property comments of the notes, by path. */
+  private noteFacts = new Map<string, { types: string[]; props?: SectionProps; propertyIssues: PropertyIssue[] }>();
   private allCache: Section[] = [];
   private ids = new Set<string>();
   private byId = new Map<string, Section>();
@@ -121,13 +124,55 @@ export class LatIndex {
   /** Add notes (project-relative `.md`, `.mdx` or `.adoc` paths and text), replacing earlier ones; the lattice and its checks are unchanged. */
   // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]] {confidence: partial}
   setNotes(files: LatFile[]): void {
-    this.noteSections = files.flatMap((f) => (noteFormat(f.path) === 'adoc' ? adocSections(toPosix(f.path), f.text).flat : markdownNoteSections(toPosix(f.path), f.text)));
+    this.noteFacts = new Map();
+    this.noteSections = files.flatMap((f) => {
+      const path = toPosix(f.path);
+      if (noteFormat(path) === 'adoc') {
+        const { flat, ...facts } = adocSections(path, f.text);
+        this.noteFacts.set(path, facts);
+        return flat;
+      }
+      const text = noteMarkdown(path, f.text);
+      const parsed = parseMarkdown(path, text, 'note');
+      this.noteFacts.set(path, { types: parsed.frontmatter.types ?? [], props: parsed.props, propertyIssues: parsed.propertyIssues });
+      return markdownNoteSections(path, text, parsed);
+    });
     this.reindex();
   }
 
   /** Every section a lookup can reach: the lattice's, then those of added notes. */
   searchSections(): Section[] {
     return this.allCache;
+  }
+
+  /** Sections of notes outside the docs folder that have properties of their own; those of a spec file's requirements belong to the requirements. */
+  noteSectionsWithProps(specs?: SpecIndex | null): Section[] {
+    return this.noteSections.flatMap((s) => {
+      const props = s.props && specs ? specs.withoutOwned(s.filePath, s.props) : s.props;
+      return !props ? [] : props === s.props ? [s] : [{ ...s, props }];
+    });
+  }
+
+  /** The types a section's file is written with, which its sections below the title carry; those of a note for all of its sections. */
+  typesOf(s: Section): string[] {
+    const fm = this.files.get(s.filePath)?.frontmatter;
+    if (fm) return s.depth > 1 || fm.drawing ? (fm.types ?? []) : [];
+    return this.noteFacts.get(s.filePath)?.types ?? [];
+  }
+
+  /** Whether the file is a Markdown note outside the docs folder. */
+  isMarkdownNote(path: string): boolean {
+    return this.noteFacts.has(path) && noteFormat(path) === 'md';
+  }
+
+  /** Notes outside the docs folder with properties of their own in comments, besides their frontmatter. */
+  notesWithProps(): { path: string; types: string[]; props: SectionProps }[] {
+    return [...this.noteFacts].flatMap(([path, { types, props }]) => (props ? [{ path, types, props }] : []));
+  }
+
+  /** Property comments, or parts of them, that cannot be read, in docs files and notes. */
+  propertyIssues(): (PropertyIssue & { file: string })[] {
+    return [...this.files, ...this.noteFacts].flatMap(([file, p]) => p.propertyIssues.map((i) => ({ file, ...i })));
   }
 
   private reindex(): void {

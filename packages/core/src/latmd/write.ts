@@ -5,6 +5,7 @@
  */
 
 import { edgeLine } from '../edges/parse.js';
+import { tgComments } from './comments.js';
 
 /** True for a typed edge list line, `- type:: …` or `- -type:: …`, with any edge type an edge line can carry. */
 export const isEdgeListLine = (line: string): boolean => /^\s*[-*+]\s+$/.test(edgeLine(line)?.prefix ?? '');
@@ -28,7 +29,7 @@ export function insertLines(text: string, after: number, lines: readonly string[
 /**
  * Where one more edge line goes in a section whose heading is on line `start` and whose own body (child sections
  * excluded) ends on line `end`: after its last edge line outside code fences and elements, else after its leading
- * paragraph (with a blank line before the list), else right after the heading.
+ * paragraph (with a blank line before the list), else right after the heading and its property comment.
  */
 export function edgeInsertion(text: string, start: number, end: number, edgeLine: string): { after: number; lines: string[] } {
   const lines = text.split('\n');
@@ -73,7 +74,9 @@ export function edgeInsertion(text: string, start: number, end: number, edgeLine
     while (last > paraStart && !lines[last - 1]!.trim()) last--;
     return { after: last, lines: ['', edgeLine] };
   }
-  return { after: start, lines: ['', edgeLine] };
+  // A property comment has to stay directly under its heading, so the line goes below it.
+  const props = tgComments(text).filter((c) => c.heading === start).at(-1);
+  return { after: props?.endLine ?? start, lines: ['', edgeLine] };
 }
 
 /** Append a block at the end of a file, separated from what is there by one blank line. */

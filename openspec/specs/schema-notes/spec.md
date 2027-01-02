@@ -92,7 +92,7 @@ The system SHALL re-read a schema when its note changes, and SHALL update diagno
 - **THEN** after the index processes that change, Person notes without `born` have a diagnostic, with no restart
 
 ### Requirement: Duplicate type declarations
-The system SHALL report a diagnostic naming both notes when the same type or edge type is declared in more than one place, and SHALL use the declaration from the note whose path sorts first.
+The system SHALL report a diagnostic naming both notes when the same type or edge type is declared in more than one place, and SHALL use the declaration from the note whose path sorts first. Declarations of the built-in type `Section` that hold only properties and a description are the exception: they SHALL be merged as [[openspec:section-properties#Properties for any section]] describes.
 
 #### Scenario: Type declared twice
 - **WHEN** `Types/A.md` and `Types/B.md` both declare `Person` under `schemas:`

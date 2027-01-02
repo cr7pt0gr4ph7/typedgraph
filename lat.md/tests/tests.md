@@ -64,6 +64,7 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[tg-write]] — tg record and tg link: placement, validation, dry run and base, scope, provenance and the write MCP tools
 - [[spec-frameworks]] — Spec Kit, Kiro, BMAD, GSD, OpenFlow and ADR readers, the init framework step, installers, patches and the spec ontology
 - [[tg-validate]] — `tg validate` findings, codes, exit codes, formats and plugin agreement
+- [[property-comments]] — properties of sections, requirements, elements and code in `@tg:` comments
 - [[markdown-notes]] — Markdown notes outside the docs folder: folders, links, findings and lookup
 - [[config-files]] — file lists in `.tg/config.json`: files, folders, braces, MDX entries and the `code` setting
 - [[exclude]] — what `notes` and `code` in `.tg/config.json` leave out: `exclude` and `useGitignore`

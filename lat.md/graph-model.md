@@ -32,7 +32,7 @@ A type alias in `type` or `types` becomes the primary type's label, and the `typ
 
 A schema note such as `Types/Person.md` declares a type's properties, defaults, allowed edge types and visualization, in the spirit of typed templates.
 
-Schema notes are optional; the graph works without them. Creating a note from a type applies its template.
+Schema notes are optional; the graph works without them. `Section` is the one type several of them may extend ([[lat.md/section-properties#Merged Section type]]). Creating a note from a type applies its template.
 
 A note directly in the schema folder (setting, default `Types/`) declares types in its frontmatter. `schema:` declares the type named by the note title, with the body as its template; `schemas:` declares any number of types by name, so one note can describe a whole subsystem; `edgeTypes:` declares edge types; `prefixes:` adds CURIE prefixes. All may appear together. From TGS 0.4 every declaration may carry a `description`, and a type may declare the `elements` and `sections` its documents hold ([[elements]]). The format is published as the open [[rdf#Typed Graph Schema]] specification.
 

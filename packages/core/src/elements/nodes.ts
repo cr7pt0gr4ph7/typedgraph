@@ -1,4 +1,5 @@
 import type { LatIndex } from '../latmd/index.js';
+import { mergeBlocks, type SectionProps } from '../latmd/properties.js';
 import type { SpecIndex } from '../openspec/index.js';
 import { mergeSchemas, type ElementSchema, type SchemaSet } from '../schema/schema.js';
 import { flattenElements, type ElementOccurrence } from './scan.js';
@@ -153,4 +154,40 @@ export function specElementNodes(specs: SpecIndex, set: SchemaSet | null | undef
     walk(f.roots, { doc: f.doc, file, decls: (e) => elementDeclarations(labels.get(f.owner.get(e) ?? '') ?? [], set), owner: (e) => f.owner.get(e) ?? null, used, reserved, counts: c, out }, null, []);
   }
   return out;
+}
+
+/** The innermost of a file's element nodes around a line, which owns the edges, links and properties written there. */
+export function innermostNode(nodes: readonly ElementNode[], line: number): ElementNode | null {
+  return nodes.filter((n) => n.line <= line && line <= n.endLine).sort((a, b) => b.line - a.line || a.endLine - b.endLine)[0] ?? null;
+}
+
+export interface ElementProperties {
+  /** Properties by the id of the element node that carries them. */
+  of: Map<string, SectionProps>;
+  /** The properties of a section, requirement or scenario, without those written inside an element that is a node. */
+  outside(file: string, own: SectionProps | undefined): SectionProps | undefined;
+}
+
+/**
+ * Give the property comments written inside elements to their element nodes. An element without an `id` is a node only
+ * when the ontology says so, which the parsers do not know: they leave its properties with the section, and `outside`
+ * takes them away again.
+ */
+// @tg: implements:: [[openspec:section-properties#Properties of elements]]
+export function elementProperties(index: LatIndex, specs: SpecIndex | null | undefined, nodes: readonly ElementNode[]): ElementProperties {
+  const taken = new Set<string>();
+  const blocks = new Map<string, { node: ElementNode; list: SectionProps['blocks'] }>();
+  const written = [...[...index.files].flatMap(([file, p]) => p.elementProps.map((e) => ({ file, ...e }))), ...(specs?.elementProps() ?? [])];
+  for (const { file, line, props } of written) {
+    const node = innermostNode(nodes.filter((n) => n.file === file), line);
+    if (!node) continue;
+    taken.add(`${file}:${line}`);
+    const at = blocks.get(node.id) ?? { node, list: [] };
+    at.list.push(...props.blocks);
+    blocks.set(node.id, at);
+  }
+  return {
+    of: new Map([...blocks].flatMap(([id, { node, list }]) => { const p = mergeBlocks(node.line, list); return p ? [[id, p] as const] : []; })),
+    outside: (file, own) => (own && taken.size && own.blocks.some((b) => taken.has(`${file}:${b.line}`)) ? mergeBlocks(own.heading, own.blocks.filter((b) => !taken.has(`${file}:${b.line}`))) : own),
+  };
 }

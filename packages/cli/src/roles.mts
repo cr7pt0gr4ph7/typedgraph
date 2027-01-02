@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isCodeOnly, isSessionTarget, isSpecTarget, limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf,
-  noteMarkdown, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
+  noteMarkdown, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine, withoutTgComments,
 } from '@typedgraph/core';
 import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
@@ -110,6 +110,8 @@ export class ProjectRoles {
       if (!kind) continue;
       const type = nodeTypeOf(this.graph, n.id);
       const { file, line } = locOf(this.graph, n.id);
+      // A section of a note is part of the note's own text; it counts alone only where the role sees it but not the note.
+      if (kind === 'section' && file !== null && this.noteSet.has(file) && lens.sees(n.id) === lens.sees(file)) continue;
       if (without !== undefined && file?.startsWith(`${CHANGES_DIR}/${without}/`)) continue;
       if (lens.sees(n.id)) visible.push({ id: n.id, type, kind, file: file ?? (kind === 'note' ? n.id : null), line });
       else hidden[type] = (hidden[type] ?? 0) + 1;
@@ -324,7 +326,7 @@ export class RoleLens {
       const at = this.project.index().section(id)?.firstParagraphLines;
       return at ? this.leadAt(s, at, paragraph) : this.redact(paragraph, s.file);
     }
-    const body = this.redact(lines.slice(1).map((l) => l.text.trim()).join('\n'), s.file).split('\n');
+    const body = withoutTgComments(noteMarkdown(s.file, this.redact(lines.slice(1).map((l) => l.text.trim()).join('\n'), s.file))).split('\n');
     const from = body.findIndex((l) => l !== '');
     const to = body.findIndex((l, i) => i > from && l === '');
     return from === -1 ? '' : body.slice(from, to === -1 ? undefined : to).join('\n');
@@ -388,8 +390,12 @@ export class RoleLens {
       this.cuts = new Map();
       for (const n of this.graph.nodes()) {
         const appearance = this.seen.get(n.id);
-        if (!n.labels.includes(ELEMENT_LABEL) || !appearance || appearance === 'visible') continue;
-        const { file: at, line, endLine } = n.props as { file: string; line: number; endLine: number };
+        if (!appearance || appearance === 'visible') continue;
+        // Besides elements, a section with properties is a node inside a note's text.
+        const inNote = n.labels.includes('Section') && this.graph.node(String(n.props.file)) !== undefined;
+        if (!inNote && !n.labels.includes(ELEMENT_LABEL)) continue;
+        const { file: at, endLine } = n.props as { file: string; endLine: number };
+        const line = (inNote ? n.props.startLine : n.props.line) as number;
         this.cuts.set(at, [...(this.cuts.get(at) ?? []), { line, endLine, label: hiddenLabel(this.graph, this.name, n.id, appearance) }]);
       }
     }
