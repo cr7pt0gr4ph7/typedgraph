@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { formatAnchor, isSessionTarget, lookupSymbol, MIN_ID_PREFIX, parseMarker, resolveAnchor, type Graph, type GraphEdge } from '@typedgraph/core';
 import { z } from 'zod';
 import { computeImpact, ImpactInputError } from './impact.mjs';
-import { annotationSymbol, inFolder, intentGraph, intentOfTarget, isCode, locOf, parseTarget, resolveAnnotationTarget, type Target } from './intent.mjs';
+import { annotationSymbol, inFolder, intentGraph, intentOfTarget, fromCode, locOf, parseTarget, resolveAnnotationTarget, type Target } from './intent.mjs';
 import { writeTgCache } from './config.mjs';
 import type { Project } from './project.mjs';
 import type { RoleLens } from './roles.mjs';
@@ -94,7 +94,18 @@ function startsOf(project: Project, graph: Graph, targets: Target[], since: stri
       for (const f of [...new Set(anns.filter((a) => inFolder(file, a.file)).map((a) => a.file))].sort()) addCode(f, null, true);
       continue;
     }
-    if (file !== null && !file.endsWith('.md')) {
+    const mdxNote = file !== null && /\.mdx$/i.test(file) && project.noteFiles().includes(file);
+    // An MDX page may be a note and hold annotations as well.
+    if (mdxNote) {
+      refuseHidden(file, given);
+      if (anns.some((a) => a.file === file && (symbol === null || annotationSymbol(a) === symbol))) addCode(file, symbol, symbol === null);
+      // An element or export is no section, so the page stands for it.
+      if (symbol !== null && project.index().resolve(target.text).kind === 'code' && lookupSymbol(file, project.text(file), symbol).status === 'found') {
+        start.intents.push(file);
+        continue;
+      }
+    }
+    if (file !== null && !file.endsWith('.md') && !mdxNote) {
       // An AsciiDoc note is a node, though it is not read as one here.
       if (project.noteFiles().includes(file)) refuseHidden(file, given);
       if (symbol && lookupSymbol(file, project.text(file), symbol).status === 'absent') throw new ContextInputError(`symbol "${symbol}" not found in "${file}"`);
@@ -175,8 +186,8 @@ export function walk(project: Project, graph: Graph, start: Start, lens: RoleLen
     const key = `${kind}|${id}|${extra.of ?? ''}`;
     const prev = items.get(key);
     if (prev && prev.hop <= hop) return;
-    const fromCode = edge && isCode(graph, edge.source) ? { file: edge.source.split('#')[0]!, line: edge.line } : null;
-    const atCode = edge && start.codeEdges.includes(edge) ? { file: edge.source.split('#')[0]!, line: edge.line } : fromCode;
+    const codeAt = edge && fromCode(graph, edge) ? { file: edge.source.split('#')[0]!, line: edge.line } : null;
+    const atCode = edge && start.codeEdges.includes(edge) ? { file: edge.source.split('#')[0]!, line: edge.line } : codeAt;
     // What an edge says is the text of the node that wrote it, so a hidden one takes the properties away.
     const open = edge && (!lens || !graph.node(edge.source) || lens.sees(edge.source));
     items.set(key, { ...node(id), kind, hop, path, props: open ? keep(edge.props) : {}, at: atCode, trust: null, supersededBy: null, of: null, ...extra });
@@ -210,7 +221,7 @@ export function walk(project: Project, graph: Graph, start: Start, lens: RoleLen
         if (it) it.supersededBy = e.source;
       } else if (e.type === 'contradicts') add(e.source, 'contradiction', hop + 1, `${via} → contradicted by`, e);
       else if ((e.type === 'owns' || e.type === 'knows_about') && teamEdges.includes(e.type)) add(e.source, 'owner', hop + 1, `${via} → ${e.type === 'owns' ? 'owned by' : 'known by'}`, e, { of: id });
-      else if (e.type === 'verifies' && e.sign > 0 && isCode(graph, e.source)) add(e.source.split('#')[0]!, 'test', hop + 1, `${via} → verified by`, e, { of: id, at: { file: e.source.split('#')[0]!, line: e.line } });
+      else if (e.type === 'verifies' && e.sign > 0 && fromCode(graph, e)) add(e.source.split('#')[0]!, 'test', hop + 1, `${via} → verified by`, e, { of: id, at: { file: e.source.split('#')[0]!, line: e.line } });
     }
     for (const e of graph.outEdges(id)) {
       if (e.type === 'motivated_by' && e.sign > 0) add(e.target, kindOf(graph, e.target), hop + 1, `${via} → motivated_by`, e);
@@ -220,7 +231,7 @@ export function walk(project: Project, graph: Graph, start: Start, lens: RoleLen
       else if (e.type === 'contains' && has(graph, e.target, 'Scenario') && hop + 1 <= 2) {
         add(e.target, 'scenario', hop + 1, `${via} → scenario`, e);
         for (const t of graph.inEdges(e.target)) {
-          if (t.type === 'verifies' && t.sign > 0 && isCode(graph, t.source)) add(t.source.split('#')[0]!, 'test', hop + 2, `${via} → scenario → verified by`, t, { of: e.target, at: { file: t.source.split('#')[0]!, line: t.line } });
+          if (t.type === 'verifies' && t.sign > 0 && fromCode(graph, t)) add(t.source.split('#')[0]!, 'test', hop + 2, `${via} → scenario → verified by`, t, { of: e.target, at: { file: t.source.split('#')[0]!, line: t.line } });
         }
       }
     }

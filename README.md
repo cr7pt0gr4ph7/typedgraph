@@ -57,6 +57,7 @@ ORDER BY hours DESC
 - **Graph view.** A full-pane explorer that follows the active note, expands neighbors and explains where each style comes from. Frontmatter `subtitle: billing` draws `specs/billing/spec.md` as *spec — billing*, so notes that share a file name stay apart. It is a separate view. Obsidian's core Graph view is left unchanged, but you can color types there yourself with groups such as `[type:Person]` (see the [docs](https://typedgraph.org/docs.html#graph-view)).
 - **Roles in the Graph view.** Name a question you ask often as a role in `.tg/config.json`, such as people and companies only, and pick it as a filter in the view's controls. Agents can work behind the same roles (see [Roles](#roles)).
 - **AsciiDoc notes.** `.adoc` files are typed notes too: properties in a leading `////` block or `:tg-*:` attributes, edges in `// @tg: cites:: [[Source]]` comments, so Asciidoctor renders the file exactly as before. See the [docs](https://typedgraph.org/docs.html#asciidoc).
+- **MDX notes in the CLI.** `tg` reads `.mdx` pages like Markdown notes when `notes` in `.tg/config.json` names them, such as `docs/**/*.{md,mdx}`, and leaves out their JavaScript and JSX tags. Write edge properties with escaped braces: `- cites:: [[Source]] \{since: "2.3"\}`. A `{/* @tg: implements:: [[X]] */}` comment links a section, a component with an `id` or an `export` of a page to what it implements. See the [docs](https://typedgraph.org/docs.html#mdx).
 - **Edge embeds.** `{{edge: Alice -knows-> Bob . since}}` shows an edge's property inside your prose.
 - **Optional sidecar.** A LadybugDB mirror for full Cypher, local vector search (Ollama), GraphRAG with citations, and an **MCP server** for agents.
 
@@ -117,6 +118,14 @@ source <(tg completion zsh)                          # in ~/.zshrc, after compin
 tg completion fish > ~/.config/fish/completions/tg.fish
 tg completion powershell | Out-String | Invoke-Expression   # in $PROFILE
 ```
+
+## Explorer: requirements in the browser
+
+```bash
+npx @typedgraph/explorer
+```
+
+Run it in a project with a `lat.md/` or `tg.md/` folder and open the link it prints. Each OpenSpec requirement stands next to its scenarios, the tests that verify them, the code that implements it and the design docs that explain it; choose any of them to read it beside the requirement. `--host` shares the page on your network, and `npx @typedgraph/explorer build` writes a static site for hosts such as GitHub Pages. See the [package's README](packages/explorer/README.md).
 
 ## Roles
 

@@ -1,9 +1,13 @@
 import { flattenSections, parseMarkdown, type ParsedMarkdown, type Section, type WikiRef } from './markdown.js';
 import { flattenElements, type ElementOccurrence } from '../elements/scan.js';
 import { adocSections } from './adoc.js';
+import { noteMarkdown } from '../mdx.js';
 import { noteFormat } from '../notes.js';
 import { splitFrontmatter } from '../schema/frontmatter.js';
+import { levenshtein } from './levenshtein.js';
 import { extOf, isSourceTarget, splitTarget, toPosix } from './links.js';
+
+export { levenshtein };
 
 /** One markdown file of the lattice: project-relative posix path (with `.md`) and text. */
 export interface LatFile {
@@ -37,33 +41,6 @@ export interface FindMatch {
   reason: string;
 }
 
-/**
- * The edit distance of two strings. With `max`, the work stops as soon as the distance is known to be larger, and the
- * answer is then some number above `max`.
- */
-export function levenshtein(a: string, b: string, max = Infinity): number {
-  if (Math.abs(a.length - b.length) > max) return Math.abs(a.length - b.length);
-  const row = new Uint32Array(b.length + 1);
-  for (let j = 0; j <= b.length; j++) row[j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    const ca = a.charCodeAt(i - 1);
-    let diagonal = row[0]!;
-    let left = i;
-    let lowest = i;
-    row[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const above = row[j]!;
-      left = ca === b.charCodeAt(j - 1) ? diagonal : 1 + Math.min(diagonal, above, left);
-      diagonal = above;
-      row[j] = left;
-      if (left < lowest) lowest = left;
-    }
-    // Every later row is at least the lowest value of this one.
-    if (lowest > max) return lowest;
-  }
-  return row[b.length]!;
-}
-
 /** Trailing segments of a section id: `a#b#c` gives `b#c` and `c`. */
 function tailSegments(id: string): string[] {
   const parts = id.split('#');
@@ -93,7 +70,8 @@ function addSuffixes(index: Map<string, Set<string>>, file: string): void {
 }
 
 /** The sections of a Markdown note, with lat.md ids; a note without headings is one section named after its file. */
-function markdownNoteSections(path: string, text: string): Section[] {
+function markdownNoteSections(path: string, source: string): Section[] {
+  const text = noteMarkdown(path, source);
   const flat = flattenSections(parseMarkdown(path, text).roots);
   if (flat.length) return flat;
   const file = path.replace(/\.md$/i, '');
@@ -138,7 +116,7 @@ export class LatIndex {
     this.reindex();
   }
 
-  /** Add notes (project-relative `.md` or `.adoc` paths and text), replacing earlier ones; the lattice and its checks are unchanged. */
+  /** Add notes (project-relative `.md`, `.mdx` or `.adoc` paths and text), replacing earlier ones; the lattice and its checks are unchanged. */
   // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]] {confidence: partial}
   setNotes(files: LatFile[]): void {
     this.noteSections = files.flatMap((f) => (noteFormat(f.path) === 'adoc' ? adocSections(toPosix(f.path), f.text).flat : markdownNoteSections(toPosix(f.path), f.text)));
@@ -170,6 +148,12 @@ export class LatIndex {
     const index = new Map<string, Set<string>>();
     for (const s of this.flatCache) addSuffixes(index, s.file);
     const inLattice = new Set(index.keys());
+    const addBare = (name: string, file: string) => {
+      const bare = name.replace(/\.(?:adoc|mdx)$/i, '');
+      if (inLattice.has(bare)) return;
+      if (!index.has(bare)) index.set(bare, new Set());
+      index.get(bare)!.add(file);
+    };
     for (const s of this.noteSections) {
       const parts = s.file.split('/');
       for (let i = 1; i < parts.length; i++) {
@@ -177,14 +161,11 @@ export class LatIndex {
         if (inLattice.has(suffix)) continue;
         if (!index.has(suffix)) index.set(suffix, new Set());
         index.get(suffix)!.add(s.file);
-        // A note's file is also found by its name without `.adoc`, as a lattice file is without `.md`.
-        if (/\.adoc$/i.test(suffix)) {
-          const bare = suffix.replace(/\.adoc$/i, '');
-          if (inLattice.has(bare)) continue;
-          if (!index.has(bare)) index.set(bare, new Set());
-          index.get(bare)!.add(s.file);
-        }
+        // A note's file is also found by its name without `.adoc` or `.mdx`, as a lattice file is without `.md`.
+        if (/\.(?:adoc|mdx)$/i.test(suffix)) addBare(suffix, s.file);
       }
+      // The whole path of an MDX note works without its extension too.
+      if (/\.mdx$/i.test(s.file)) addBare(s.file.toLowerCase(), s.file);
     }
     this.fileIdx = new Map([...index].map(([k, v]) => [k, [...v]]));
     this.elementIdx = new Map();

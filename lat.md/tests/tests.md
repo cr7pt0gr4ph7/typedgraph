@@ -51,6 +51,7 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[new-notes]] — identifier generators, the id key and template planning
 - [[plugin-install]] — Obsidian install: manifest, release assets, bundle load and live install check
 - [[tg-trace]] — OpenSpec requirement index, `openspec:` targets and frontmatter, `tg trace`
+- [[tg-explorer]] — `@typedgraph/explorer`: command, server rules, data and pages in a browser
 - [[tg-impact]] — tg impact: diff to intent, lost coverage, test selection and the MCP tool
 - [[tg-sessions]] — agent transcripts: readers, redaction, the local cache, `tg sessions`, capture hooks and evidence blocks
 - [[tg-harvest]] — tg harvest: detectors, candidate identity and state, the MCP tool, the skill and the evaluation
@@ -63,6 +64,9 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[spec-frameworks]] — Spec Kit, Kiro, BMAD, GSD, OpenFlow and ADR readers, the init framework step, installers, patches and the spec ontology
 - [[tg-validate]] — `tg validate` findings, codes, exit codes, formats and plugin agreement
 - [[markdown-notes]] — Markdown notes outside the docs folder: folders, links, findings and lookup
+- [[config-files]] — file lists in `.tg/config.json`: files, folders, braces, MDX entries and the `code` setting
+- [[exclude]] — what `notes` and `code` in `.tg/config.json` leave out: `exclude` and `useGitignore`
+- [[mdx-notes]] — MDX notes: what is read of an `.mdx` file, links, findings, roles
 - [[asciidoc-notes]] — AsciiDoc notes: parser, render safety, graph, links, chunks, export, new notes and hosts
 - [[document-elements]] — descriptions, element and section declarations, scanner, `#^id` links, element nodes, shape checks, SHACL and CLI
 - [[tg-upgrade]] — the update check of `tg init` and `tg upgrade`, and refreshing an existing project's tg files

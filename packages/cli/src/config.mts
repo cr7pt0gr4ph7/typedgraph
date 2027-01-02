@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flag } from './cli/args.mjs';
-import { TG_CONFIG_PATH, configFolder, DEFAULT_SCHEMA_FOLDER, DEFAULT_INVERSE_HEADING, DEFAULT_TEMPLATES_FOLDER, frontmatterEdgesOf, inverseEdgesOf, normalizeFolder, parseConfig, schemaFolderOf, schemaFolderProblem, templatesFolderOf, type DeletionPolicy, type InversePlacement, type SourceOfTruth, type CheckedConfig, type TgConfig } from '@typedgraph/core';
+import { TG_CONFIG_PATH, configFolder, DEFAULT_SCHEMA_FOLDER, DEFAULT_INVERSE_HEADING, DEFAULT_TEMPLATES_FOLDER, frontmatterEdgesOf, inverseEdgesOf, normalizeFolder, parseConfig, schemaFolderOf, schemaFolderProblem, templatesFolderOf, type CodeMode, type DeletionPolicy, type InversePlacement, type SourceOfTruth, type CheckedConfig, type TgConfig } from '@typedgraph/core';
 import { st, type StyledText } from './cli/styling.mjs';
 
 export { configFolder, schemaFolderProblem };
@@ -10,7 +10,7 @@ export { configFolder, schemaFolderProblem };
 export const VAULT_FLAG = flag({
   kind: 'string',
   placeholder: 'dir',
-  description: st`vault folder to read (default: the current directory)`,
+  description: st`vault folder to read (default: ${st.flag('--dir')}, else the current directory)`,
 });
 
 /** `--schema-folder`, shared by every command that reads or writes the ontology. */
@@ -27,6 +27,22 @@ export const TEMPLATES_FOLDER_FLAG = flag({
   description: st`folder of the type template notes (else ${st.value('templatesFolder')} in ${st.loc('.tg/config.json')}, else ${st.loc('Templates/')})`,
 });
 
+/** `--code`, shared by the commands that query the graph (`cypher`, `dashboard`). */
+export const CODE_FLAG = flag({
+  kind: 'choice',
+  choices: ['off', 'annotated', 'all'],
+  description: st`code nodes to add to the graph (default: ${st.value('TG_CODE')}, else ${st.default('annotated')})`,
+});
+
+/** The code mode of a run: `--code`, else `TG_CODE`, else `annotated`. */
+// @tg: implements:: [[openspec:code-layer#Code mode setting]]
+export function codeMode(flag: string | true | undefined, env: string | undefined): CodeMode {
+  const v = typeof flag === 'string' ? flag : env;
+  if (v === 'off' || v === 'all' || v === 'annotated') return v;
+  if (v) throw new Error(`unknown code mode "${v}"; expected off, annotated or all`);
+  return 'annotated';
+}
+
 /** `--[no-]frontmatter-edges`, shared by every command that can read frontmatter links as edges (`validate`, `sync`). */
 export const FRONTMATTER_EDGES_FLAG = flag({
   kind: 'optional-bool',
@@ -36,7 +52,8 @@ export const FRONTMATTER_EDGES_FLAG = flag({
 /** What each key of `.tg/config.json` means, for `tg help config-file`; typed by `TgConfig`, so a new key needs one. */
 // @tg: implements:: [[openspec:tg-cli#Help topics]]
 export const CONFIG_KEYS: Record<keyof TgConfig, StyledText> = {
-  notes: st`A list of folders or globs, relative to the project root, of Markdown and AsciiDoc files outside the docs folder read as notes, each one typed node with its properties; an entry starting with ${st.value('!')} takes files back out, and the last match wins. Notes are checked by ${st.cmd('tg check')}, found by ${st.cmd('tg locate')}, ${st.cmd('tg section')} and ${st.cmd('tg search')}, and queryable with ${st.cmd('tg cypher')} (default: ${st.default('none')})`,
+  notes: st`A list of files, folders or globs (${st.value('*')}, ${st.value('**')}, ${st.value('{a,b}')}), relative to the project root, of Markdown and AsciiDoc files outside the docs folder read as notes, each one typed node with its properties; a folder takes in its ${st.value('.md')} and ${st.value('.adoc')} files, and MDX files need an entry that ends in ${st.value('.mdx')}, such as ${st.value('docs/**/*.{md,mdx}')}; an entry starting with ${st.value('!')} takes files back out, and the last match wins. The list is short for an object with ${st.value('include')}, which also takes ${st.value('exclude')}, patterns as in a ${st.loc('.gitignore')} of files to leave out instead of the default ${st.value('.*')} (dot files and folders), and ${st.value('useGitignore')}, where ${st.value('false')} reads files that git ignores. Notes are checked by ${st.cmd('tg check')}, found by ${st.cmd('tg locate')}, ${st.cmd('tg section')} and ${st.cmd('tg search')}, and queryable with ${st.cmd('tg cypher')} (default: ${st.default('none')})`,
+  code: st`A list of files, folders or globs, written as in ${st.value('notes')}, of the files scanned for ${st.value('@lat:')} and ${st.value('@tg:')} annotations and for symbols; an object has the same keys as there. By default ${st.value('exclude')} leaves out dot files and folders, ${st.loc('lat.md/')}, ${st.loc('tg.md/')}, Markdown and AsciiDoc; ${st.value('"exclude": []')} reads them. Both settings leave out ${st.loc('.git')}, ${st.loc('.tg')} and ${st.loc('node_modules')} unless ${st.value('exclude')} has ${st.value('!.git')}, ${st.value('!.tg')} or ${st.value('!node_modules')} (default: ${st.default('every file but those')})`,
   schemaFolder: st`The folder of the schema notes, relative to the project root, for every command that reads or writes the ontology; ${st.flag('--schema-folder')} overrides it (default: ${st.default('Types')})`,
   templatesFolder: st`The folder of the type template notes that ${st.cmd('tg init')}, ${st.cmd('tg upgrade')}, ${st.cmd('tg migrate')} and ${st.cmd('tg gen')} write; ${st.flag('--templates-folder')} overrides it (default: ${st.default('Templates')})`,
   parser: st`How notes are read into the graph, for the CLI, the Obsidian plugin and VS Code alike: ${st.value('frontmatterEdges')} (${st.value('true')} or ${st.value('false')}) reads links in frontmatter properties as edges; ${st.flag('--[no-]frontmatter-edges')} overrides it (default: ${st.default('false')})`,
@@ -51,6 +68,11 @@ export const CONFIG_FILE = TG_CONFIG_PATH;
 
 /** Contents of the `.tg/.gitignore` that keeps derived files out of git but `config.json` in. */
 export const TG_GITIGNORE = 'vectors.json\nvectors.f32\nsessions/\n';
+
+/** What is wrong with the config as the message of a finding on that file, which names it already. */
+export function configFindingMessage(error: string): string {
+  return error.replaceAll(`${TG_CONFIG_PATH}: `, '');
+}
 
 /** Write a file in `.tg/cache/`, a folder that keeps itself out of git, whatever the project's `.tg/.gitignore` lists. */
 // @tg: implements:: [[openspec:tg-context#Edit hook]]
@@ -76,6 +98,14 @@ export function readConfig(root: string): CheckedConfig {
     if (code !== 'ENOENT' && code !== 'ENOTDIR') return { ...parseConfig(null), rolesError: `${TG_CONFIG_PATH}: cannot be read (${code ?? String(e)})` };
   }
   return parseConfig(text);
+}
+
+/** Tell the person what is wrong with the config of `root`; the command carries on, with the default for each broken key. */
+// @tg: implements:: [[openspec:tg-cli#Parser options from the project config]]
+// @tg: implements:: [[openspec:tg-cli#Sync options from the project config]]
+export function reportConfigError(root: string, err: (text: string) => void): void {
+  const { error } = readConfig(root);
+  if (error) err(`${error}; the default is used instead\n`);
 }
 
 /**
