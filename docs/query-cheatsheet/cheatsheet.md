@@ -121,8 +121,11 @@ Written as `-distrusts:: [[Mallory]] {since: 2021, id: d-1}`:
 | `Scenario` | `scenario`, `requirement`, `name`, `file`, `line` | `openspec:auth#Login#Valid password` | Of a spec requirement. |
 | `CodeFile` | `lang`, `lines` (line count) | `src/auth/token.ts` | |
 | `CodeSymbol` | `name`, `kind`, `symbol`, `lang`, `lines` (`"12-40"`), `startLine`, `endLine`, `signature` | `src/auth/token.ts#refresh` | |
+| `Element` | `element`, `tag`, `file`, `line`, `endLine`, `text` (the first 500 characters), `owner`, `description` | `lat.md/decisions#^redis`, `openspec:auth#^lockout` | An XML element in a section or spec requirement that has an `id` or that its type declares as a node. Its attributes are properties too, and it also has the types its declaration names. |
+| `Session` | `agent`, `id`, `started`, `ended`, `model`, `branch` | `session:claude/3f9a2c1b-…` | Only with `--sessions`. |
+| `Episode` | `session`, `n`, `prompt`, `started`, `turns` (their number) | `session:claude/3f9a2c1b-…#e2` | Only with `--sessions`: one prompt and the work on it. |
 
-- Edges: `contains` (parent section to child, requirement to scenario), `references` (plain wiki links and `openspec:`/`specs:` frontmatter), and every typed edge line with its `{properties}`.
+- Edges: `contains` (parent section to child, requirement to scenario, either of them to an element in it), `episode_of` (episode to session), `touched` (episode to a code file in the graph), `references` (plain wiki links and `openspec:`/`specs:` frontmatter), and every typed edge line with its `{properties}`.
 - `@tg:` edges from code carry what you wrote, such as `r.since`. When the comment sits above a test call they also carry `r.test`, the test's name.
 - Test-spec sections in a file typed `Scenario` are labelled `Scenario` too. Use `s.scenario IS NOT NULL` to keep only spec scenarios.
 
