@@ -6,21 +6,22 @@ import { readOkfNotes } from '../okf.mjs';
 import { targetFolder } from '../root.mjs';
 import { st } from '../cli/styling.mjs';
 
-// @tg: implements:: [[openspec:okf-compat#OKF conformance check]] {reviewed: "fp:5117df8102b3"}
+// @tg: implements:: [[openspec:okf-compat#OKF conformance check]] {reviewed: "fp:9161e7dee8a1"}
 export const okf = command({
   name: 'okf',
   group: VALIDATION_GROUP,
-  summary: 'Check a folder against Open Knowledge Format v0.2 conformance',
+  summary: 'Check a folder against the Open Knowledge Format (OKF) v0.2',
   noProject: true,
   subCommands: {
     check: command({
       name: 'check',
-      summary: 'Check a folder against OKF v0.2 conformance',
-      seeAlso: [{ type: 'topic', target: ['diagnostics'] }],
-      args: [{ name: 'dir', kind: 'string', complete: 'dir', description: st`folder to check (default: ${st.flag('--dir')}, else the current directory)` }],
+      summary: 'Check a folder against the Open Knowledge Format (OKF) v0.2',
+      description: st`Every note needs frontmatter with one ${st.prop('type')}, and ${st.loc('index.md')} and ${st.loc('log.md')} a given structure. Broken links, wikilinks and missing descriptions are warnings, which do not fail the check. ${st.cmd('tg export --format okf')} writes a folder that follows these rules.`,
+      seeAlso: [{ type: 'command', target: ['export'] }, { type: 'topic', target: ['diagnostics'] }],
+      args: [{ name: 'dir', kind: 'string', complete: 'dir', description: st`folder to check, the root of the bundle, with its subfolders; git-ignored files, node_modules and dot files at its top are left out (default: ${st.flag('--dir')}, else the current directory)` }],
       flags: { json: jsonFlag('pretty') },
       exitCodes: {
-        [EXIT_OK]: 'conformant with OKF v0.2',
+        [EXIT_OK]: 'conformant with OKF v0.2; warnings may be listed',
         [EXIT_FINDINGS]: 'conformance errors found',
         [EXIT_ERROR]: 'usage error, the folder is not a directory, or it has no markdown files to check',
       },

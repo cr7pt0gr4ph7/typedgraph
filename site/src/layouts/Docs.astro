@@ -1,0 +1,92 @@
+---
+/** A documentation page: the list of pages beside the content. */
+// @tg: implements:: [[openspec:website#Documentation navigation]] {reviewed: "fp:2bbca7469fb8"}
+// @tg: implements:: [[openspec:website#Page contents on phones]] {reviewed: "fp:2bbca7469fb8"}
+import { docsGroups, type DocsPage } from '../docs';
+import pin from '../icons/pin.svg?raw';
+import pinOff from '../icons/pin-off.svg?raw';
+import DocsNavItem from './DocsNavItem.astro';
+import DocsSearch from './DocsSearch.astro';
+import Site from './Site.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  /** The topic page shown; the overview without one. */
+  page?: DocsPage;
+}
+const { title, description, page } = Astro.props;
+const up = page ? '../'.repeat(page.href.split('/').length - 1) : '';
+const groups = await docsGroups;
+const current = (here: boolean) => (here ? ({ class: 'current', 'aria-current': 'page' } as const) : {});
+---
+<Site title={title} description={description} active="docs">
+  <slot name="head" slot="head" />
+  <div class="wrap docs">
+    <nav class="docs-nav" aria-label="Documentation">
+      <DocsSearch up={up} />
+      <button class="docs-nav-toggle" type="button" aria-expanded="false" aria-controls="docs-pages">All pages</button>
+      <div id="docs-pages" class="docs-pages">
+        {groups.map((group, i) => (
+          <>
+            <div class="group">{group.title}</div>
+            {i === 0 && <a href={`${up}docs.html`} {...current(!page)}>Overview</a>}
+            {group.pages.filter((p) => !p.parent).map((p) => <DocsNavItem item={p} pages={group.pages} page={page} up={up} />)}
+            {group.links.map((link) => <a href={up + link.href}>{link.title} ↗</a>)}
+          </>
+        ))}
+      </div>
+      <script is:inline>
+        // The list keeps its place from page to page. Here rather than in docs.js, so it is there before the list is first shown.
+        {
+          const KEY = 'typedgraph-docs-nav';
+          const list = document.getElementById('docs-pages');
+          const links = [...list.querySelectorAll('a:not(.section)')]; // the same on every page
+          const placeOf = (link) => (link.offsetParent ? link.offsetTop - list.scrollTop : null);
+          let last = null;
+          try {
+            last = JSON.parse(sessionStorage.getItem(KEY));
+          } catch {
+            /* storage unavailable */
+          }
+          if (last) list.scrollTop = last.top;
+          const current = links.findIndex((link) => link.matches('.current'));
+          const link = links[current];
+          // The sections of the page before are gone and those of this one are new, so the link that was followed decides, not the number of pixels.
+          const before = last?.places[current] ?? null;
+          const height = Math.min(list.clientHeight, innerHeight - list.getBoundingClientRect().top); // at the top of a page the end of the list is below the window
+          if (before !== null && before >= 0 && before < height) list.scrollTop = link.offsetTop - before;
+          // After a link in the text or a search, the page may be out of view in the list.
+          const { scrollTop } = list;
+          if (link.offsetTop < scrollTop) list.scrollTop = link.offsetTop;
+          else if (link.offsetTop + link.offsetHeight > scrollTop + height) list.scrollTop = link.offsetTop + link.offsetHeight - height;
+          addEventListener('pagehide', () => {
+            try {
+              if (list.scrollTop > 0) sessionStorage.setItem(KEY, JSON.stringify({ top: list.scrollTop, places: links.map(placeOf) }));
+              else sessionStorage.removeItem(KEY);
+            } catch {
+              /* storage unavailable */
+            }
+          });
+        }
+      </script>
+    </nav>
+    <main class="doc">
+      {page && page.sections.length > 0 && (
+        <div class="docs-contents">
+          <div>
+            <button type="button" aria-expanded="false" aria-controls="docs-contents"><span class="label"><span class="page"><svg class="chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 5 5-5 5"></path></svg><bdi>On this page</bdi></span><span aria-hidden="true"><svg class="chevron" aria-hidden="true" width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 5 5-5 5"></path></svg><bdi></bdi></span></span><span class="lines" aria-hidden="true">{[-2, -1, 0, 1, 2].map((place) => <i data-place={place} />)}</span></button>
+            <nav id="docs-contents" aria-label="On this page" hidden>
+              <b>On this page</b>
+              <button class="pin" type="button" aria-pressed="true" aria-label="Keep this button in view while scrolling" title="Keep this button in view while scrolling"><span class="on" aria-hidden="true" set:html={pin} /><span class="off" aria-hidden="true" set:html={pinOff} /></button>
+              <a href="#">{page.title}</a>
+              {page.sections.map((s) => <a class="section" href={`#${s.slug}`}>{s.text}</a>)}
+            </nav>
+          </div>
+        </div>
+      )}
+      <slot />
+    </main>
+  </div>
+  <script is:inline src={`${up}assets/docs.js`} slot="scripts"></script>
+</Site>
