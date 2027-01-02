@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileSelection, isAsciidocNote, isSchemaFile, LatIndex, lookupSymbol, noteFile, readSchemaNote, scanAnnotations, schemaSetFromNotes, SpecIndex, splitFrontmatter, type Annotation, type Diagnostic, type SchemaSet, type SpecFrameworkId, type CheckedConfig } from '@typedgraph/core';
+import { fileSelection, isAsciidocNote, isSchemaFile, LatIndex, lookupSymbol, noteFile, noteFormat, readSchemaNote, rstRefs, scanAnnotations, schemaSetFromNotes, SpecIndex, splitFrontmatter, type Annotation, type Diagnostic, type SchemaSet, type RstRefs, type SpecFrameworkId, type CheckedConfig } from '@typedgraph/core';
 import { parse as parseYaml } from 'yaml';
 import { detectSpecs, specFiles } from './specs.mjs';
 import { readConfig, resolveSchemaFolder, resolveTemplatesFolder } from './config.mjs';
@@ -31,6 +31,7 @@ export class Project {
   private specCache: SpecIndex | null | undefined;
   private configCache: CheckedConfig | null = null;
   private noteCache: string[] | null = null;
+  private refsCache: RstRefs | null = null;
   private codeMatcher: ((path: string) => boolean) | null = null;
   private codeExclusionCache: Exclusion | null = null;
   private schemaCache: SchemaSet | null = null;
@@ -87,6 +88,7 @@ export class Project {
   overlay(rel: string, text: string): void {
     this.textCache.set(rel, text);
     this.annCache = null;
+    this.refsCache = null;
     const prefix = `${this.latDirName}/`;
     if (rel.startsWith(prefix) && !this.latEntries().includes(rel.slice(prefix.length))) this.latEntriesCache = [...this.latEntries(), rel.slice(prefix.length)].sort();
     this.indexCache = null;
@@ -116,13 +118,14 @@ export class Project {
   }
 
   /**
-   * Markdown and AsciiDoc files outside the docs folders that match a `notes` entry of the config, and `.mdx` files that
-   * match one ending in `.mdx`: read as notes. An entry is a file, folder or glob, `!` takes files back out, and the
+   * Markdown and AsciiDoc files outside the docs folders that match a `notes` entry of the config, and `.mdx` and
+   * `.rst` files that match one ending in their extension: read as notes. An entry is a file, folder or glob, `!` takes files back out, and the
    * last match wins. Schema notes, templates and what `notes.exclude` leaves out are never notes.
    */
   // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]] {confidence: partial}
   // @tg: implements:: [[openspec:tg-cli#Markdown notes outside the docs folder]] {confidence: partial}
   // @tg: implements:: [[openspec:tg-cli#MDX notes]]
+  // @tg: implements:: [[openspec:tg-cli#reStructuredText notes]]
   noteFiles(): string[] {
     if (!this.noteCache) {
       const { include: globs = [], exclude = DEFAULT_EXCLUDE, useGitignore } = fileSelection(this.config().config.notes);
@@ -139,9 +142,14 @@ export class Project {
     return this.noteCache;
   }
 
-  /** The notes with their text, for the graph. */
-  noteInputs(): { path: string; text: string }[] {
-    return this.noteFiles().map((path) => ({ path, text: this.text(path) ?? '' }));
+  /** The notes with their text, for the graph, and where the links of `.rst` notes lead. */
+  noteInputs(): { path: string; text: string; refs?: RstRefs }[] {
+    return this.noteFiles().map((path) => ({ path, text: this.text(path) ?? '', ...(noteFormat(path) === 'rst' ? { refs: this.rstRefs() } : {}) }));
+  }
+
+  /** Where `:doc:`, `:ref:` and `toctree` in `.rst` notes lead; a folder with a `conf.py` is the root of a Sphinx project. */
+  rstRefs(): RstRefs {
+    return (this.refsCache ??= rstRefs(this.noteFiles().map((path) => ({ path, text: this.text(path) ?? '' })), (folder) => existsSync(join(this.root, folder, 'conf.py'))));
   }
 
   /** AsciiDoc files under the docs folder: they are not lat.md sections, and `tg check` says so. */

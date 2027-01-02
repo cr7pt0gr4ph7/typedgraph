@@ -30,15 +30,21 @@ export function hiddenLabel(graph: Graph, role: string, id: string, appearance: 
   return appearance === 'title' ? `${type}: ${String(graph.node(id)?.props.title ?? id)}` : `${markerOf(role, id)} (${type})`;
 }
 
+/** How a link is written: as a wiki link, as a Markdown destination, or as `:doc:` or `:ref:` of reStructuredText. */
+export type LinkKind = 'wiki' | 'markdown' | 'doc' | 'ref';
+
 /** What {@link redactLinks} needs to know about the links it meets. */
 export interface LinkRedaction {
   /**
    * The ids of the nodes a link names: none when it names no node, several when it is ambiguous. `wiki` targets come
-   * without their alias, `markdown` ones as the destination is written.
+   * without their alias, `markdown` ones as the destination is written, and `doc` and `ref` ones as the document path and
+   * label of a reStructuredText role.
    */
-  resolve(target: string, kind: 'wiki' | 'markdown'): readonly string[];
+  resolve(target: string, kind: LinkKind): readonly string[];
   /** The destination a Markdown reference label stands for in the file the text is from. */
   definition?(label: string): string | undefined;
+  /** Whether the text is reStructuredText, where a line of its own in a `toctree` is a link. */
+  rst?: boolean;
   /** How the role sees a node. */
   appearance(id: string): Appearance;
   /** The text in place of a link to a node shown as a marker. */
@@ -48,13 +54,13 @@ export interface LinkRedaction {
 /** What an inline link to a silently hidden node becomes. */
 export const SILENT_LINK = 'another section';
 
-const LINK = /!?\[\[([^\]|\r\n]+)(?:\|[^\]\r\n]*)?\]\]|!?\[(?:[^[\]]|\[[^\]]*\])*\]\(\s*(<[^>\n]*>|[^)\s]*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+const LINK = /!?\[\[([^\]|\r\n]+)(?:\|[^\]\r\n]*)?\]\]|!?\[(?:[^[\]]|\[[^\]]*\])*\]\(\s*(<[^>\n]*>|[^)\s]*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)|:(doc|ref):`((?:[^`\\]|\\[^])+)`|(?<![\w:`])`[^`<>]*<([^`<>]+)>`__?/g;
 /** A reference link, `[text][label]`, `[label][]` or `[label]`, whose destination is elsewhere in the file. */
 const REFERENCE = /!?\[((?:[^[\]]|\[[^\]]*\])*)\](?:\[([^\]\n]*)\])?(?![[(:])/g;
 const DEFINITION = /^ {0,3}\[([^\]\n]+)\]:[ \t]*(<[^>\n]*>|\S+).*$/;
 const HTML_LINK = /<([A-Za-z][\w.]*)\b[^>]*?\s(?:href|to)\s*=\s*\{?\s*(?:"([^"]*)"|'([^']*)'|([^\s>{}]+))[^>]*?(?:\/>|>(?:[^]*?<\/\1\s*>)?)/gi;
 /** The start of a source comment that carries typed edges, before the edge itself. */
-const COMMENT_EDGE = /^\s*(?:\/\/+|\/?\*+|#+|--|;+|<!--)?\s*@tg:\s*/;
+const COMMENT_EDGE = /^\s*(?:\/\/+|\/?\*+|#+|--|;+|<!--|\.\.)?\s*@tg:\s*/;
 
 const labelOf = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
 
@@ -71,15 +77,23 @@ export function linkDefinitions(text: string): Map<string, string> {
 /** The appearance and id of the hidden node a link names, or null when the link stays. */
 function hiddenTarget(m: RegExpMatchArray, r: LinkRedaction): Hidden | null {
   // In a table the alias separator is escaped (`[[a\|b]]`), which leaves the backslash on the target.
-  return m[1] !== undefined ? hiddenAt(m[1].replace(/\\$/, '').trim(), 'wiki', r) : hiddenAt(m[2] ?? '', 'markdown', r);
+  if (m[1] !== undefined) return hiddenAt(m[1].replace(/\\$/, '').trim(), 'wiki', r);
+  if (m[3]) return hiddenAt(named(m[4]!), m[3] as LinkKind, r);
+  return m[5] !== undefined ? hiddenAt(m[5], 'doc', r) : hiddenAt(m[2] ?? '', 'markdown', r);
 }
+
+/** The target in `Title <target>` or `target`. */
+const named = (written: string): string => (/<([^<>]+)>\s*$/.exec(written)?.[1] ?? written).trim();
+
+/** A line that may be an entry of a `toctree`, which a cut text need not show the start of. */
+const ENTRY = /^(\s+)(?:\S.*<[^<>]+>|\S+)\s*$/;
 
 interface Hidden {
   id: string;
   appearance: 'marker' | 'silent';
 }
 
-function hiddenAt(target: string, kind: 'wiki' | 'markdown', r: LinkRedaction): Hidden | null {
+function hiddenAt(target: string, kind: LinkKind, r: LinkRedaction): Hidden | null {
   const ids = r.resolve(target, kind);
   for (const id of ids) {
     const appearance = r.appearance(id);
@@ -118,12 +132,15 @@ export function redactLinks(text: string, r: LinkRedaction): string {
     const definition = DEFINITION.exec(line);
     const hidden = definition && hiddenAt(definition[2]!, 'markdown', r);
     if (hidden) return hidden.appearance === 'silent' ? [] : [r.marker(hidden.id)];
+    const indent = r.rst ? ENTRY.exec(line)?.[1] : undefined;
+    const entry = indent ? hiddenAt(named(line), 'doc', r) : null;
+    if (entry) return entry.appearance === 'silent' ? [] : [indent + r.marker(entry.id)];
     return withoutSilentTargets(line, r) ?? [];
   });
   return lines
     .join('\n')
-    // `replace` passes the match, its two groups, the offset and the text.
-    .replace(LINK, (...args) => shown(args[0], hiddenTarget(args.slice(0, 3) as unknown as RegExpMatchArray, r)))
+    // `replace` passes the match, its five groups, the offset and the text.
+    .replace(LINK, (...args) => shown(args[0], hiddenTarget(args.slice(0, 6) as unknown as RegExpMatchArray, r)))
     .replace(HTML_LINK, (all: string, _tag: string, double?: string, single?: string, bare?: string) => shown(all, hiddenAt(double ?? single ?? bare ?? '', 'markdown', r)))
     .replace(REFERENCE, (all: string, words: string, label?: string) => {
       const dest = r.definition?.(labelOf(label || words));

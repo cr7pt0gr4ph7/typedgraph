@@ -119,7 +119,7 @@ export class LatIndex {
     this.reindex();
   }
 
-  /** Add notes (project-relative `.md`, `.mdx` or `.adoc` paths and text), replacing earlier ones; the lattice and its checks are unchanged. */
+  /** Add notes (project-relative `.md`, `.mdx`, `.rst` or `.adoc` paths and text), replacing earlier ones; the lattice and its checks are unchanged. */
   // @tg: implements:: [[openspec:asciidoc-notes#Hosts index AsciiDoc notes]] {confidence: partial}
   setNotes(files: LatFile[]): void {
     this.noteSections = files.flatMap((f) => (noteFormat(f.path) === 'adoc' ? adocSections(toPosix(f.path), f.text).flat : markdownNoteSections(toPosix(f.path), f.text)));

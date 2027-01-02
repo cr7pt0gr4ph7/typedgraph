@@ -4,6 +4,7 @@ import type { SchemaSet } from '../schema/schema.js';
 import { annotationKey, buildCodeLayer, upsertCodeNode, type CodeLayer, type CodeMode, type CodeSource } from '../code/layer.js';
 import { noteFrontmatter, parseAsciidoc } from '../asciidoc/parse.js';
 import { noteFormat } from '../notes.js';
+import type { RstRefs } from '../rst.js';
 import type { YamlParser } from '../asciidoc/meta.js';
 import { Graph } from '../graph/graph.js';
 import { pathResolver } from '../graph/resolve.js';
@@ -19,8 +20,8 @@ export interface LatGraphOptions {
   code?: { mode: CodeMode; files: CodeSource[] };
   /** OpenSpec requirements to add as `Requirement` and `Scenario` nodes. */
   specs?: SpecIndex | null;
-  /** Markdown, MDX and AsciiDoc notes (project-relative path and text): one node each with its properties, typed edges and links. */
-  notes?: { path: string; text: string }[];
+  /** Notes of every format (project-relative path and text, and for `.rst` where its links lead): one node each with its properties, typed edges and links. */
+  notes?: { path: string; text: string; refs?: RstRefs }[];
   /** YAML parser for the notes' property blocks. */
   parseYaml?: YamlParser;
   /** The project ontology: element declarations decide which untagged elements become nodes and what labels they get. */
@@ -301,7 +302,7 @@ export function buildLatGraph(index: LatIndex, options: LatGraphOptions = {}): {
     // An `@tg:` comment of an MDX page is an annotation where the page is read as code, and an edge of the note where it is not.
     const skipEdge = (e: ParsedEdge) => !!e.hidden && code.resolved.has(annotationKey(n.path, e.line + 1, e.type, e.subpath ? `${e.target}#${e.subpath}` : e.target));
     const page = pageNodes.get(n.path);
-    graph.upsertNote({ path: n.path, text: n.text, skipEdge, frontmatter, ...(error ? { frontmatterError: error } : {}), ...(page ? { edges: page.edges.map((e) => ({ ...e, code: true as const })), extraLabels: ['CodeFile'] } : {}) });
+    graph.upsertNote({ path: n.path, text: n.text, refs: n.refs, skipEdge, frontmatter, ...(error ? { frontmatterError: error } : {}), ...(page ? { edges: page.edges.map((e) => ({ ...e, code: true as const })), extraLabels: ['CodeFile'] } : {}) });
   }
   // A section of a `Person` file also matches `(:LegalEntity)` when the ontology says `Person is LegalEntity`.
   if (options.schemas) graph.setTypeHierarchy(options.schemas.supertypes);

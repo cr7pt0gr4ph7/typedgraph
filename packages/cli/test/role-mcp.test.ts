@@ -390,6 +390,49 @@ describe('commands behind a role', () => {
     for (const text of seen) expect(text).not.toMatch(/zebra/i);
   });
 
+  // @lat: [[tests/rst-notes#Hidden links]]
+  it('hides the names of hidden notes in an .rst page', async () => {
+    const root = project({ ...role(), select: ['MATCH (c:Chapter) RETURN c'] }, {
+      '.tg/config.json': JSON.stringify({ notes: ['book/*.rst'], roles: { reviewer: { ...role(), select: ['MATCH (c:Chapter) RETURN c'] } } }),
+      'book/intro.rst': ':type: Chapter\n\nIntro\n=====\n\nOpening about walrus, see [[Zebranote|zebraalias]], [[Zebra\\_]], :doc:`zebraalias <Zebranote>` and :ref:`zebralabel`.\n\n- relies_on:: :ref:`zebralabel`\n\n.. toctree::\n\n   Zebranote\n   Zebraheading <Zebranote>\n\nClosing.\n',
+      'book/Zebranote.rst': ':type: Idea\n\n.. _zebralabel:\n\nZebraheading\n============\n\nZebratext walrus.\n',
+      'book/Zebra_.rst': ':type: Idea\n\nZebrapart\n=========\n\nZebratext walrus.\n',
+    });
+    const { call } = await connect(root);
+    const seen = [
+      await call('tg_section', { query: 'book/intro.rst#Intro' }),
+      await call('tg_search', { query: 'walrus' }),
+      await call('tg_context', { targets: ['book/intro.rst'] }),
+    ].map((r) => r.text);
+    expect(seen[0]).toContain('Opening about walrus');
+    expect(seen[0]).toContain('Closing.');
+    for (const text of seen) expect(text).not.toMatch(/zebra/i);
+  });
+
+  // @lat: [[tests/rst-notes#Hidden links in a leading paragraph]]
+  it.each(['marker', 'silent'] as const)('hides the titles of :doc: and :ref: links in a leading paragraph with %s', async (outside) => {
+    const select = ['MATCH (c:Chapter) RETURN c'];
+    const root = project({ ...role({ outside }), select }, {
+      '.tg/config.json': JSON.stringify({ notes: ['book/*.rst'], roles: { reviewer: { ...role({ outside }), select } } }),
+      'book/intro.rst': ':type: Chapter\n\nIntro\n=====\n\nOne *walrus* hour, see :doc:`zebraalias <Zebranote>`, :doc:`the\nzebraalias <Zebranote>`, :ref:`zebralabel`, :ref:`zebraalias <zebralabel>`, `zebraalias <Zebranote>`_ and :doc:`the rate <rate>`.\n\nMore.\n',
+      'book/first.rst': ':type: Chapter\n\nFirst\n=====\n\n:doc:`zebraalias <Zebranote>` opens the walrus.\n',
+      'book/rate.rst': ':type: Chapter\n\nRate\n====\n\nA walrus rate.\n',
+      'book/Zebranote.rst': ':type: Idea\n\n.. _zebralabel:\n\nZebraheading\n============\n\nZebratext walrus.\n',
+    });
+    const { call } = await connect(root);
+    const found = (await call('tg_search', { query: 'walrus', limit: 20 })).text;
+    const seen = [
+      found,
+      (await call('tg_locate', { query: 'Intro' })).text,
+      (await call('tg_cypher', { query: 'MATCH (c:Section) RETURN c.summary' })).text,
+      (await call('tg_expand', { text: 'see [[book/intro.rst#Intro]]' })).text,
+    ];
+    const link = outside === 'silent' ? 'another section' : `${markerOf('reviewer', 'book/Zebranote.rst')} (Idea)`;
+    for (const at of [0, 1]) expect(seen[at]).toContain(`One walrus hour, see ${Array(5).fill(link).join(', ')} and :doc:\`the rate <rate>\`.`);
+    expect(found).toContain(`${link} opens the walrus.`);
+    for (const text of seen) expect(text).not.toMatch(/zebra/i);
+  });
+
   // @lat: [[tests/note-extensions#Hidden links]]
   it('hides the names of hidden .markdown and .asciidoc notes', async () => {
     const root = project({ ...role(), select: ['MATCH (c:Chapter) RETURN c'] }, {

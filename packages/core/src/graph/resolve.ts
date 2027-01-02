@@ -65,7 +65,7 @@ function exact(all: string[], name: string): string | null {
  * A `./` or `../` link is anchored to the source note's folder and matches that exact path only.
  * A bare link matches a note of any extension in `scope`; when one name exists in two formats it is ambiguous, resolves
  * to nothing and is reported through the resolver's `ambiguous` method. An explicit extension matches that file only,
- * except that `.md` and `.adoc` fall back to the other spellings of that name (`.markdown`, `.mdx`, `.asciidoc`) when no such file exists.
+ * except that `.md` and `.adoc` fall back to the other spellings of that name (`.markdown`, `.mdx`, `.rst`, `.asciidoc`) when no such file exists.
  */
 // @tg: implements:: [[sidecar#Shared core]] {since: "2026-10-03"}
 // @lat: [[sidecar#Shared core]]

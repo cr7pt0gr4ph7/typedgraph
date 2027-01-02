@@ -24,9 +24,9 @@ Rendering was checked with docutils 0.23.2 and Sphinx 9.2.0. Counts come from th
 - Rejected: docutils. It needs Python at runtime.
 - Rejected: a separate parser, as AsciiDoc has. AsciiDoc needs one because its edges stand in comments; here they stand in the text, as in Markdown.
 
-**2. Properties are a field list before the title** *(open, see below)*. A value is read as YAML, so `[a, b]` is a list and `3` a number; a value that starts with `[[`, or that YAML cannot read, is text. A bullet list is a list. A field without a value, such as `:orphan:`, is no property. Fields after the title are text, because Sphinx shows them.
+**2. Properties are a field list before the title**. A value is read as YAML, so `[a, b]` is a list and `3` a number; a value that starts with `[[`, or that YAML cannot read, is text. A bullet list is a list. A field without a value, such as `:orphan:`, is no property. Fields after the title are text, because Sphinx shows them.
 
-**3. `:doc:`, `:ref:` and `toctree` are links** *(open, see below)*. `:doc:` paths are relative to the page; those that start with `/` begin at the nearest folder above it that holds `conf.py`, else at the project root. `:ref:` labels are looked up in an index of all `.rst` notes. The first note in path order wins when two define one label.
+**3. `:doc:`, `:ref:` and `toctree` are links**. `:doc:` paths are relative to the page; those that start with `/` begin at the nearest folder above it that holds `conf.py`, else at the project root. `:ref:` labels are looked up in an index of all `.rst` notes. The first note in path order wins when two define one label.
 
 **4. Only edge lines report a missing target.** A role or `toctree` entry in the text that finds no note is passed over: Sphinx checks those itself, and the target may be generated or belong to another project.
 
@@ -34,14 +34,14 @@ Rendering was checked with docutils 0.23.2 and Sphinx 9.2.0. Counts come from th
 
 **6. A wiki link whose name ends in `_` is reported.** reStructuredText reads `b_` in `[[b_]]` as a reference and fails. `[[b\_]]` works, and tg drops the backslash.
 
-**7. `.. @tg:` comments are read by the code scan,** which covers `.rst` files by default: the row for `.rst` in the table of note extensions has `scanned: true`, and `ownEntry`. Whether such a comment is also an edge of the note is open, see C. An edge counts once either way.
+**7. `.. @tg:` comments are read by the code scan,** which covers `.rst` files by default: the row for `.rst` in the table of note extensions has `scanned: true`, and `ownEntry`. In a note such a comment is also an edge of the note, see C, and counts once.
 - `.. @lat:` is not read, because `lat check` does not read it either.
 
 **8. Ids and links follow MDX.** Section ids keep `.rst`, a link without an extension finds an `.rst` note, and `setup.md` beside `setup.rst` makes `[[setup]]` ambiguous.
 
-## Open Questions
+## Settled Questions
 
-Each has a recommendation; the specs of this change are written for it.
+The user chose the recommended option in all three.
 
 **A. Where do properties stand?**
 

@@ -6,6 +6,10 @@ All notable changes to the Typed Graph plugin, the `tg` CLI, the core library an
 
 ### Added
 
+- **reStructuredText notes.** `.rst` files are read like `.md` notes: sections, links and typed edges, with properties in the field list before the title (`:type: Decision`). Name them in `notes` with an entry that ends in `.rst`, such as `docs/**/*.{md,rst}`.
+- **Sphinx links.** In `.rst` notes, `:doc:`, `:ref:` and `toctree` entries are links, and `:doc:` and `:ref:` can be the target of an edge line: ``- motivated_by:: :ref:`session-limit` {since: "2.3"}``.
+- **Edges in `.rst` comments.** `.. @tg: rel:: [[X]]` in an `.rst` file is an edge that the page does not show.
+- **Names that end in `_` in `.rst` notes.** `tg check` warns about `[[name_]]`, which breaks a Sphinx build, and suggests `[[name\_]]`.
 - **`.markdown` and `.asciidoc` notes.** Every command that reads `notes` reads these files as it reads `.md` and `.adoc` ones, and links find them with or without the extension. `tg init` proposes `.asciidoc` files too. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` read them as well; the settings that turn `.adoc` off cover `.asciidoc`. The docs folder stays `.md` only.
 - **`.markdown` notes in `tg export`.** Both formats write them as `.md` and change the links to them. If `a.md` and `a.markdown` are in one folder, the second becomes `a-markdown.md`, and the report names it.
 - **`.markdown` schema notes.** A `.markdown` file in the schema folder declares types as a `.md` one does, in the CLI, Obsidian, VS Code and the sidecar. An import updates it in place. Files that were ignored until now take effect, so a type that a `.md` note declares too is reported as `duplicate-declaration`, an error in `tg validate`.

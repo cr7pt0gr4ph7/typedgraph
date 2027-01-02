@@ -68,6 +68,7 @@ Test specifications whose leaf sections must each be referenced by exactly one `
 - [[config-files]] — file lists in `.tg/config.json`: files, folders, braces, MDX entries and the `code` setting
 - [[exclude]] — what `notes` and `code` in `.tg/config.json` leave out: `exclude` and `useGitignore`
 - [[mdx-notes]] — MDX notes: what is read of an `.mdx` file, links, findings, roles
+- [[rst-notes]] — reStructuredText notes: what is read of an `.rst` file, links, findings, roles
 - [[note-extensions]] — `.markdown` and `.asciidoc` notes: folders, links, annotations, `tg init`, roles and other hosts
 - [[asciidoc-notes]] — AsciiDoc notes: parser, render safety, graph, links, chunks, export, new notes and hosts
 - [[document-elements]] — descriptions, element and section declarations, scanner, `#^id` links, element nodes, shape checks, SHACL and CLI

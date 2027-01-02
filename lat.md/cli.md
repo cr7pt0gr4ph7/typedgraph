@@ -1018,9 +1018,9 @@ Installers run before planning, so the skills they write are patched in the same
 
 ## Markdown notes
 
-The `notes` entries of `.tg/config.json` name files, folders or globs of Markdown, MDX and AsciiDoc files outside the docs folder that the CLI reads as notes, one typed node each with its properties.
+The `notes` entries of `.tg/config.json` name files, folders or globs of Markdown, MDX, reStructuredText and AsciiDoc files outside the docs folder that the CLI reads as notes, one typed node each with its properties.
 
-Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty graph and a passing check. `Project.noteFiles` in `packages/cli/src/project.mts` matches the entries ([[cli#File lists in the config]]) and leaves out the docs, schema and templates folders. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the nodes, resolves links between notes as a vault does through [[packages/core/src/graph/resolve.ts#pathResolver]], then tries docs sections; a link to a section of a note ends at the note. [[packages/core/src/latmd/index.ts#LatIndex#setNotes]] makes their sections findable and gives a name used in the docs folder to the docs folder, so `tg check` and `lat check` still agree on it. `checkNotes` reports a link to nothing as a warning, because a note may be planned before it is written, and warns when the entries match no file. What tg reads of an `.mdx` file is in [[mdx]]. Specs are in [[tests/markdown-notes]].
+Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty graph and a passing check. `Project.noteFiles` in `packages/cli/src/project.mts` matches the entries ([[cli#File lists in the config]]) and leaves out the docs, schema and templates folders. [[packages/core/src/latmd/graph.ts#buildLatGraph]] adds the nodes, resolves links between notes as a vault does through [[packages/core/src/graph/resolve.ts#pathResolver]], then tries docs sections; a link to a section of a note ends at the note. [[packages/core/src/latmd/index.ts#LatIndex#setNotes]] makes their sections findable and gives a name used in the docs folder to the docs folder, so `tg check` and `lat check` still agree on it. `checkNotes` reports a link to nothing as a warning, because a note may be planned before it is written, and warns when the entries match no file. What tg reads of an `.mdx` file is in [[mdx]], and of an `.rst` file in [[rst]]. Specs are in [[tests/markdown-notes]].
 
 - motivated_by:: [[architecture#Source of truth]] {since: "0.41"}
 - motivated_by:: [[cli#Compatibility contract]] {since: "0.41", note: "docs names win over notes"}
@@ -1029,7 +1029,7 @@ Before 0.41 only `.adoc` files were read, so a Markdown entry gave an empty grap
 
 [[packages/core/src/notes.ts#noteFile]] is the one place that knows which extensions are notes, so another spelling of a format is one more line in its table.
 
-A line says how the file is read, which usual spelling a link may stand for, whether annotations are scanned in it, and whether it needs an entry of its own in `notes`. Every host reads both spellings of Markdown and AsciiDoc ([[cli#Note extensions#Every host reads both spellings]]). `cliOnly` would keep an extension to the CLI: core functions that Obsidian, VS Code and the sidecar call too take a `NoteScope`, `shared` by default, and only the CLI passes `cli`. Specs are in [[tests/note-extensions]].
+A line says how the file is read, which usual spelling a link may stand for, whether annotations are scanned in it, and whether it needs an entry of its own in `notes`. Every host reads both spellings of Markdown and AsciiDoc ([[cli#Note extensions#Every host reads both spellings]]). `cliOnly` keeps an extension to the CLI, as for `.rst` ([[rst]]): core functions that Obsidian, VS Code and the sidecar call too take a `NoteScope`, `shared` by default, and only the CLI passes `cli`. Specs are in [[tests/note-extensions]].
 
 - motivated_by:: [[cli#Markdown notes]] {since: "0.50"}
 
@@ -1060,7 +1060,7 @@ A `.markdown` file directly in the schema folder is a schema note like a `.md` o
 
 ### Folders take in both spellings
 
-A folder or open glob in `notes` covers `.markdown` and `.asciidoc`, because they are other names for formats it already covers. MDX is a format of its own and still needs an entry that ends in `.mdx`.
+A folder or open glob in `notes` covers `.markdown` and `.asciidoc`, because they are other names for formats it already covers. MDX and reStructuredText are formats of their own and need an entry that ends in `.mdx` or `.rst`.
 
 An upgrade can therefore bring findings for files nobody listed by name. The changelog and the site say so and name the entry that takes them out, `!docs/**/*.markdown`. `tg init` proposes `.asciidoc` files as it does `.adoc` ones; `.markdown` files alone make no proposal, as `.md` files do not.
 
@@ -1086,13 +1086,13 @@ The edge lines of a `.markdown` note come from the note and its `@tg:` comments 
 
 `notes` and `code` in `.tg/config.json` are lists of files, folders or globs of either, with `{a,b}` groups; `!` takes files back out and the last match wins. A list is short for `{include: […]}`.
 
-`globMatcher` in `packages/cli/src/globs.mts` expands the braces and hands the rest to [[packages/core/src/code/ignore.ts#compileIgnore]], so a pattern means what it means in a `.gitignore`. A folder in `notes` stands for its `.md`, `.markdown`, `.adoc` and `.asciidoc` files. An `.mdx` file needs an entry that ends in `.mdx`, so a config written before MDX was read keeps its files, while a `!` entry of any form takes MDX out too. The object form adds what to leave out ([[cli#Excluded files]]); [[packages/core/src/config.ts#fileSelection]] gives readers one shape for both. Specs are in [[tests/config-files]].
+`globMatcher` in `packages/cli/src/globs.mts` expands the braces and hands the rest to [[packages/core/src/code/ignore.ts#compileIgnore]], so a pattern means what it means in a `.gitignore`. A folder in `notes` stands for its `.md`, `.markdown`, `.adoc` and `.asciidoc` files. An `.mdx` or `.rst` file needs an entry that ends in its extension, so a config written before those formats were read keeps its files, while a `!` entry of any form takes them out too. The object form adds what to leave out ([[cli#Excluded files]]); [[packages/core/src/config.ts#fileSelection]] gives readers one shape for both. Specs are in [[tests/config-files]].
 
 - motivated_by:: [[architecture#Shared project config]] {since: "0.49"}
 
 ## Code files
 
-`code` in `.tg/config.json` lists the files scanned for annotations and symbols. Without it tg scans every file, `.mdx` and `.markdown` included, except what [[cli#Excluded files]] leaves out.
+`code` in `.tg/config.json` lists the files scanned for annotations and symbols. Without it tg scans every file, `.mdx`, `.rst` and `.markdown` included, except what [[cli#Excluded files]] leaves out.
 
 A project whose docs show annotations as examples lists its source folders, so `tg check` does not take the examples for links. `Project.isCodePath` in `packages/cli/src/project.mts` judges a path alone, so `tg impact` can ask it about a deleted file, and `Project.sourceFiles` leaves out nested projects, whose links belong to their own docs. `lat check` does not know the setting and scans every file, so the two can differ when a listed test spec is mentioned only outside `code`. The VS Code extension reads neither list and indexes the workspace itself.
 

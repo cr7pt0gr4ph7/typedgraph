@@ -63,7 +63,7 @@ const linkOf = (id: string) => /[[\]|\r\n]/.test(id) ? null : `[[${id}]]`
 // Not `isMarkdownNote`: Vaultdraw holds this code without core.
 function nodeLabel(node: Node): string {
   const [file = '', ...symbol] = node.id.split('#')
-  if (/\.[a-z]+$/i.test(file) && !/\.(?:mdx?|markdown)$/.test(file)) return symbol.join('.') || file.split('/').at(-1)!
+  if (/\.[a-z]+$/i.test(file) && !/\.(?:mdx?|markdown|rst)$/.test(file)) return symbol.join('.') || file.split('/').at(-1)!
   return node.title
 }
 

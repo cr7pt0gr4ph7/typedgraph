@@ -2,7 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   cutElements, CypherError, DEFAULT_ROLE_BUDGET, DEFAULT_ROLE_OUTSIDE, edgeNames, ELEMENT_LABEL, GRAPH_EDGE_TYPES, GRAPH_LABELS, hiddenLabel, isAsciidocNote, isCodeOnly, isMarkdownNote, isSessionTarget, isSpecTarget,
-  limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf, noteMarkdown, noteNames, otherSpellings, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
+  limitGraph, linkDefinitions, markdownTarget, markerOf, nodeTypeOf, noteFormat, noteMarkdown, noteNames, otherSpellings, paragraphText, parseQuery, queryNames, redactLinks, RoleError, roleVisibility, TG_CONFIG_PATH, type Appearance, type Graph, type GraphNode, type GraphView, type LinkKind, type LinkRedaction, type RoleConfig, type SchemaSet, type SourceLine,
 } from '@typedgraph/core';
 import { configFindingMessage } from './config.mjs';
 import { fence, HEADER } from './context.mjs';
@@ -136,13 +136,13 @@ export class ProjectRoles {
   }
 
   /** The graph nodes a written link names. */
-  private linked(target: string, kind: 'wiki' | 'markdown', file: string | null): string[] {
+  private linked(target: string, kind: LinkKind, file: string | null): string[] {
     // A link written in a note names a note before a docs file of the same name.
     const inNote = kind === 'wiki' && file !== null && this.noteSet.has(file);
-    const key = `${kind}\0${kind === 'markdown' ? file : inNote}\0${target}`;
+    const key = `${kind}\0${kind === 'wiki' ? inNote : file}\0${target}`;
     let ids = this.links.get(key);
     if (!ids) {
-      const found = kind === 'markdown' ? this.markdownLink(target, file) : [...(inNote ? this.notesNamed(target.split('#')[0]!.trim()) : []), ...this.wikiTarget(target)];
+      const found = kind === 'doc' || kind === 'ref' ? this.rstLink(target, kind, file) : kind === 'markdown' ? this.markdownLink(target, file) : [...(inNote ? this.notesNamed(target.split('#')[0]!.trim()) : []), ...this.wikiTarget(target)];
       this.links.set(key, (ids = found.filter((id) => this.graph.node(id))));
     }
     return ids;
@@ -175,6 +175,14 @@ export class ProjectRoles {
     if (!name) return [];
     const ends = [name, ...noteNames(name).flat()].map((n) => `/${n.toLowerCase()}`);
     return this.project.noteFiles().filter((f) => ends.some((e) => `/${f.toLowerCase()}`.endsWith(e)));
+  }
+
+  /** The note a `:doc:`, `:ref:` or `toctree` entry names; only an `.rst` file has them. */
+  private rstLink(target: string, kind: 'doc' | 'ref', file: string | null): string[] {
+    if (file === null || noteFormat(file) !== 'rst') return [];
+    const refs = this.project.rstRefs();
+    const found = kind === 'ref' ? refs.label(target) : refs.doc(target.replace(/#.*$/, ''), file).path;
+    return found === null ? [] : [found];
   }
 
   private markdownLink(dest: string, file: string | null): string[] {
@@ -242,7 +250,7 @@ export class RoleLens {
     readonly name: string,
     readonly role: RoleConfig,
     private readonly seen: ReadonlyMap<string, Appearance>,
-    private readonly linked: (target: string, kind: 'wiki' | 'markdown', file: string | null) => string[],
+    private readonly linked: (target: string, kind: LinkKind, file: string | null) => string[],
   ) {}
 
   get budget(): number {
@@ -295,8 +303,11 @@ export class RoleLens {
 
   /** Text written in `file`, with every link to a hidden node redacted. */
   redact(text: string, file: string | null): string {
+    const rst = file !== null && noteFormat(file) === 'rst';
     const r: LinkRedaction = {
-      resolve: (target, kind) => this.linked(target, kind, file),
+      rst,
+      // reStructuredText needs `[[private\_]]` for the note `private_`.
+      resolve: (target, kind) => this.linked(rst && kind === 'wiki' ? target.replace(/\\(.)/g, '$1') : target, kind, file),
       definition: (label) => this.definitionsOf(file).get(label),
       appearance: (id) => this.seen.get(id) ?? 'visible',
       marker: (id) => hiddenLabel(this.graph, this.name, id, 'marker')!,

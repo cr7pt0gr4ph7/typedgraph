@@ -2,6 +2,7 @@ import { parseEdges, type Diagnostic, type Sign } from '../edges/parse.js';
 import type { Props } from '../edges/props.js';
 import type { LatIndex, LinkResult } from '../latmd/index.js';
 import { edgeNames, type TypeSchema } from '../schema/schema.js';
+import { noteMarkdown } from '../mdx.js';
 import { isMarkdownNote, noteFormat, type NoteScope } from '../notes.js';
 import { scanFile, type CodeSymbol } from './symbols.js';
 
@@ -40,6 +41,7 @@ const LAT_REF = /(?:\/\/|#)\s*@lat:\s*\[\[([^\]]+)\]\]/g;
 const TG_REF = /(?:\/\/+|#+|--|\/\*+|\*+|<!--|;+)\s*@tg:\s*(.*)$/;
 const MDX_COMMENT_START = /^\s*(?:\{?\s*\/\*|\*|\/\/|<!--)/;
 const MDX_COMMENT_LINE = /^\s*(?:\{\s*\/\*.*\*\/\s*\}|\/\/.*|<!--.*-->)\s*$/;
+const RST_COMMENT = /^\s*\.\.\s+@tg:/;
 const COMMENT_LINE = /^\s*(?:\/\/|#|\*|\/\*|\*\/|--|<!--)/;
 const SEGMENT_SPLIT = /,\s*(?=[+-]?[\p{L}_][\p{L}\p{N}_-]*::)/u;
 
@@ -149,11 +151,14 @@ function testCallAfter(lines: string[], runEnd1: number): string | null {
 // @lat: [[cli#Annotations]]
 // @tg: implements:: [[openspec:tg-annotations#lat annotations]]
 // @tg: implements:: [[openspec:tg-annotations#tg annotations]]
+// @tg: implements:: [[openspec:tg-annotations#Annotations in reStructuredText comments]]
 export function scanAnnotations(path: string, text: string, noteScope: NoteScope = 'shared'): AnnotationScan {
   const annotations: Annotation[] = [];
   const diagnostics: Diagnostic[] = [];
   if (!text.includes('@lat:') && !text.includes('@tg:')) return { annotations, diagnostics };
   const lines = text.split(/\r?\n/);
+  // In reStructuredText `.. @tg:` is a comment, unless it stands in a literal block; converted it is one Markdown knows.
+  const converted = noteFormat(path) === 'rst' && /^\s*\.\.\s+@tg:/m.test(text) ? noteMarkdown(path, text).split('\n') : null;
   let symbols: CodeSymbol[] | null | undefined;
   const symbolsOf = (): CodeSymbol[] | null => (symbols === undefined ? (symbols = scanFile(path, text)?.symbols ?? null) : symbols);
 
@@ -168,8 +173,8 @@ export function scanAnnotations(path: string, text: string, noteScope: NoteScope
     for (let m = LAT_REF.exec(line); m; m = LAT_REF.exec(line)) {
       annotations.push({ kind: 'lat', file: path, line: i + 1, edges: [{ type: 'references', sign: 1, target: m[1]!, props: {} }], source: sourceAt(i, runEnd1) });
     }
-    const tg = TG_REF.exec(line);
-    // In a Markdown or MDX page `@tg: {…}` sets properties for its readers as a note; it is no edge.
+    const tg = TG_REF.exec(line) ?? (converted && RST_COMMENT.test(line) ? TG_REF.exec(converted[i]!) : null);
+    // In a page read as a Markdown note `@tg: {…}` sets properties for its readers as a note; it is no edge.
     if (tg && !(isMarkdownNote(path) && tg[1]!.startsWith('{'))) {
       const { edges, diagnostics: d } = parsePayload(tg[1]!, path, i + 1, noteScope);
       diagnostics.push(...d);

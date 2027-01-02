@@ -2,6 +2,7 @@ import { frontmatterEdges, markdownTarget, parseEdges, type Diagnostic, type Par
 import type { Props } from '../edges/props.js';
 import { parseAsciidoc, type AsciidocSection } from '../asciidoc/parse.js';
 import { mdxPropsDiagnostics, noteMarkdown } from '../mdx.js';
+import { rstLinkDiagnostics, type RstRefs } from '../rst.js';
 import { noteFormat, noteStem, type NoteScope } from '../notes.js';
 import { st, styledMessage } from '../styling.js';
 import type { YamlParser } from '../asciidoc/meta.js';
@@ -74,6 +75,8 @@ export interface NoteInput {
   extraLabels?: readonly string[];
   /** True for an edge in the text that the graph already holds from elsewhere, such as from an `@tg:` comment read as code. */
   skipEdge?: (edge: ParsedEdge) => boolean;
+  /** Where the links of an `.rst` note lead; without it they make no edges. */
+  refs?: RstRefs;
 }
 
 export interface GraphOptions extends ParseOptions {
@@ -315,12 +318,13 @@ export class Graph implements GraphView {
       return;
     }
     this.incompleteEdgeNotes.delete(note.path);
-    const adoc = noteFormat(note.path) === 'adoc' ? parseAsciidoc(note.text, note.path, { parseYaml: this.options.parseYaml, linkEdges: this.options.linkEdges, noteScope: this.options.noteScope }) : null;
+    const format = noteFormat(note.path);
+    const adoc = format === 'adoc' ? parseAsciidoc(note.text, note.path, { parseYaml: this.options.parseYaml, linkEdges: this.options.linkEdges, noteScope: this.options.noteScope }) : null;
     if (adoc) this.adocSections.set(note.path, adoc.sections);
     else this.adocSections.delete(note.path);
-    const text = adoc ? note.text : noteMarkdown(note.path, note.text);
+    const text = adoc ? note.text : noteMarkdown(note.path, note.text, note.refs);
     // An MDX page writes the elements of its type as JSX, which is in the text as written.
-    if (!adoc && note.text) this.outlines.set(note.path, { headings: scanHeadings(text).map((h) => h.text), elements: /^ {0,3}</m.test(note.text) ? scanElements(note.text) : [] });
+    if (!adoc && note.text) this.outlines.set(note.path, { headings: scanHeadings(text).map((h) => h.text), elements: format !== 'rst' && /^ {0,3}</m.test(note.text) ? scanElements(note.text) : [] });
     else this.outlines.delete(note.path);
     // A host that cannot read AsciiDoc metadata hands none; the parsed properties stand in.
     const frontmatter = note.frontmatter ?? adoc?.meta ?? null;
@@ -338,7 +342,8 @@ export class Graph implements GraphView {
     });
     const { edges: inText, diagnostics: bodyDiagnostics } = adoc ? { edges: adoc.edges, diagnostics: adoc.warnings } : parseEdges(text, note.path, this.options);
     const parsed = note.skipEdge ? inText.filter((e) => !note.skipEdge!(e)) : inText;
-    if (text !== note.text) bodyDiagnostics.push(...mdxPropsDiagnostics(note.path, note.text, text, parsed));
+    if (format === 'mdx') bodyDiagnostics.push(...mdxPropsDiagnostics(note.path, note.text, text, parsed));
+    if (format === 'rst') bodyDiagnostics.push(...rstLinkDiagnostics(note.path, note.text));
     if (!adoc) numberIncludes(parsed);
     const diagnostics = note.frontmatterError && !adoc?.metaError ? [frontmatterYaml(note.path, note.frontmatterError), ...bodyDiagnostics] : bodyDiagnostics;
     const fromFrontmatter = this.options.frontmatterEdges ? frontmatterEdges(frontmatter, note.path, diagnostics) : [];

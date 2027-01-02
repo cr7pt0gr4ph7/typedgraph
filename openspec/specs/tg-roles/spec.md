@@ -106,6 +106,13 @@ Where visible text links to a hidden node, the link SHALL be redacted along with
 - **WHEN** the first paragraph of a visible section holds `[rotating tokens](decisions.md#token-rotation)` and that Decision is hidden with `marker`
 - **THEN** `tg_search`, `tg_locate` and `tg_cypher` show the paragraph with the marker in place of the link, and `rotating tokens` appears nowhere
 
+### Requirement: Hidden links in reStructuredText
+In an `.rst` note, `:doc:` and `:ref:` roles and `toctree` entries that name a hidden note SHALL be redacted as other links to it are, with their titles, also in the leading paragraph that search and queries give as a summary.
+
+#### Scenario: Label of a hidden note
+- **WHEN** a visible `.rst` page holds ``:ref:`Token rotation <rotation>` `` and the note with that label is hidden with `marker`
+- **THEN** the marker stands in its place, and `Token rotation` appears nowhere
+
 ### Requirement: Role listing
 `tg role list` SHALL list each role with its purpose, the number of visible sections, requirements and scenarios, and its estimated size against its budget. With no roles declared it SHALL say so and exit 0. It SHALL support `--json`.
 

@@ -1,5 +1,5 @@
 /** How a note file is read. */
-export type NoteFormat = 'md' | 'adoc' | 'mdx';
+export type NoteFormat = 'md' | 'adoc' | 'mdx' | 'rst';
 
 /** Which note files a caller knows: `shared` for the ones every host reads, `cli` for those the CLI reads as well. */
 export type NoteScope = 'shared' | 'cli';
@@ -8,7 +8,7 @@ interface NoteFile {
   /** Lower case, with the dot. */
   ext: string;
   format: NoteFormat;
-  /** The usual spelling: a link that ends in it finds this file too when no file of that exact name exists. */
+  /** The family's usual spelling: a link that ends in it finds this file too when no file of that exact name exists. */
   usual: '.md' | '.adoc';
   /** Read by the CLI alone; elsewhere a file of this name is no note. */
   cliOnly?: true;
@@ -23,6 +23,7 @@ const NOTE_FILES: readonly NoteFile[] = [
   { ext: '.md', format: 'md', usual: '.md', scanned: false },
   { ext: '.markdown', format: 'md', usual: '.md', scanned: true },
   { ext: '.mdx', format: 'mdx', usual: '.md', scanned: true, ownEntry: true },
+  { ext: '.rst', format: 'rst', usual: '.md', scanned: true, cliOnly: true, ownEntry: true },
   { ext: '.adoc', format: 'adoc', usual: '.adoc', scanned: false },
   { ext: '.asciidoc', format: 'adoc', usual: '.adoc', scanned: false },
 ];
@@ -43,7 +44,7 @@ export function noteFormat(path: string, scope: NoteScope = 'cli'): NoteFormat {
 /** Whether a path ends in a note extension. */
 export const isNoteFile = (path: string, scope: NoteScope = 'cli'): boolean => noteFile(path, scope) !== null;
 
-/** Whether a path is a Markdown note, MDX and every spelling included. */
+/** Whether a path is a note read as Markdown: every spelling, and the formats converted to it, MDX and reStructuredText. */
 export const isMarkdownNote = (path: string): boolean => noteFile(path)?.usual === '.md';
 
 /** Whether a path is an AsciiDoc note in any spelling. */
@@ -61,8 +62,8 @@ export function noteNames(name: string, scope: NoteScope = 'cli'): string[][] {
 }
 
 /**
- * The other spellings a link that ends in the usual extension may mean when no file has that exact name: `setup.markdown`
- * and `setup.mdx` for `setup.md`. A Markdown link without an extension arrives as `.md`, an AsciiDoc one as `.adoc`.
+ * The other spellings a link that ends in the usual extension may mean when no file has that exact name: `setup.markdown`,
+ * `setup.mdx` and `setup.rst` for `setup.md`. A Markdown link without an extension arrives as `.md`, an AsciiDoc one as `.adoc`.
  */
 export function otherSpellings(path: string, scope: NoteScope = 'cli'): string[] {
   const file = noteFile(path, scope);

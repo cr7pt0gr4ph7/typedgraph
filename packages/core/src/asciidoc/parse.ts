@@ -10,6 +10,7 @@ import { frontmatterClose, splitFrontmatter } from '../schema/frontmatter.js';
 import { oneLineYaml, parseMapping, type YamlParser } from './meta.js';
 import { scanLines, type ScannedLine } from './scan.js';
 import { isAsciidocNote, isNoteFile, noteFormat, noteStem, type NoteScope } from '../notes.js';
+import { rstProperties } from '../rst.js';
 import { st, styledMessage, type StyledText } from '../styling.js';
 
 export interface AsciidocOptions {
@@ -83,7 +84,7 @@ export interface AsciidocParse {
 
 /**
  * Properties of a note as its host hands them to the graph: the parsed YAML frontmatter of a Markdown note,
- * or the merged leading comment block and `:tg-*:` attributes of an AsciiDoc note. `error` is a one-line
+ * the merged leading comment block and `:tg-*:` attributes of an AsciiDoc note, or the field list of an `.rst` note. `error` is a one-line
  * message when the YAML is invalid.
  */
 // @tg: implements:: [[openspec:node-vault-loader#Read a note read-only]] {confidence: partial}
@@ -92,6 +93,7 @@ export function noteFrontmatter(path: string, text: string, parseYaml?: YamlPars
     const r = parseAsciidoc(text, path, { parseYaml });
     return { frontmatter: r.meta, error: r.metaError };
   }
+  if (noteFormat(path) === 'rst') return { frontmatter: rstProperties(text, parseYaml), error: null };
   const { yaml } = splitFrontmatter(text);
   if (yaml === null) return { frontmatter: null, error: null };
   try {
