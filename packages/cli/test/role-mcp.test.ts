@@ -181,6 +181,35 @@ describe('commands behind a role', () => {
     expect((await excluded.call('tg_section', { query: HIDDEN })).text).toContain(`${marker} (Decision)`);
   });
 
+  // @lat: [[tests/tg-roles#Role results#Hidden links in the JSON of a section]]
+  // @tg: verifies:: [[openspec:tg-agent-integration#Role results#Hidden link in the JSON of a section]] {level: integration}
+  it('gives a hidden end of a link in tg section --json as its marker, its title or not at all', async () => {
+    const shown = { marker: { hidden: true, id: markerOf('reviewer', HIDDEN), type: 'Decision' }, title: { hidden: true, id: markerOf('reviewer', HIDDEN), type: 'Decision', title: 'Zebratitle tokens' }, silent: null };
+    for (const [outside, end] of Object.entries(shown)) {
+      const root = project(role({ outside }), { 'lat.md/constraints.md': `${FILES['lat.md/constraints.md']!}\nSee [[decisions#Zebragone]].\n` });
+      const section = async (id: string) => JSON.parse((await tg(root, ['section', '--json', id], { role: servedRole(root, 'reviewer') })).out);
+      const limit = await section(LIMIT);
+      const ends = end ? [end] : [];
+      expect(limit.outgoingLinks, outside).toEqual([...ends, { id: 'openspec:auth#Login', file: 'openspec/specs/auth/spec.md', line: 5 }]);
+      expect(limit.incomingLinks, outside).toEqual(ends);
+      expect((await section('openspec:auth#Login')).incomingLinks, outside).toContainEqual({ id: LIMIT, file: 'lat.md/constraints.md', line: 13 });
+    }
+  });
+
+  // @lat: [[tests/tg-roles#Role results#Hidden links in the JSON of a section]]
+  it('gives a link to a hidden MDX note in tg section --json as its marker, or not at all', async () => {
+    for (const outside of ['marker', 'silent']) {
+      const reviewer = { ...role({ outside }), select: ['MATCH (c:Constraint) RETURN c'] };
+      const root = project(reviewer, {
+        '.tg/config.json': JSON.stringify({ notes: ['book/*.mdx'], roles: { reviewer } }),
+        'book/plan.mdx': '---\ntype: Idea\n---\n# Zebraplan\n\nexport const Budget = "zebratext";\n',
+        'lat.md/more.md': '---\ntype: Constraint\n---\n# More\n\nRules.\n\n## Money\n\nSee [[book/plan.mdx#Budget]].\n',
+      });
+      const r = await tg(root, ['section', '--json', 'more#Money'], { role: servedRole(root, 'reviewer') });
+      expect(JSON.parse(r.out).outgoingLinks, outside).toEqual(outside === 'silent' ? [] : [{ hidden: true, id: markerOf('reviewer', 'book/plan.mdx'), type: 'Idea' }]);
+    }
+  });
+
   // @lat: [[tests/tg-roles#Role results#Hidden section behind a silent role]]
   // @tg: verifies:: [[openspec:tg-agent-integration#Role results#Hidden section behind a silent role]] {level: integration}
   it('answers a silently hidden id like one that does not exist', async () => {

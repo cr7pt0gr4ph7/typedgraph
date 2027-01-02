@@ -246,6 +246,10 @@ A command that does not support roles, such as `tg check`, fails when a role is 
 
 A hidden id is answered with its marker and type, or its type and title where the role shows titles; an excluded one keeps the marker.
 
+### Hidden links in the JSON of a section
+
+In `tg section --json`, a link to or from a hidden node is its marker, its type and title where the role shows titles, or left out behind a silent role.
+
 ### Hidden section behind a silent role
 
 Behind a silent role a hidden section or requirement gets the same answer from every tool as an id that does not exist.

@@ -5,7 +5,7 @@ import { usageText } from '../cli/help.mjs';
 import { resolveAnnotationTarget } from '../intent.mjs';
 import { describeSpec, elementById, findSpecs, pickElement, pickSection, seesElement, specById, specEntries, unknownSpec, type SpecEntry } from '../lookup.mjs';
 import { NoLatDir, Project } from '../project.mjs';
-import { hiddenLines, type HiddenMatch, type RoleLens } from '../roles.mjs';
+import { hiddenLines, type HiddenMatch, type HiddenNode, type RoleLens } from '../roles.mjs';
 import { st } from '../cli/styling.mjs';
 
 /** The project, and how the reader sees it when the output is for a role. */
@@ -64,14 +64,14 @@ const sectionBody = (reader: Reader, s: Section): string => quoteBody((sectionTe
 /** Source lines as the reader may see them: a comment can link to hidden content. */
 const redacted = (lens: RoleLens | null, lines: string[], file: string): string[] => (lens && lines.length ? lens.redact(lines.join('\n'), file).split('\n') : lines);
 
-function snippetOf(project: Project, file: string, symbol: string | null): { range: string; lines: string[] } | null {
+function snippetOf(project: Project, file: string, symbol: string | null): { range: string; line?: number; lines: string[] } | null {
   const text = project.text(file);
   if (text === null) return null;
   if (!symbol) return { range: file, lines: [] };
   const hit = lookupSymbol(file, text, symbol);
   if (hit.status !== 'found') return { range: file, lines: [] };
   const lines = text.split('\n').slice(hit.symbol.startLine - 1, hit.symbol.endLine);
-  return { range: `${file}:${hit.symbol.startLine}-${hit.symbol.endLine}`, lines: lines.slice(0, 5) };
+  return { range: `${file}:${hit.symbol.startLine}-${hit.symbol.endLine}`, line: hit.symbol.startLine, lines: lines.slice(0, 5) };
 }
 
 /** Code lines around an annotation, as lat.md shows them: two before, three after. */
@@ -102,16 +102,36 @@ function mentionNode({ project, lens }: Reader, id: string): string[] {
 /** Whether `tg check` wants this link to lead somewhere: it reads the docs folder only, other notes may link attachments. */
 const mustResolve = (project: Project, file: string, target: string): boolean => file.startsWith(`${project.latDirName}/`) && !isSessionTarget(target);
 
-/** Sections other than `except` with a wiki link that `hit` accepts, in reading order; links in an element a role hides do not count. */
-function linkingSections({ project, lens }: Reader, hit: (target: string) => boolean, except?: string): Section[] {
+/** Sections other than `except` with a wiki link that `hit` accepts, each with the line of its first one, in reading order; links in an element a role hides do not count. */
+function linksFrom({ project, lens }: Reader, hit: (target: string) => boolean, except?: string): Map<Section, number> {
   const index = project.index();
-  const out = new Set<Section>();
+  const out = new Map<Section, number>();
   for (const r of index.refs()) {
     if (r.fromSection === except || !hit(r.target)) continue;
     const from = index.section(r.fromSection);
-    if (from && !lens?.isCut(from.filePath, r.line)) out.add(from);
+    if (from && !out.has(from) && !lens?.isCut(from.filePath, r.line)) out.set(from, r.line);
   }
-  return [...out];
+  return out;
+}
+
+const linkingSections = (reader: Reader, hit: (target: string) => boolean, except?: string): Section[] => [...linksFrom(reader, hit, except).keys()];
+
+/** One end of a link in the JSON of `tg section`: a node or code by its id, or only its label when a role hides it. */
+type LinkEnd = { id: string; file: string; line: number | null } | { id: string; missing: true } | HiddenNode;
+
+/** A node a link leads to or comes from; nothing for a silently hidden one. */
+const linkEnd = (lens: RoleLens | null, id: string, file: string, line: number | null): LinkEnd[] => (!lens || lens.sees(id) ? [{ id, file, line }] : [lens.hidden(id)].filter((h) => h !== null));
+
+/** The sections with a link, each with the line of the link. */
+const incomingLinks = ({ lens }: Reader, from: Map<Section, number>): LinkEnd[] => [...from].flatMap(([s, line]) => linkEnd(lens, s.id, s.filePath, line));
+
+/** The file and first line of the requirement, scenario or element with this id. */
+function nodeLoc(project: Project, id: string): { file: string; line: number } {
+  const spec = specById(project, id);
+  if (spec) return { file: spec.file, line: spec.startLine };
+  const r = project.index().resolve(id);
+  const at = r.kind === 'element' ? r : project.specIndex()!.element(id)!;
+  return { file: at.file, line: at.element.line };
 }
 
 /** Whether a link names a section or an element it directly holds; one to an element a role hides does not count. */
@@ -131,7 +151,7 @@ const annotationsFor = ({ project, lens }: Reader): Annotation[] => project.anno
 const annotationsTo = (reader: Reader, id: string): Annotation[] => annotationsFor(reader).filter((a) => a.edges.some((e) => resolveAnnotationTarget(reader.project, e.target) === id));
 
 /** Sections with a link to a requirement or scenario, by its id. */
-const linkingToSpec = (reader: Reader, id: string): Section[] => linkingSections(reader, (target) => isSpecTarget(target) && resolveAnnotationTarget(reader.project, target) === id);
+const linksToSpec = (reader: Reader, id: string): Map<Section, number> => linksFrom(reader, (target) => isSpecTarget(target) && resolveAnnotationTarget(reader.project, target) === id);
 
 /** The requirement or scenario a spec id names; else the ids a role hides it under, or why there is none. */
 // @tg: implements:: [[openspec:tg-agent-integration#Role requirement lookup]]
@@ -149,11 +169,12 @@ function specSection(ctx: Ctx, reader: Reader, e: SpecEntry): number {
   const textOf = (x: SpecEntry): string => lens?.text(x.id) ?? (project.specIndex()?.source(x.id)?.lines ?? []).map((l) => l.text).join('\n').trim();
   const at = (x: SpecEntry): string => `${x.file}:${x.startLine}-${describeSpec(project, lens, x).endLine}`;
   const scenarios = e.scenario ? [] : specEntries(project).filter((x) => x.scenario && x.requirement === e.requirement);
-  const from = linkingToSpec(reader, e.id).flatMap((s) => mention(lens, s));
+  const links = linksToSpec(reader, e.id);
+  const from = [...links.keys()].flatMap((s) => mention(lens, s));
   const code = annotationsTo(reader, e.id);
   if (ctx.json) {
     const json = (x: SpecEntry) => ({ id: x.id, file: x.file, startLine: x.startLine, endLine: describeSpec(project, lens, x).endLine, text: textOf(x) });
-    ctx.out(`${toJson({ ...json(e), scenarios: scenarios.flatMap((x): object[] => (!lens || lens.sees(x.id) ? [json(x)] : [lens.hidden(x.id)].filter((h) => h !== null))), referencedBy: from, referencedByCode: code.map((a) => ({ file: a.file, line: a.line, kind: a.kind })) }, ctx.jsonFormat)}\n`);
+    ctx.out(`${toJson({ ...json(e), scenarios: scenarios.flatMap((x): object[] => (!lens || lens.sees(x.id) ? [json(x)] : [lens.hidden(x.id)].filter((h) => h !== null))), referencedBy: from, incomingLinks: incomingLinks(reader, links), referencedByCode: code.map((a) => ({ file: a.file, line: a.line, kind: a.kind })) }, ctx.jsonFormat)}\n`);
     return EXIT_OK;
   }
   const block = (x: SpecEntry): string[] => [`[[${x.id}]] (${at(x)})`, '', quoteBody(textOf(x).split('\n')), ''];
@@ -238,7 +259,7 @@ function refsOfSection(index: LatIndex, s: Section) {
 export const section = command({
   name: 'section',
   summary: 'Show the text of a section and the references from and to it',
-  description: st`The text ends at the next heading, so sub-sections are left out. A name that several sections share, or that only resembles one, gives the best match without a note; ${st.cmd('tg locate')} lists them all.`,
+  description: st`The text ends at the next heading, so sub-sections are left out. A name that several sections share, or that only resembles one, gives the best match without a note; ${st.cmd('tg locate')} lists them all. With ${st.flag('--json')}, ${st.prop('outgoingLinks')} and ${st.prop('incomingLinks')} give the ${st.prop('id')}, ${st.prop('file')} and ${st.prop('line')} of each link's other end; ${st.prop('outgoing')} and ${st.prop('referencedBy')} hold the same links as formatted text.`,
   seeAlso: [{ type: 'command', target: ['locate'] }, { type: 'command', target: ['refs'] }],
   group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, complete: 'section', description: QUERY_DESCRIPTION }],
@@ -266,6 +287,7 @@ export const section = command({
     const s = pick.match.section;
     const out = new Set<string>();
     const outgoing: string[] = [];
+    const outgoingLinks: LinkEnd[] = [];
     for (const r of refsOfSection(index, s)) {
       if (lens?.isCut(s.filePath, r.line)) continue;
       const res = index.resolve(r.target);
@@ -274,22 +296,28 @@ export const section = command({
       out.add(id ?? r.target);
       if (id !== null) {
         outgoing.push(...(res.kind === 'section' ? mention(lens, res.section) : mentionNode(reader, id)));
+        const at = res.kind === 'section' ? { file: res.section.filePath, line: res.section.startLine } : nodeLoc(project, id);
+        outgoingLinks.push(...linkEnd(lens, id, at.file, at.line));
       } else if (res.kind === 'code' && lens && !lens.seesFile(res.file)) {
         const label = lens.label(res.file);
         if (label !== null) outgoing.push(`* ${label}`);
+        outgoingLinks.push(...linkEnd(lens, res.file, res.file, null));
       } else if (res.kind === 'code' && !project.checkSourceLink(res.file, res.symbol)) {
         const snip = snippetOf(project, res.file, res.symbol);
         outgoing.push(`* [[${r.target}]] (${snip?.range ?? res.file})`, ...redacted(lens, snip?.lines ?? [], res.file).map((l) => `  | ${l}`));
+        outgoingLinks.push({ id: r.target, file: res.file, line: snip?.line ?? null });
       } else if (mustResolve(project, s.filePath, r.target)) {
         outgoing.push(...redacted(lens, [`* [[${r.target}]] (${res.kind === 'ambiguous' ? 'ambiguous' : 'not found'})`], s.filePath));
+        outgoingLinks.push({ id: strip(redacted(lens, [`[[${r.target}]]`], s.filePath)[0]!), missing: true });
       }
     }
     const hit = reaches(reader, s);
-    const mdLines = linkingSections(reader, hit, s.id).flatMap((from) => mention(lens, from));
+    const incoming = linksFrom(reader, hit, s.id);
+    const mdLines = [...incoming.keys()].flatMap((from) => mention(lens, from));
     const codeRefs = annotationsFor(reader).flatMap((a) => a.edges.filter((e) => hit(e.target)).map(() => a));
     const codeLines = codeRefs.flatMap((a) => [`* ${a.file}:${a.line}`, ...around(reader, a.file, a.line)]);
     if (ctx.json) {
-      ctx.out(`${toJson({ id: s.id, file: s.filePath, startLine: s.startLine, endLine: s.endLine, ...(pick.element ? { element: { id: pick.element.id, startLine: pick.element.element.line, endLine: pick.element.element.endLine } } : {}), text: sectionText(reader, s)?.trim() ?? null, outgoing, referencedBy: mdLines, referencedByCode: codeRefs.map((a) => ({ file: a.file, line: a.line, kind: a.kind })) }, ctx.jsonFormat)}\n`);
+      ctx.out(`${toJson({ id: s.id, file: s.filePath, startLine: s.startLine, endLine: s.endLine, ...(pick.element ? { element: { id: pick.element.id, startLine: pick.element.element.line, endLine: pick.element.element.endLine } } : {}), text: sectionText(reader, s)?.trim() ?? null, outgoing, outgoingLinks, referencedBy: mdLines, incomingLinks: incomingLinks(reader, incoming), referencedByCode: codeRefs.map((a) => ({ file: a.file, line: a.line, kind: a.kind })) }, ctx.jsonFormat)}\n`);
       return EXIT_OK;
     }
     const parts = [`[[${s.id}]] (${loc(s)})`, ...(pick.element ? [pick.match.reason] : []), '', sectionBody(reader, s), ''];
@@ -337,7 +365,7 @@ export const refs = command({
       if ('hidden' in spec) return hiddenMatch(ctx, lens!, query, spec.hidden);
       if ('unknown' in spec) return noMatch(ctx, query, spec.unknown);
       id = spec.entry.id;
-      if (scope !== 'code') all = linkingToSpec(reader, id);
+      if (scope !== 'code') all = [...linksToSpec(reader, id).keys()];
       if (scope !== 'md') codeFrom = annotationsTo(reader, id);
     } else {
       const pick = pickSection(project, lens, query);
