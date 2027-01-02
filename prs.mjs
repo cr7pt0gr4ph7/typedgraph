@@ -48,6 +48,8 @@ const MINOR = 'dim'; // git steps, hints and nothing to do
 const STATES = { OPEN: 'green', MERGED: 'magenta', CLOSED: 'red' }; // as on GitHub
 
 const say = (format, line) => console.log(paint(format, line));
+/** What was done to the pull request at `url`, and which entry it belongs to. */
+const done = (verb, url, entry) => console.log(`${paint(DONE, `${verb} ${url}`)} ${paint(MINOR, `(${entry.name}: ${entry.title})`)}`);
 const complain = (line) => console.error(paint(ERROR, line, process.stderr));
 
 function exec(cmd, args, input, { cwd = ROOT, ok = [0] } = {}) {
@@ -219,7 +221,7 @@ function updateOne(entry, p, write) {
   if (p.title === entry.title && same(p.body, body)) return false;
   if (write) {
     exec('gh', ['pr', 'edit', String(p.number), '--repo', upstream, '--title', entry.title, '--body-file', '-'], body);
-    say(DONE, `Updated ${p.url}`);
+    done('Updated', p.url, entry);
   } else console.log(`${paint(PLAN, `Would update ${p.url}`)}\n\n${diff(`${p.title}\n\n${p.body}`, `${entry.title}\n\n${body}`)}\n`);
   return true;
 }
@@ -290,7 +292,7 @@ const commands = {
       return;
     }
     const url = exec('gh', args, body).split('\n').at(-1);
-    say(DONE, `Opened ${url}`);
+    done('Opened', url, entry);
     const number = /\/pull\/(\d+)$/.exec(url)?.[1] ?? fail(`no number in the answer of gh: add "pr:" to prs/${entry.name}.md by hand`);
     const file = join(DIR, `${entry.name}.md`);
     writeFileSync(file, readFileSync(file, 'utf8').replace(/\r?\n---\r?\n/, (end) => `\npr: ${number}${end}`));

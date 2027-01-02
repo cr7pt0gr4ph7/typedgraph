@@ -166,7 +166,7 @@ test('update --all updates the open pull requests that differ, and goes on after
   const r = q.run('update', '--all', '--write');
   assert.equal(r.code, 1);
   assert.match(r.out, /Not updated: 1: /);
-  assert.match(r.out, /Updated \S+\/2\n/);
+  assert.match(r.out, /Updated \S+\/2 \(2: feat: b "quoted"\)\n/);
   assert.match(q.upstream()[1].body, /^Text of b\./);
   for (const i of [0, 2, 3]) assert.deepEqual(q.upstream()[i], before[i]);
   assert.match(setup({ 1: entry('a') }).run('update', '--all').out, /^All open pull requests are up to date\.\n$/);
@@ -195,8 +195,8 @@ test('sync creates a missing pull request and updates an open one', () => {
   assert.match(q.run('sync', 'one').out, /^Would open in/);
   assert.match(q.run('sync', 'two').out, /\n-Old text\.\n\+Text of b\.\n/);
   assert.deepEqual(q.upstream(), before);
-  assert.match(q.run('sync', 'one', '--write').out, /^Opened \S+\/102\n/);
-  assert.match(q.run('sync', 'two', '--write').out, /^Updated \S+\/1\n/);
+  assert.match(q.run('sync', 'one', '--write').out, /^Opened \S+\/102 \(one: feat: a "quoted"\)\n/);
+  assert.match(q.run('sync', 'two', '--write').out, /^Updated \S+\/1 \(two: feat: b "quoted"\)\n/);
   assert.match(q.run('sync', 'one', '--write').out, /up to date/);
   const closed = q.run('sync', 'done', '--write');
   assert.equal(closed.code, 1);
@@ -215,7 +215,7 @@ test('sync --all creates what is missing, then updates what differs', () => {
   assert.deepEqual(q.upstream(), before);
   const r = q.run('sync', '--all', '--write');
   assert.equal(r.code, 1);
-  assert.match(r.out, /Opened \S+\/102\n[\s\S]*Updated \S+\/1\nUpdated \S+\/2\n/);
+  assert.match(r.out, /Opened \S+\/102 \(2: .*\)\n[\s\S]*Updated \S+\/1 \(1: .*\)\nUpdated \S+\/2 \(3: .*\)\n/);
   assert.match(r.out, /Not opened: nowhere is not in/);
   assert.match(q.upstream()[0].body, /^_Based on #102\._\n---\n\nText of a/);
   assert.equal(q.upstream().length, 3);
@@ -239,7 +239,7 @@ test('each kind of line has its color when asked for', () => {
   expect(['sync', '--all'], [36, 'Would open one'], [31, 'Cannot open four'], [36, 'Would update \\S+'], [2, 'Run again .*']);
   expect(['prune'], [36, 'Would remove three, .*']);
   const git = [[2, 'Committed ".*"'], [2, 'Pushed to \\S+']];
-  expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [32, 'Updated \\S+'], [31, 'Not opened: .*'], ...git);
+  expect(['sync', '--all', '--write'], [32, 'Opened \\S+'], [2, '\\(one: feat: a "quoted"\\)'], [32, 'Updated \\S+'], [2, '\\(two: feat: b "quoted"\\)'], [31, 'Not opened: .*'], ...git);
   expect(['prune', '--write'], [33, 'Removed three, merged as \\S+'], ...git);
   expect(['prune'], [2, 'No merged .*']);
   expect(['update', 'nope'], [31, 'no entry .*']);
