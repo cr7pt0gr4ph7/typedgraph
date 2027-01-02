@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 const TYPES = `---
 schemas:
@@ -47,14 +47,7 @@ function project(files: Record<string, string>): string {
   return dir;
 }
 
-async function tg(cwd: string, ...args: string[]) {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false });
-  return { code, out, err };
-}
-
-const rows = async (dir: string, query: string) => (JSON.parse((await tg(dir, 'cypher', '--json', query)).out) as { rows: unknown[][] }).rows;
+const rows = async (dir: string, query: string) => (JSON.parse((await tg(dir, ['cypher', '--json', query])).out) as { rows: unknown[][] }).rows;
 
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Typed note with properties]] {level: integration}
 // @lat: [[tests/markdown-notes#Typed note with properties]]
@@ -64,7 +57,7 @@ it('reads each Markdown note as one typed node with its properties', async () =>
     ['manuscript/01-intro.md', 'outline', 1],
     ['manuscript/02-specs.md', 'draft', 2],
   ]);
-  const check = await tg(dir, 'check');
+  const check = await tg(dir, ['check']);
   expect(check.out).toContain('All checks passed');
   expect(check.out).not.toContain('warning');
   expect(check.code).toBe(0);
@@ -96,29 +89,29 @@ it('connects notes to notes, notes to docs sections and docs sections to notes',
 // @lat: [[tests/markdown-notes#Docs names win]]
 it('keeps a docs link unambiguous when a note has the same name', async () => {
   const dir = project({ ...BOOK, 'manuscript/decisions.md': '# Decisions chapter\n\nText.\n' });
-  const r = await tg(dir, 'check');
+  const r = await tg(dir, ['check']);
   expect(r.out).not.toContain('ambiguous');
   expect(r.code).toBe(0);
-  expect((await tg(dir, 'section', 'decisions#Short chapters')).out).toContain('Chapters stay short.');
+  expect((await tg(dir, ['section', 'decisions#Short chapters'])).out).toContain('Chapters stay short.');
 });
 
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Findings in notes]] {level: integration}
 // @lat: [[tests/markdown-notes#Findings in notes]]
 it('reports broken links as warnings, invalid frontmatter as an error and ontology violations', async () => {
   const dir = project({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n\n- relies_on:: [[No such idea]]\n\n![[figure.png]]\n\n```md\n[[in code]]\n```\n', 'manuscript/04-yaml.md': '---\ntype: [Chapter\n---\n# Yaml\n' });
-  const check = await tg(dir, 'check');
+  const check = await tg(dir, ['check']);
   expect(check.code).toBe(1);
   expect(check.out).toContain('warning manuscript/03-bad.md:6: [[No such idea]] matches no note or docs section');
   expect(check.out).not.toContain('figure.png');
   expect(check.out).not.toContain('in code');
   expect(check.out).toContain('manuscript/04-yaml.md');
-  const ontology = await tg(project({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n', 'manuscript/04.md': '---\ntype: Idea\n---\n# X\n\n- relies_on:: [[Specs first]]\n' }), 'ontology', 'check');
+  const ontology = await tg(project({ ...BOOK, 'manuscript/03-bad.md': '---\ntype: Chaptr\n---\n# Bad\n', 'manuscript/04.md': '---\ntype: Idea\n---\n# X\n\n- relies_on:: [[Specs first]]\n' }), ['ontology', 'check']);
   expect(ontology.code).toBe(1);
   expect(ontology.out).toContain("type 'Chaptr' is not in the ontology; did you mean 'Chapter'?");
   expect(ontology.out).toContain("manuscript/04.md:6: 'relies_on' starts at Chapter, not Idea");
-  expect((await tg(project(BOOK), 'ontology', 'check')).code).toBe(0);
+  expect((await tg(project(BOOK), ['ontology', 'check'])).code).toBe(0);
   // The section property the AsciiDoc reader adds to an edge is not a finding.
-  const adoc = await tg(project({ ...BOOK, 'manuscript/05.adoc': '= Five\n:type: Chapter\n\n== Part\n\n// @' + 'tg: relies_on:: [[Specs first]]\n' }), 'ontology', 'check');
+  const adoc = await tg(project({ ...BOOK, 'manuscript/05.adoc': '= Five\n:type: Chapter\n\n== Part\n\n// @' + 'tg: relies_on:: [[Specs first]]\n' }), ['ontology', 'check']);
   expect(adoc.out).not.toContain('section');
   expect(adoc.code).toBe(0);
 });
@@ -126,7 +119,7 @@ it('reports broken links as warnings, invalid frontmatter as an error and ontolo
 // @tg: verifies:: [[openspec:tg-cli#Markdown notes outside the docs folder#Entries that match nothing]] {level: integration}
 // @lat: [[tests/markdown-notes#Entries that match nothing]]
 it('warns when the notes entries match no file', async () => {
-  const r = await tg(project({ ...BOOK, 'tg.md/decisions.md': '# Decisions\n\nIndex.\n', '.tg/config.json': '{"notes": ["chapters"]}' }), 'check');
+  const r = await tg(project({ ...BOOK, 'tg.md/decisions.md': '# Decisions\n\nIndex.\n', '.tg/config.json': '{"notes": ["chapters"]}' }), ['check']);
   expect(r.code).toBe(0);
   expect(r.out).toContain('"notes" matches no Markdown or AsciiDoc file: chapters');
 });
@@ -134,8 +127,8 @@ it('warns when the notes entries match no file', async () => {
 // @lat: [[tests/markdown-notes#Lookup]]
 it('finds notes with locate, section, search and context, also one without headings', async () => {
   const dir = project(BOOK);
-  expect((await tg(dir, 'section', 'manuscript/01-intro#Introduction')).out).toContain('What the reader can do.');
-  expect((await tg(dir, 'locate', 'Specs first')).out).toContain('resources/ideas/Specs first');
-  expect((await tg(dir, 'search', '--lexical', 'spec outlives code')).out).toContain('Specs first');
-  expect((await tg(dir, 'context', 'manuscript/01-intro')).code).toBe(0);
+  expect((await tg(dir, ['section', 'manuscript/01-intro#Introduction'])).out).toContain('What the reader can do.');
+  expect((await tg(dir, ['locate', 'Specs first'])).out).toContain('resources/ideas/Specs first');
+  expect((await tg(dir, ['search', '--lexical', 'spec outlives code'])).out).toContain('Specs first');
+  expect((await tg(dir, ['context', 'manuscript/01-intro'])).code).toBe(0);
 });

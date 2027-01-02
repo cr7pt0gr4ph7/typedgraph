@@ -7,15 +7,9 @@ import { scanAnnotations, SpecIndex } from '@typedgraph/core';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { useTestTheme } from './support/test-theme.js';
+import { tg } from './support/tg.js';
 
 const TG = '@' + 'tg:';
-
-async function tg(cwd: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false });
-  return { code, out, err };
-}
 
 const AUTH_SPEC = `# auth Specification
 
@@ -104,8 +98,8 @@ describe('OpenSpec reader', () => {
   // @tg: verifies:: [[openspec:tg-trace#OpenSpec reader#No openspec folder]]
   it('works without an openspec folder', async () => {
     const root = project({});
-    expect((await tg(root, 'check')).code).toBe(0);
-    const t = await tg(root, 'trace');
+    expect((await tg(root, ['check'])).code).toBe(0);
+    const t = await tg(root, ['trace']);
     expect(t.code).toBe(2);
     expect(t.err).toContain('no spec framework');
     expect(t.err).toContain('openspec/');
@@ -153,10 +147,10 @@ describe('Docs frontmatter and check', () => {
   // @tg: verifies:: [[openspec:tg-trace#Docs frontmatter#Capability entry]]
   it('turns openspec frontmatter into references from the root section', async () => {
     const root = withSpecs({ 'lat.md/auth.md': '---\nopenspec: [auth]\n---\n# Auth\n\nHow login works.\n' });
-    const q = await tg(root, 'cypher', 'MATCH (s:Section)-[:references]->(r:Requirement) RETURN r.name ORDER BY r.name');
+    const q = await tg(root, ['cypher', 'MATCH (s:Section)-[:references]->(r:Requirement) RETURN r.name ORDER BY r.name']);
     expect(q.out).toContain('Login');
     expect(q.out).toContain('Logout');
-    const t = await tg(root, 'trace', '--json');
+    const t = await tg(root, ['trace', '--json']);
     expect(JSON.parse(t.out)[0].documentedIn).toEqual(['lat.md/auth.md']);
   });
 
@@ -165,7 +159,7 @@ describe('Docs frontmatter and check', () => {
   // @tg: verifies:: [[openspec:tg-annotations#Annotation validation#Broken requirement target]]
   it('reports a misspelled requirement target with a suggestion', async () => {
     const root = withSpecs({ 'src/a.ts': `// ${TG} implements:: [[openspec:auth#Logn]]\nexport function login() {}\n` });
-    const r = await tg(root, 'check');
+    const r = await tg(root, ['check']);
     expect(r.code).toBe(1);
     expect(r.out).toContain("src/a.ts:1: @tg: [[openspec:auth#Logn]] — no requirement \"Logn\" in capability \"auth\" — did you mean '[[openspec:auth#Login]]'?");
   });
@@ -175,14 +169,14 @@ describe('Docs frontmatter and check', () => {
   it('accepts doc links to requirements and scenarios, reports a misspelled one, and graphs plain ones', async () => {
     const notes = '# Notes\n\nNotes.\n\n## Why\n\nLinks a requirement and a scenario.\n\n- [[openspec:auth#Login]]\n- refines:: [[openspec:auth#Login#Expired token]]\n';
     const root = withSpecs({ 'lat.md/lat.md': '# Project\n\nIndex.\n\n- [[auth]] — auth\n- [[notes]] — notes\n', 'lat.md/notes.md': notes });
-    const r = await tg(root, 'check');
+    const r = await tg(root, ['check']);
     expect(r.out).toContain('All checks passed');
     expect(r.code).toBe(0);
-    const q = await tg(root, 'cypher', 'MATCH (s:Section)-[r]->(q) WHERE q.requirement IS NOT NULL RETURN type(r), q.name ORDER BY q.name');
+    const q = await tg(root, ['cypher', 'MATCH (s:Section)-[r]->(q) WHERE q.requirement IS NOT NULL RETURN type(r), q.name ORDER BY q.name']);
     expect(q.out).toMatch(/references\s*\|\s*Login/);
     expect(q.out).toMatch(/refines\s*\|\s*Expired token/);
     const bad = withSpecs({ 'lat.md/lat.md': '# Project\n\nIndex.\n\n- [[auth]] — auth\n- [[notes]] — notes\n', 'lat.md/notes.md': notes.replace('auth#Login]]', 'auth#Logn]]') });
-    const b = await tg(bad, 'check');
+    const b = await tg(bad, ['check']);
     expect(b.code).toBe(1);
     expect(b.out).toContain("lat.md/notes.md:9: broken link [[openspec:auth#Logn]] — no requirement \"Logn\" in capability \"auth\" — did you mean '[[openspec:auth#Login]]'?");
   });
@@ -192,7 +186,7 @@ describe('Docs frontmatter and check', () => {
   // @tg: verifies:: [[openspec:tg-check#Check#Unknown frontmatter capability]]
   it('reports an unknown capability in openspec frontmatter', async () => {
     const root = withSpecs({ 'lat.md/auth.md': '---\nopenspec: [auht]\n---\n# Auth\n\nHow login works.\n' });
-    const r = await tg(root, 'check');
+    const r = await tg(root, ['check']);
     expect(r.code).toBe(1);
     expect(r.out).toContain('lat.md/auth.md:2: openspec: "auht" — no OpenSpec capability "auht"');
   });
@@ -201,7 +195,7 @@ describe('Docs frontmatter and check', () => {
   // @lat: [[tests/tg-trace#Check#Untraced requirement]]
   // @tg: verifies:: [[openspec:tg-check#Check#Untraced requirement]]
   it('does not report requirements without annotations', async () => {
-    expect((await tg(withSpecs(), 'check')).code).toBe(0);
+    expect((await tg(withSpecs(), ['check'])).code).toBe(0);
   });
 });
 
@@ -218,7 +212,7 @@ describe('Trace command', () => {
   // @lat: [[tests/tg-trace#Trace command#Full trace]]
   // @tg: verifies:: [[openspec:tg-trace#Trace command#Full trace]]
   it('lists implementing code and verifying tests', async () => {
-    const r = await tg(traced(), 'trace', 'auth');
+    const r = await tg(traced(), ['trace', 'auth']);
     expect(r.code).toBe(0);
     expect(r.out).toContain('✓ Login  — undocumented');
     expect(r.out).toContain('implements  src/auth.ts#login:1');
@@ -271,8 +265,8 @@ describe('Trace command', () => {
   // @tg: verifies:: [[openspec:tg-trace#Trace command#Strict gap]]
   it('fails under --strict while gaps remain and filters with --gaps', async () => {
     const root = traced();
-    expect((await tg(root, 'trace', '--strict')).code).toBe(1);
-    const gaps = await tg(root, 'trace', '--gaps');
+    expect((await tg(root, ['trace', '--strict'])).code).toBe(1);
+    const gaps = await tg(root, ['trace', '--gaps']);
     expect(gaps.code).toBe(0);
     expect(gaps.out).toContain('Logout');
     expect(gaps.out).not.toContain('✓ Login');
@@ -282,7 +276,7 @@ describe('Trace command', () => {
   // @lat: [[tests/tg-trace#Trace command#Unknown capability]]
   // @tg: verifies:: [[openspec:tg-trace#Trace command#Unknown capability]]
   it('rejects an unknown capability', async () => {
-    const r = await tg(withSpecs(), 'trace', 'nope');
+    const r = await tg(withSpecs(), ['trace', 'nope']);
     expect(r.code).toBe(2);
     expect(r.err).toContain('unknown capability: nope');
     expect(r.err).toContain('known: auth');
@@ -292,9 +286,9 @@ describe('Trace command', () => {
   // @lat: [[tests/tg-trace#Requirement nodes#Cypher over requirements]]
   // @tg: verifies:: [[openspec:tg-trace#Requirement nodes#Cypher over requirements]]
   it('exposes requirement nodes to cypher', async () => {
-    const r = await tg(traced(), 'cypher', 'MATCH (s:CodeSymbol)-[:implements]->(r:Requirement) RETURN s.name, r.name');
+    const r = await tg(traced(), ['cypher', 'MATCH (s:CodeSymbol)-[:implements]->(r:Requirement) RETURN s.name, r.name']);
     expect(r.out).toContain('login  | Login');
-    const sc = await tg(traced(), 'cypher', 'MATCH (:Requirement {name: "Login"})-[:contains]->(s:Scenario) RETURN count(s)');
+    const sc = await tg(traced(), ['cypher', 'MATCH (:Requirement {name: "Login"})-[:contains]->(s:Scenario) RETURN count(s)']);
     expect(sc.out).toContain('2');
   });
 });

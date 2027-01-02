@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { withoutTgComments } from '@typedgraph/core';
 import { afterEach, expect, it } from 'vitest';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 const BASE: Record<string, string> = {
   'lat.md/lat.md': '# Project\n\nDocs.\n\n- [[decisions]] — decisions\n',
@@ -28,14 +28,7 @@ function project(files: Record<string, string>): string {
   return dir;
 }
 
-async function tg(cwd: string, ...args: string[]) {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false });
-  return { code, out, err };
-}
-
-const rows = async (dir: string, query: string) => (JSON.parse((await tg(dir, 'cypher', '--json', query)).out) as { rows: unknown[][] }).rows;
+const rows = async (dir: string, query: string) => (JSON.parse((await tg(dir, ['cypher', '--json', query])).out) as { rows: unknown[][] }).rows;
 const decisions = (body: string) => ({ 'lat.md/decisions.md': `---\ntype: Decision\n---\n# Decisions\n\nIndex.\n\n${body}` });
 
 // Built here so the scanner does not read the samples below as annotations of this file.
@@ -63,7 +56,7 @@ it('starts a hidden edge at the element, section or note around it', async () =>
 // @tg: verifies:: [[openspec:edge-parsing#Edges in tg comments#Hidden link to nothing]] {level: integration}
 // @lat: [[tests/edge-parsing#Hidden link to nothing]]
 it('reports a hidden edge to a missing section', async () => {
-  const r = await tg(project(decisions(`## A\n\nText.\n\n<!-- ${TG} motivated_by:: [[decisions#Gone]] -->\n`)), 'check');
+  const r = await tg(project(decisions(`## A\n\nText.\n\n<!-- ${TG} motivated_by:: [[decisions#Gone]] -->\n`)), ['check']);
   expect(r.code).toBe(1);
   expect(r.out + r.err).toMatch(/lat\.md\/decisions\.md:12.*decisions#Gone/);
 });

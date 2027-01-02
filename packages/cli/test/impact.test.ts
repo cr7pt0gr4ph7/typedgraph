@@ -5,10 +5,10 @@ import { dirname, join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
+import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -18,15 +18,8 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function tg(cwd: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false });
-  return { code, out, err };
-}
-
 async function impactJson(cwd: string, ...args: string[]): Promise<Impact> {
-  const r = await tg(cwd, 'impact', '--json', ...args);
+  const r = await tg(cwd, ['impact', '--json', ...args]);
   expect(r.err).toBe('');
   expect(r.code).toBe(0);
   return impactSchema.parse(JSON.parse(r.out));
@@ -161,21 +154,21 @@ describe('tg impact', () => {
     // @tg: verifies:: [[openspec:tg-impact#Impact command#Unknown ref]]
     // @lat: [[tests/tg-impact#Impact command]]
     it('rejects a ref git cannot resolve', async () => {
-      const r = await tg(repo(), 'impact', '--since', 'no-such-ref');
+      const r = await tg(repo(), ['impact', '--since', 'no-such-ref']);
       expect(r.code).toBe(2);
       expect(r.err).toContain('cannot resolve the ref "no-such-ref"');
     });
 
     // @tg: verifies:: [[openspec:tg-impact#Impact command#Unknown symbol]]
     it('rejects a symbol the file does not declare', async () => {
-      const r = await tg(repo(), 'impact', 'src/auth/token.ts#nope');
+      const r = await tg(repo(), ['impact', 'src/auth/token.ts#nope']);
       expect(r.code).toBe(2);
       expect(r.err).toContain('symbol "nope" not found');
     });
 
     it('passes a ref with shell syntax to git as one argument', async () => {
       const dir = repo();
-      const r = await tg(dir, 'impact', '--since', 'main; touch pwned');
+      const r = await tg(dir, ['impact', '--since', 'main; touch pwned']);
       expect(r.code).toBe(2);
       expect(existsSync(join(dir, 'pwned'))).toBe(false);
     });
@@ -193,7 +186,7 @@ describe('tg impact', () => {
       const all = await impactJson(dir, '.');
       expect(all.units.map((u) => u.file)).toContain('lib/auth.rb');
       expect(all.changedIntent.map((c) => c.id)).toContain('lat.md/auth#Auth#Tokens');
-      const none = await tg(dir, 'impact', 'util');
+      const none = await tg(dir, ['impact', 'util']);
       expect([none.code, none.out]).toEqual([0, 'No typed intent in the targets.\n']);
     });
   });
@@ -209,7 +202,7 @@ describe('tg impact', () => {
       for (const t of ['./src/auth/token.ts', 'src/../src/auth/token.ts', join(dir, 'src/auth/token.ts')]) expect(await impactJson(dir, t)).toEqual(plain);
       for (const t of ['token.ts', './token.ts', '../auth/token.ts', 'src/auth/token.ts']) expect(await impactJson(join(dir, 'src/auth'), t)).toEqual(plain);
       expect((await impactJson(dir, './src/auth/token.ts#Session#refresh')).units.map((u) => u.id)).toEqual(['src/auth/token.ts#Session#refresh']);
-      const outside = await tg(join(dir, 'src'), 'impact', '../..');
+      const outside = await tg(join(dir, 'src'), ['impact', '../..']);
       expect(outside.code).toBe(2);
       expect(outside.err).toContain('"../.." not found');
     });
@@ -261,7 +254,7 @@ describe('tg impact', () => {
       const file = repo();
       rmSync(join(file, 'lat.md/auth.md'));
       expect(await removed(file, '--since', 'main')).toEqual(tokens);
-      expect((await tg(file, 'impact', '--since', 'main')).out).toContain('lat.md/auth#Auth#Tokens  removed section');
+      expect((await tg(file, ['impact', '--since', 'main'])).out).toContain('lat.md/auth#Auth#Tokens  removed section');
       expect(await removed(file, '--staged')).toEqual([]);
       git(file, 'add', '-A');
       expect(await removed(file, '--staged')).toEqual(tokens);
@@ -291,7 +284,7 @@ describe('tg impact', () => {
       expect(req.tests).toEqual(['test/session.test.ts', 'test/token.test.ts']);
       expect((await impactJson(dir, 'openspec:auth#Token expiry#Expired token')).tests).toEqual(['test/token.test.ts']);
       for (const [t, message] of [['lat.md/auth.md#Nope', 'section "Nope" not found in "lat.md/auth.md"'], ['auth#Nope', '"auth#Nope" not found'], ['openspec:auth#Nope', '"openspec:auth#Nope" not found']] as const) {
-        const r = await tg(dir, 'impact', t);
+        const r = await tg(dir, ['impact', t]);
         expect(r.code).toBe(2);
         expect(r.err).toContain(message);
       }
@@ -375,7 +368,7 @@ describe('tg impact', () => {
       const since = await impactJson(dir, '--since', 'main');
       expect(since.units.map((u) => [u.id, u.status])).toEqual(ids.map((id) => [id, 'changed']));
       expect(since.lost).toEqual([]);
-      const review = JSON.parse((await tg(dir, 'review', '--since', 'main', '--json')).out) as { lost: unknown[]; touched: { id: string }[] };
+      const review = JSON.parse((await tg(dir, ['review', '--since', 'main', '--json'])).out) as { lost: unknown[]; touched: { id: string }[] };
       expect(review.lost).toEqual([]);
       expect(review.touched.map((t) => t.id)).toEqual(['openspec:auth#Token expiry']);
       git(top, 'add', '-A');
@@ -416,10 +409,10 @@ describe('tg impact', () => {
       const dir = mkdtempSync(join(tmpdir(), 'tg-impact-nogit-'));
       dirs.push(dir);
       write(dir, { 'lat.md/a.md': '# A\n\nDocs.\n', 'src/a.ts': 'export const a = 1;\n' });
-      const since = await tg(dir, 'impact', '--since', 'main');
+      const since = await tg(dir, ['impact', '--since', 'main']);
       expect(since.code).toBe(2);
       expect(since.err).toContain('--since needs git');
-      expect((await tg(dir, 'impact', 'src/a.ts')).code).toBe(0);
+      expect((await tg(dir, ['impact', 'src/a.ts'])).code).toBe(0);
     });
   });
 
@@ -455,7 +448,7 @@ describe('tg impact', () => {
     it('prints only the test files, sorted', async () => {
       const dir = repo();
       edit(dir, 'src/auth/token.ts', 'return 1;', 'return 3;');
-      const r = await tg(dir, 'impact', '--since', 'main', '--tests');
+      const r = await tg(dir, ['impact', '--since', 'main', '--tests']);
       expect(r.code).toBe(0);
       expect(r.out).toBe('test/session.test.ts\ntest/token.test.ts\n');
     });
@@ -465,7 +458,7 @@ describe('tg impact', () => {
     // @tg: verifies:: [[openspec:tg-impact#Stable JSON output#Versioned output]]
     // @lat: [[tests/tg-impact#Stable JSON output]]
     it('carries version 1 and matches the schema', async () => {
-      const r = await tg(repo(), 'impact', 'src/auth/token.ts', '--json');
+      const r = await tg(repo(), ['impact', 'src/auth/token.ts', '--json']);
       const json = JSON.parse(r.out) as { version: number };
       expect(json.version).toBe(1);
       expect(impactSchema.safeParse(json).success).toBe(true);
@@ -475,8 +468,8 @@ describe('tg impact', () => {
     it('gives the same bytes twice', async () => {
       const dir = repo();
       edit(dir, 'src/auth/token.ts', 'return 1;', 'return 3;');
-      const a = await tg(dir, 'impact', '--since', 'main', '--json');
-      const b = await tg(dir, 'impact', '--since', 'main', '--json');
+      const a = await tg(dir, ['impact', '--since', 'main', '--json']);
+      const b = await tg(dir, ['impact', '--since', 'main', '--json']);
       expect(a.out).toBe(b.out);
     });
   });
@@ -507,7 +500,7 @@ describe('tg impact', () => {
       const dir = repo();
       const c = await client(dir);
       const r = await c.callTool({ name: 'tg_impact', arguments: { targets: ['src/auth/token.ts#Session#refresh'] } });
-      const cli = await tg(dir, 'impact', '--json', 'src/auth/token.ts#Session#refresh');
+      const cli = await tg(dir, ['impact', '--json', 'src/auth/token.ts#Session#refresh']);
       expect(r.structuredContent).toEqual(JSON.parse(cli.out));
       await c.close();
     });

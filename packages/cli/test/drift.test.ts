@@ -6,11 +6,11 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { symbolFingerprint } from '@typedgraph/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
+import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
@@ -20,15 +20,8 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function tg(cwd: string, ...args: string[]): Promise<{ code: number; out: string; err: string }> {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false });
-  return { code, out, err };
-}
-
 async function driftJson(cwd: string, ...args: string[]): Promise<{ code: number; r: Drift }> {
-  const x = await tg(cwd, 'drift', '--json', '--as-of', '2026-12-08', ...args);
+  const x = await tg(cwd, ['drift', '--json', '--as-of', '2026-12-08', ...args]);
   expect(x.err).toBe('');
   return { code: x.code, r: driftSchema.parse(JSON.parse(x.out)) };
 }
@@ -102,7 +95,7 @@ describe('tg drift', () => {
     // @lat: [[tests/tg-drift#Drift command]]
     it('prints a one-line summary and exits 0 when nothing drifts', async () => {
       const dir = repo();
-      const r = await tg(dir, 'drift', '--as-of', '2026-12-08');
+      const r = await tg(dir, ['drift', '--as-of', '2026-12-08']);
       expect(r.code).toBe(0);
       expect(r.out.trim().split('\n')).toEqual(['No drift: 1 implements edge, 0 doc links and 0 deadlines checked.']);
     });
@@ -136,7 +129,7 @@ describe('tg drift', () => {
       const dir = repo();
       edit(dir, 'src/token.ts', 'return 1;', 'return 2;');
       commit(dir, '2026-02-01');
-      const x = await tg(dir, 'drift', '--format', 'sarif', '--as-of', '2026-12-08');
+      const x = await tg(dir, ['drift', '--format', 'sarif', '--as-of', '2026-12-08']);
       const log = JSON.parse(x.out);
       expect(log.version).toBe('2.1.0');
       expect(log.runs[0].tool.driver.rules.map((r: { id: string }) => r.id)).toEqual(['stale-intent']);
@@ -148,8 +141,8 @@ describe('tg drift', () => {
 
     it('rejects a bad --as-of and an unknown ref with exit 2', async () => {
       const dir = repo();
-      expect((await tg(dir, 'drift', '--as-of', '2026-13-01')).code).toBe(2);
-      expect((await tg(dir, 'drift', '--since', 'no-such-ref')).code).toBe(2);
+      expect((await tg(dir, ['drift', '--as-of', '2026-13-01'])).code).toBe(2);
+      expect((await tg(dir, ['drift', '--since', 'no-such-ref'])).code).toBe(2);
     });
   });
 
@@ -264,7 +257,7 @@ describe('tg drift', () => {
       const fp = symbolFingerprint(['export function refresh(): number {', '  return 2;', '}']);
       expect(f.fingerprint).toBe(fp);
       expect(f.suggestion).toBe(`${TG} implements:: [[decisions#Short-lived access tokens]] {reviewed: "${fp}"}`);
-      const text = await tg(dir, 'drift', '--as-of', '2026-12-08');
+      const text = await tg(dir, ['drift', '--as-of', '2026-12-08']);
       expect(text.out).toContain(`{reviewed: "${fp}"}`);
     });
   });
@@ -375,7 +368,7 @@ describe('tg drift', () => {
       expect(r.history).toBe('shallow');
       expect(r.skipped).toBeGreaterThan(0);
       expect(codes(r).sort()).toEqual(['contradiction-expired', 'reviewed-invalid']);
-      const text = await tg(clone, 'drift', '--as-of', '2027-01-05');
+      const text = await tg(clone, ['drift', '--as-of', '2027-01-05']);
       expect(text.out.split('fetch-depth: 0').length - 1).toBe(1);
     });
 
@@ -385,7 +378,7 @@ describe('tg drift', () => {
       const clone = mkdtempSync(join(tmpdir(), 'tg-drift-clone-'));
       dirs.push(clone);
       execFileSync('git', ['clone', '-q', '--depth', '1', `file://${repo()}`, clone], { stdio: 'ignore' });
-      const r = await tg(clone, 'drift');
+      const r = await tg(clone, ['drift']);
       expect(r.code).toBe(0);
       expect(r.out.trim().split('\n').at(-1)).toBe('No drift found: 0 of 1 edge and 0 deadlines checked.');
     });
@@ -397,7 +390,7 @@ describe('tg drift', () => {
       expect(r.history).toBe('none');
       expect(codes(r).sort()).toEqual(['contradiction-expired', 'reviewed-invalid']);
       expect(code).toBe(1);
-      expect((await tg(dir, 'drift', '--since', 'main')).code).toBe(2);
+      expect((await tg(dir, ['drift', '--since', 'main'])).code).toBe(2);
     });
 
     function debtAndInvalid(): Record<string, string> {
