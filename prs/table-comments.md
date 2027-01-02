@@ -57,4 +57,4 @@ Sessions end after 30 days. <!-- @tg: {risk: high} -->   ← not read
 
 ## Tests
 
-`tg check`, `lat check`, `tg ontology check` and the type check pass. In the test suite 2226 tests pass and 10 are skipped. I did not run other spec tools on files with comments in tables.
+`tg check`, `lat check`, `tg ontology check` and the type check pass. In the test suite 2239 tests pass and 10 are skipped. I did not run other spec tools on files with comments in tables.

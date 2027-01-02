@@ -128,4 +128,4 @@ MATCH (s:Section {audience: 'admins'}) RETURN s.title
 
 ## Tests
 
-`tg check`, `lat check`, `tg ontology check` and the type check pass. In the test suite 2219 tests pass and 10 are skipped.
+`tg check`, `lat check`, `tg ontology check` and the type check pass. In the test suite 2231 tests pass and 10 are skipped.
