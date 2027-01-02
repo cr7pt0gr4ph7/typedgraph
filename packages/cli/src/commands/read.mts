@@ -369,7 +369,7 @@ export const refs = command({
 export const expand = command({
   name: 'expand',
   summary: st`Expand ${st.link('[[refs]]')} in text to section locations`,
-  description: st`Prints the text with each ${st.link('[[ref]]')} replaced by its full id, then the file, lines and first line of each target. A ref is a section id, short id or name, or a spec id such as ${st.link('openspec:auth#Login')}; links to source code and to element ids are not resolved. A name takes the best match, also an approximate one. Text without refs is printed unchanged.`,
+  description: st`Prints the text with each ${st.link('[[ref]]')} replaced by its full id, then the file, lines and first line of each target. A ref is a section id, short id or name, or a spec id such as ${st.link('openspec:auth#Login')}; links to source code and to element ids are not resolved. A name takes the best match, also an approximate one. Text without refs is printed unchanged, also empty text from ${st.flag('--stdin')}.`,
   seeAlso: [{ type: 'command', target: ['locate'] }, { type: 'command', target: ['section'] }],
   group: 'Search and read',
   args: [{ name: 'text', kind: 'string', variadic: true, description: st`text with ${st.link('[[refs]]')} to expand (words are joined); put ${st.flag('--')} before text that starts with a dash` }],
@@ -381,9 +381,14 @@ export const expand = command({
   exitCodes: {
     [EXIT_OK]: st`every ${st.link('[[ref]]')} resolved`,
     [EXIT_FINDINGS]: st`some ${st.link('[[refs]]')} do not resolve: the first is named and no text is printed (${st.flag('--json')} lists them all, with the text)`,
-    [EXIT_ERROR]: 'usage error, or no project found',
+    [EXIT_ERROR]: st`usage error, no text and no ${st.flag('--stdin')}, or no project found`,
   },
   run(ctx, args, flags) {
+    // Text given as an empty word, or read from standard input, has nothing to expand; no text at all is a mistake.
+    if (!args.length && !flags.get('stdin')) {
+      ctx.err(`no text to expand; give it as an argument, or use --stdin to read it from standard input\nusage: ${usageText(expand)}\n`);
+      return EXIT_ERROR;
+    }
     const reader = open(ctx);
     if (!reader) return EXIT_ERROR;
     const { project, lens } = reader;

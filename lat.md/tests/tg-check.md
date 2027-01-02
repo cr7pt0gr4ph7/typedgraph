@@ -47,6 +47,10 @@ References and ref expansion.
 
 A ref that no section name is close to is named, with a request to correct it, and exits 1.
 
+### Expand without text
+
+`tg expand` without text and without `--stdin` exits 2 and names `--stdin`, while empty text, given as a word or on standard input, prints nothing and exits 0.
+
 ## Check
 
 Validation verdicts.

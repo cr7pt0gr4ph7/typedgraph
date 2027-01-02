@@ -29,7 +29,7 @@ The system SHALL find sections by id or fuzzy name with `tg locate` and print a 
 - **THEN** `text` holds the section's markdown from its heading on, as for a requirement
 
 ### Requirement: Refs and expand
-The system SHALL list the sections and code locations referencing a section with `tg refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg expand [--stdin] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. Both SHALL accept the id of a requirement or scenario, looked up in the specs only. When any ref cannot be located, `tg expand` SHALL name it, ask the user to correct it and exit 1.
+The system SHALL list the sections and code locations referencing a section with `tg refs [--scope md|code|md+code] <query>` (default `md+code`). With `tg expand [--stdin] [text]` it SHALL rewrite each `[[ref]]` to the canonical id of the section it locates and append a `<lat-context>` block giving, for each ref, the section id, its `file:start-end` location and the first line of its leading paragraph; with `--json` it SHALL print the rewritten text and the resolved refs instead. Both SHALL accept the id of a requirement or scenario, looked up in the specs only. When any ref cannot be located, `tg expand` SHALL name it, ask the user to correct it and exit 1. Without text and without `--stdin` it SHALL be a usage error.
 
 #### Scenario: Code reference listed
 - **WHEN** a source file has `// @lat: [[tests#Login]]`
@@ -42,6 +42,10 @@ The system SHALL list the sections and code locations referencing a section with
 #### Scenario: Unknown ref
 - **WHEN** `tg expand "[[zzz]]"` runs and no section name is close to `zzz`
 - **THEN** it names `zzz`, asks the user to correct the reference and exits 1
+
+#### Scenario: No text given
+- **WHEN** `tg expand` runs without text and without `--stdin`, also when text is piped in
+- **THEN** stderr says that there is no text to expand and names `--stdin`, stdout is empty and the exit code is 2; with `--stdin`, empty input prints nothing and exits 0
 
 #### Scenario: References of a requirement
 - **WHEN** `tg refs "openspec:auth#Token refresh"` runs, a section links to that requirement and a source file implements it
