@@ -17,6 +17,10 @@ It works without new settings: the explorer shows what `tg trace` finds.
 
 A search for `sign-in` or `FR-001` ended in an error in 0.49.0. This is a commit of its own.
 
+## Changed: entries are clickable anywhere
+
+Subsections, pending changes, the table rows of the overview and the links from a section open on a click anywhere in the entry, as the entries of the right pane already did. Their text can no longer be selected. This is a commit of its own.
+
 ## Limits
 
 BMAD and GSD have no word for a set of requirements, so the pages call it a "Group".
