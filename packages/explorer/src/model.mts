@@ -46,8 +46,8 @@ const changeOf = (file: string): string | null => /^openspec\/changes\/([^/]+)\/
  * One reading of a project's files, with everything the pages show. It never changes; a new reading replaces it.
  * What `show` leaves out is left out here, so that neither the server nor a static build can give it away.
  */
-// @tg: implements:: [[openspec:explorer-static-site#Areas left out]] {reviewed: "fp:beba9d333b69"}
-// @tg: implements:: [[explorer#Left out in the model]] {reviewed: "fp:beba9d333b69"}
+// @tg: implements:: [[openspec:explorer-static-site#Areas left out]] {reviewed: "fp:53d186549037"}
+// @tg: implements:: [[explorer#Left out in the model]] {reviewed: "fp:53d186549037"}
 // @lat: [[explorer#Left out in the model]]
 export class Model {
   private readonly specs: SpecIndex;
@@ -230,7 +230,7 @@ export class Model {
       project: basename(this.project.root), show: this.show, docsDir: this.docsShown ? this.project.latDirName : '', stamp,
       // The reason may name a file that is left out.
       error: error && limited(this.show) ? 'some files cannot be read' : error,
-      totals, capabilities: this.capabilities, changes: this.changes, docs: this.docsShown ? this.docFiles() : [],
+      totals, capabilities: this.capabilities, changes: this.changes, docs: this.docsShown ? this.docFiles() : [], editor: null,
     };
   }
 
@@ -533,10 +533,15 @@ export class Model {
    * The text of a file the project's docs, specs or source listing holds; null for anything else, for files too large
    * to read, and for a link that leads out of the project.
    */
-  // @tg: implements:: [[openspec:explorer#Served files]] {reviewed: "fp:eadf4edeeca6"}
-  // @tg: implements:: [[explorer#Only files tg reads]] {reviewed: "fp:eadf4edeeca6"}
+  // @tg: implements:: [[openspec:explorer#Served files]] {reviewed: "fp:ff25a4a125e9"}
+  // @tg: implements:: [[explorer#Only files tg reads]] {reviewed: "fp:ff25a4a125e9"}
   // @lat: [[explorer#Only files tg reads]]
   private read(file: string): string | null {
+    return this.pathOf(file) === null ? null : this.project.text(file);
+  }
+
+  /** Where a file that the pages show is on this machine; null for every other one. */
+  pathOf(file: string): string | null {
     if (!this.servable.has(file)) return null;
     const path = join(this.project.root, file);
     try {
@@ -546,7 +551,7 @@ export class Model {
     } catch {
       return null;
     }
-    return this.project.text(file);
+    return path;
   }
 
   search(query: string): SearchGroup[] {

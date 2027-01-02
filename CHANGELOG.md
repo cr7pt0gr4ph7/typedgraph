@@ -14,7 +14,8 @@ You can now query your ontology as a graph and hide typed edges in Markdown comm
   - Resting on a link shows what it leads to. Search takes a kind first, such as `function: login` or `design: token`, and the bar of the overview lists the requirements behind each figure.
   - Search also looks into the text of requirements and documents. `--full-text-search off`, or `fullTextSearch` in `.tg/explorer.json`, limits it to names. A static site searches names only.
   - A line below the results opens a help on the search operators. Click one to use it, or start with `?` to search the help.
-  - Pages follow the files as they change. The explorer only reads, and listens on this machine only unless `--host` is given.
+  - Pages follow the files as they change. The explorer writes nothing to the project, and listens on this machine only unless `--host` is given.
+  - `--editor "local:code"` adds a button beside each file path that opens the file with that command, at most once in 10 seconds. The explorer warns about it in red, as whoever can open the page can run the command. `--editor url:vscode`, `url:github:<owner>/<repository>` and `url:file` make the button a link instead.
   - `build` writes the pages as a static site that works on GitHub Pages and other hosts, in any folder, and `preview` serves it to look at it first. `dev` is the live server and runs when no command is given. `.tg/explorer.json` holds a project's options, such as the output folder.
   - `--include-code`, `--include-tests` and `--include-design`, or `includeCode`, `includeTests` and `includeDesign` in `.tg/explorer.json`, set what the pages and a static site show of the code, the tests and the design docs: `full`, `stats` (only counts) or `off`.
   - The command's output is colored like that of `astro dev`; `NO_COLOR` and `FORCE_COLOR` work as in `tg`.
