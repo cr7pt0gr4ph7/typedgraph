@@ -9,7 +9,7 @@ import { globalRegistry } from '../src/cli/registry.mjs';
 import { help } from '../src/commands/help.mjs';
 import { allowClosedPipe } from '../src/closed-pipe.mjs';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 
 function project(): string {
   const dir = folder();
@@ -291,7 +291,7 @@ it('reads --json alone as minify for a command that declares jsonFlag(\'minify\'
 // @tg: verifies:: [[openspec:tg-cli#Single bundled package#Clean install]]
 it('the bundle has no runtime dependencies on other packages', async () => {
   const { readFileSync } = await import('node:fs');
-  const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8'));
+  const pkg = JSON.parse(read(import.meta.dirname, '..', 'package.json'));
   expect(pkg.dependencies ?? {}).toEqual({});
   expect(pkg.bin).toEqual({ tg: 'dist/tg.mjs' });
   const h = io(process.cwd());

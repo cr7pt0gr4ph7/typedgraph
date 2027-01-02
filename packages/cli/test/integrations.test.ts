@@ -1,11 +1,11 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { OPENSPEC_PATCHES, SKILLS, SPEC_TEMPLATES, STAGE_PATCHES, TEMPLATES } from '../src/commands/gen.mjs';
 import { asksForLatCheck, forIntegrations } from '../src/integrations.mjs';
 import { renderConditions } from '../src/template-conditions.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 const OPENSPEC_SKILL = '---\nname: openspec-apply-change\n---\n\nImplement the tasks.\n';
@@ -44,8 +44,7 @@ function files(dir: string, base = dir): string[] {
 }
 
 const generated = (dir: string) => files(dir).filter((f) => !f.startsWith('lat.md/') && !f.startsWith('Types/') && !f.startsWith('Templates/'));
-const asking = (dir: string) => generated(dir).filter((f) => asksForLatCheck(readFileSync(join(dir, f), 'utf8')));
-const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
+const asking = (dir: string) => generated(dir).filter((f) => asksForLatCheck(read(dir, f)));
 
 // @tg: verifies:: [[tests/tg-agent#Integrations#No integration by default]] {since: "2026-11-27", level: unit}
 // @lat: [[tests/tg-agent#Integrations#No integration by default]]

@@ -1,15 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 const CONFIG = '.tg/config.json';
 const AGENT = (name: string) => `.claude/agents/tg-${name}.md`;
 const ALL = ['reviewer', 'security', 'qa'];
 
-const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 const roles = (dir: string) => (JSON.parse(read(dir, CONFIG)) as { roles?: Record<string, { purpose: string }> }).roles;
 
 /** Run tg; with `pick`, as a person at a terminal who ticks these ids per checklist title and keeps the rest. */

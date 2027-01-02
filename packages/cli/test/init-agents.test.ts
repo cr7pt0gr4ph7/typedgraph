@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { withOpenspecRules } from '../src/commands/openspec-config.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 interface Script {
@@ -291,10 +291,6 @@ it('notes an ontology/code-types.md left by an older tg init', async () => {
   expect(JSON.parse(r.out).notes.join(' ')).toContain('ontology/code-types.md is from an older tg init');
   expect(planned(r.out)).not.toContain('ontology/code-types.md');
 });
-
-function read(dir: string, rel: string): string {
-  return readFileSync(join(dir, rel), 'utf8');
-}
 
 // @lat: [[tests/cli-core#Interactive mode#Interactive forced off]]
 // @tg: verifies:: [[openspec:tg-cli#Interactive mode#Interactive forced off]] {level: unit}

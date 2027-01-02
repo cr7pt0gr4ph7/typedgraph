@@ -1,8 +1,8 @@
-import { readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 const VAULT = {
@@ -18,10 +18,10 @@ it('lists missing ends as a dry run and writes them with --write', async () => {
   const dry = await tg({ cwd: dir, args: ['sync'] });
   expect(dry.code).toBe(1);
   expect(dry.out).toContain('add    Acme.md: - hasEmployee:: [[Ada]] {role: engineer}  (from Ada.md:1)');
-  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toBe('# Acme\n');
+  expect(read(dir, 'Acme.md')).toBe('# Acme\n');
   const wrote = await tg({ cwd: dir, args: ['sync', '--write', '--heading', 'Links'] });
   expect(wrote.code).toBe(0);
-  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toBe('# Acme\n\n## Links\n\n- hasEmployee:: [[Ada]] {role: engineer}\n');
+  expect(read(dir, 'Acme.md')).toBe('# Acme\n\n## Links\n\n- hasEmployee:: [[Ada]] {role: engineer}\n');
   const again = await tg({ cwd: dir, args: ['sync'] });
   expect(again.code).toBe(0);
   expect(again.out).toContain('Every inverse and symmetric edge is written on both ends.');
@@ -41,7 +41,7 @@ it('takes the placement and the two sources of truth at run time', async () => {
     ['update', 'Ada.md'],
   ]);
   await tg({ cwd: dir, args: ['sync', '--write', '--placement', 'frontmatter'] });
-  expect(readFileSync(join(dir, 'Bob.md'), 'utf8')).toBe('---\nworksAt: "[[Acme]]"\n---\n');
+  expect(read(dir, 'Bob.md')).toBe('---\nworksAt: "[[Acme]]"\n---\n');
   expect((await tg({ cwd: dir, args: ['sync', '--placement', 'sideways'] })).code).toBe(2);
 });
 
@@ -54,7 +54,7 @@ it('still runs as tg inverses and lists that alias in its help', async () => {
   expect(viaAlias).toEqual(await tg({ cwd: dir, args: ['sync'] }));
   expect(viaAlias.code).toBe(1);
   await tg({ cwd: dir, args: ['inverses', '--write'] });
-  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toContain('- hasEmployee:: [[Ada]] {role: engineer}');
+  expect(read(dir, 'Acme.md')).toContain('- hasEmployee:: [[Ada]] {role: engineer}');
   for (const args of [['sync', '--help'], ['inverses', '--help'], ['help', 'inverses']]) {
     const help = await tg({ cwd: dir, args: ['--no-color', ...args] });
     expect(help.code).toBe(0);
@@ -80,12 +80,12 @@ it('takes placement, heading and both sources of truth from the config unless a 
   expect(await kinds()).toEqual([['add', 'Acme.md'], ['remove', 'Acme.md']]);
   expect(await kinds('--deletion-winner', 'keep')).toEqual([['add', 'Acme.md'], ['add', 'Bob.md']]);
   await tg({ cwd: dir, args: ['inverses', '--write', '--deletion-winner', 'keep'] });
-  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toBe('- hasEmployee:: [[Bob]]\n\n## Links\n\n- hasEmployee:: [[Ada]] {role: engineer}\n');
+  expect(read(dir, 'Acme.md')).toBe('- hasEmployee:: [[Bob]]\n\n## Links\n\n- hasEmployee:: [[Ada]] {role: engineer}\n');
   // Frontmatter placement from the config writes frontmatter links.
   writeFileSync(join(dir, '.tg/config.json'), JSON.stringify({ sync: { inverseEdges: { placement: 'frontmatter' } } }));
   writeFileSync(join(dir, 'Cy.md'), '- worksAt:: [[Acme]]\n');
   await tg({ cwd: dir, args: ['inverses', '--write'] });
-  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toMatch(/^---\nhasEmployee: "\[\[Cy\]\]"\n---\n/);
+  expect(read(dir, 'Acme.md')).toMatch(/^---\nhasEmployee: "\[\[Cy\]\]"\n---\n/);
 });
 
 // @lat: [[tests/inverse-edges#tg sync reads the config's schema folder]]
@@ -106,7 +106,7 @@ it('fails without schema notes instead of calling every edge written', async () 
   for (const args of [['--schema-folder', 'Typs'], ['--schema-folder', 'Typs', '--json'], ['--schema-folder', 'Typs', '--write']]) {
     expect(await tg({ cwd: dir, args: ['sync', ...args] })).toMatchObject({ code: 2, out: '', err: expect.stringMatching(/^No ontology declared: Typs\/ has no schema notes\. Run tg init /) as string });
   }
-  expect(readFileSync(join(dir, 'Acme.md'), 'utf8')).toBe('# Acme\n');
+  expect(read(dir, 'Acme.md')).toBe('# Acme\n');
   // Schema notes without inverse edges are an ontology, so there is nothing to write.
   expect(await tg({ cwd: folder({ 'Types/Person.md': '---\nname: Person\n---\n', 'Ada.md': '' }), args: ['sync'] })).toMatchObject({ code: 0, err: '' });
 });

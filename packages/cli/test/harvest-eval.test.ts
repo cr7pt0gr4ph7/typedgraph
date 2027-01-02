@@ -1,8 +1,8 @@
-import { appendFileSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { expect, it } from 'vitest';
 import { evaluateHarvest, plantedSecrets, setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
-import { removeAfterTests } from './support/folder.js';
+import { read, removeAfterTests } from './support/folder.js';
 
 const root = join(import.meta.dirname, '../../..');
 const setup = async (config: object = {}) => {
@@ -13,7 +13,7 @@ const setup = async (config: object = {}) => {
 
 // @lat: [[tests/tg-harvest#Harvest evaluation]]
 it('keeps harvest recall and precision at or above the recorded baseline, with no planted secret in the cache', async () => {
-  const baseline = JSON.parse(readFileSync(join(root, 'eval/harvest/baseline.json'), 'utf8')) as { recall: number; precision: number };
+  const baseline = JSON.parse(read(root, 'eval/harvest/baseline.json')) as { recall: number; precision: number };
   const p = await setup();
   const r = evaluateHarvest(p.root);
   // A drop means a detector lost or invented a candidate: fix it, or relabel eval/harvest/expected.json and the baseline.
@@ -29,7 +29,7 @@ it('keeps harvest recall and precision at or above the recorded baseline, with n
 
 // @tg: verifies:: [[openspec:tg-harvest#Harvest evaluation#Precision regression]]
 it('reports lower precision when the phrase detector fires on every turn', async () => {
-  const baseline = JSON.parse(readFileSync(join(root, 'eval/harvest/baseline.json'), 'utf8')) as { precision: number };
+  const baseline = JSON.parse(read(root, 'eval/harvest/baseline.json')) as { precision: number };
   const p = await setup({ phrases: { phrase: ['the', 'a', 'to'] } });
   const r = evaluateHarvest(p.root);
   expect(r.unexpected.some((u) => u.detector === 'phrase')).toBe(true);

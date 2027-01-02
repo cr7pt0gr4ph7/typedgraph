@@ -1,14 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { evaluateContext } from '../../../eval/context/evaluate.mjs';
+import { read } from './support/folder.js';
 
 const root = join(import.meta.dirname, '../../..');
 
 // @tg: verifies:: [[openspec:tg-context#Context evaluation#Regression caught]]
 // @lat: [[tests/tg-context#Context evaluation]]
 it('keeps context recall within the default budget at or above the recorded baseline', () => {
-  const { recall } = JSON.parse(readFileSync(join(root, 'eval/context/baseline.json'), 'utf8')) as { recall: number };
+  const { recall } = JSON.parse(read(root, 'eval/context/baseline.json')) as { recall: number };
   const r = evaluateContext(root);
   // A drop means ranking or the walk lost a labelled item: fix it, or relabel eval/context/targets.json and the baseline.
   console.log(`context recall ${r.recall.toFixed(3)} (baseline ${recall})${r.perTarget.filter((t) => t.missing.length).map((t) => `\n  ${t.target} misses ${t.missing.join(', ')}`).join('')}`);

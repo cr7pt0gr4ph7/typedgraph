@@ -1,9 +1,9 @@
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { latCheck } from './support/lat.js';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 function vault(): string {
@@ -15,8 +15,6 @@ function vault(): string {
     '.obsidian/app.json': '{}',
   });
 }
-
-const read = (...p: string[]) => readFileSync(join(...p), 'utf8');
 
 // @tg: verifies:: [[tests/tg-vault#Export projection#Typed edge flattened]] {since: "2026-10-04", level: unit}
 // @lat: [[tests/tg-vault#Export projection#Typed edge flattened]]

@@ -11,7 +11,7 @@ import { Project } from '../src/project.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
 import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import type { Ctx } from '../src/cli.mjs';
-import { folder, removeAfterTests, write } from './support/folder.js';
+import { folder, read, removeAfterTests, write } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
@@ -351,7 +351,7 @@ describe('tg context', () => {
       expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).not.toBe('');
       expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).toBe('');
       expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts', 's2')), dir)).not.toBe('');
-      writeFileSync(join(dir, 'lat.md/constraints.md'), readFileSync(join(dir, 'lat.md/constraints.md'), 'utf8').replace('at most one hour', 'at most two hours'));
+      writeFileSync(join(dir, 'lat.md/constraints.md'), read(dir, 'lat.md/constraints.md').replace('at most one hour', 'at most two hours'));
       expect(preToolUse(hookCtx(dir, edit(dir, 'src/auth/token.ts')), dir)).toContain('two hours');
     });
 
@@ -417,7 +417,7 @@ describe('episodes in tg context', () => {
   async function withToken() {
     const p = await setupHarvestProject();
     removeAfterTests(dirname(dirname(p.root)));
-    const basic = readFileSync(join(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl'), 'utf8').replaceAll('/work/app', p.root);
+    const basic = read(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl').replaceAll('/work/app', p.root);
     writeFileSync(join(p.home, '.claude/projects', claudeSlug(p.root), 'basic.jsonl'), basic);
     indexSessions(sessionsSettings(p.root, p.env));
     mkdirSync(join(p.root, 'src/auth'), { recursive: true });

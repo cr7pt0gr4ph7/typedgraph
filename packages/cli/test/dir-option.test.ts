@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 /** A folder `work/` to run in, next to the folders of `files`. */
@@ -38,7 +38,7 @@ describe('--dir in commands that need no project', () => {
     await tg({ cwd: work, args: ['export', 'out', '--dir', '../a'] });
     expect(existsSync(join(work, 'out/lat.md/Ada.md'))).toBe(true);
     expect((await tg({ cwd: work, args: ['ontology', 'export', 'types.ttl', '--dir', '../a'] })).code).toBe(0);
-    expect(readFileSync(join(work, 'types.ttl'), 'utf8')).toContain('worksAt');
+    expect(read(work, 'types.ttl')).toContain('worksAt');
     expect((await tg({ cwd: work, args: ['ontology', 'import', 'types.ttl', '--dir', '../c'] })).code).toBe(2);
     mkdirSync(join(top, 'c'));
     expect((await tg({ cwd: work, args: ['ontology', 'import', 'types.ttl', '--dir', '../c'] })).code).toBe(0);

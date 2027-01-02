@@ -1,24 +1,22 @@
-import { readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { keepsEveryLine } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { teamAgent, withMcp } from '../src/commands/init.mjs';
 import { writeSchema, type WriteResult } from '../src/write.mjs';
-import { folder, write } from './support/folder.js';
+import { folder, read, write } from './support/folder.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
-const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
+const bundled = (name: string) => read(ONTOLOGY, name).replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
 
 async function json(cwd: string, ...args: string[]): Promise<{ code: number; r: WriteResult }> {
   const x = await tg({ cwd, args: [...args, '--json'] });
   expect(x.err).toBe('');
   return { code: x.code, r: writeSchema.parse(JSON.parse(x.out)) };
 }
-
-const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
 
 const DECISIONS = `---
 type: Decision
@@ -313,7 +311,7 @@ describe('tg record and tg link', () => {
       const rs = [x, y].map((t) => writeSchema.parse(t.structuredContent));
       expect(rs.map((r) => r.applied).sort()).toEqual([false, true]);
       expect(rs.find((r) => !r.applied)!.findings[0]!.message).toContain('changed since dry run');
-      expect(readFileSync(join(dir, 'lat.md/decisions.md'), 'utf8').match(/^## [AB]$/gm)).toHaveLength(1);
+      expect(read(dir, 'lat.md/decisions.md').match(/^## [AB]$/gm)).toHaveLength(1);
       await c.close();
     });
   });

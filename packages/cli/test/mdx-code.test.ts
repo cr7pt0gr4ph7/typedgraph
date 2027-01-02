@@ -1,9 +1,9 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { servedRole } from '../src/role-scope.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 const AT = '@' + 'tg:';
@@ -115,14 +115,14 @@ it('takes the edge of a comment from the code layer, else from the note', async 
 it('writes and removes MDX comments', async () => {
   const plain = note('# Login\n\nText.\n\n## Sign in\n\nText.\n');
   const dir = project({ 'docs/login.mdx': plain });
-  const read = () => readFileSync(join(dir, 'docs/login.mdx'), 'utf8');
+  const page = () => read(dir, 'docs/login.mdx');
   const args = ['docs/login.mdx#Login#Sign in', 'implements', 'reqs#Lockout', '--write'];
   expect((await tg({ cwd: dir, args: ['link', ...args] })).code).toBe(0);
-  expect(read()).toBe(plain.replace('## Sign in', `{/* ${AT} implements:: [[reqs#Lockout]] */}\n## Sign in`));
+  expect(page()).toBe(plain.replace('## Sign in', `{/* ${AT} implements:: [[reqs#Lockout]] */}\n## Sign in`));
   expect((await tg({ cwd: dir, args: ['check'] })).code).toBe(0);
   expect((await rows(dir, EDGES)).map((r) => r[0])).toEqual(['docs/login.mdx#Login#Sign in']);
   expect((await tg({ cwd: dir, args: ['unlink', ...args] })).code).toBe(0);
-  expect(read()).toBe(plain);
+  expect(page()).toBe(plain);
 });
 
 // @tg: verifies:: [[openspec:tg-roles#Annotated MDX notes behind a role#Hidden page with annotations]] {level: integration}

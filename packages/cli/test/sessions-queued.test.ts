@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { readManifest } from '../src/sessions-cache.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 const ID = '5f1c2a9e-0000-4000-8000-000000000007';
@@ -44,7 +44,7 @@ function setup() {
 it('caches queued messages and answers, redacted, and nothing of other attachments', async () => {
   const { root, tg, cache } = setup();
   expect((await tg(['sessions', 'index'])).code).toBe(0);
-  const text = readFileSync(cache, 'utf8') + readFileSync(join(root, '.tg/sessions/index.json'), 'utf8');
+  const text = readFileSync(cache, 'utf8') + read(root, '.tg/sessions/index.json');
   expect(text).toContain('never log [redacted:github-token]');
   for (const no of [TOKEN, 'org secret', 'subagent report', 'sender unclear']) expect(text).not.toContain(no);
   expect((await tg(['sessions', 'status'])).out).toContain('skipped records: queued_command-unknown-origin 1');

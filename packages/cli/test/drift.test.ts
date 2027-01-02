@@ -1,11 +1,11 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { symbolFingerprint } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { computeDrift, driftSchema, untilEnd, type Drift } from '../src/drift.mjs';
 import { Project } from '../src/project.mjs';
-import { folder, write } from './support/folder.js';
+import { folder, read, write } from './support/folder.js';
 import { commit, git, initRepo, shallowClone } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
@@ -23,7 +23,7 @@ async function driftJson(cwd: string, ...args: string[]): Promise<{ code: number
 const commitOn = (dir: string, date: string) => commit(dir, date, date);
 
 function edit(dir: string, path: string, from: string, to: string): void {
-  const text = readFileSync(join(dir, path), 'utf8');
+  const text = read(dir, path);
   if (!text.includes(from)) throw new Error(`${path} has no ${from}`);
   writeFileSync(join(dir, path), text.replace(from, to));
 }

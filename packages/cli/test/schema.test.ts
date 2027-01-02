@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 // @tg: verifies:: [[tests/shacl-interop#Schema commands]] {since: "2026-10-06", level: unit}
@@ -20,10 +20,10 @@ it('exports schema notes as SHACL and imports them into another vault with a rep
   const r = await tg({ cwd: v, args: ['ontology', 'export', 'out/shapes.ttl'] });
   expect(r.code).toBe(0);
   expect(r.out).toBe('Exported 2 types and 0 edge types from Types/ to out/shapes.ttl as SHACL.\n');
-  const ttl = readFileSync(join(v, 'out/shapes.ttl'), 'utf8');
+  const ttl = read(v, 'out/shapes.ttl');
   expect(ttl).toContain(':PersonShape\n    a sh:NodeShape ;');
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'again.ttl'] })).code).toBe(0);
-  expect(readFileSync(join(v, 'again.ttl'), 'utf8')).toBe(ttl);
+  expect(read(v, 'again.ttl')).toBe(ttl);
 
   const empty = folder({ 'Note.md': '# Hi\n' });
   const e = await tg({ cwd: empty, args: ['ontology', 'export', 'shapes.ttl'] });
@@ -45,7 +45,7 @@ it('exports schema notes as SHACL and imports them into another vault with a rep
   expect(i.code).toBe(0);
   expect(i.out).toContain('created Types/Org.md (Company, Person)');
   expect(i.out).toContain('Drop report: everything was imported.');
-  expect(readFileSync(join(target, 'Types/Org.md'), 'utf8')).toBe('---\nschemas:\n  Company: {}\n  Person:\n    properties:\n      email: {required: true}\n    edges: {worksAt: Company}\n---\n');
+  expect(read(target, 'Types/Org.md')).toBe('---\nschemas:\n  Company: {}\n  Person:\n    properties:\n      email: {required: true}\n    edges: {worksAt: Company}\n---\n');
 
   writeFileSync(join(target, 'bad.ttl'), '@prefix sh: <http://www.w3.org/ns/shacl#> .\n<urn:x:S> sh:targetClass <urn:x:T> ; sh:closed true .\n');
   const d = await tg({ cwd: target, args: ['ontology', 'import', 'bad.ttl', '--json'] });
@@ -72,7 +72,7 @@ it('runs tg schema and its sub-commands as tg ontology', async () => {
   expect(JSON.parse((await tg({ cwd: v, args: ['schema', '--json'] })).out).types.map((t: { type: string }) => t.type)).toEqual(['Company', 'Person']);
   expect((await tg({ cwd: v, args: ['schema', 'export', 'a.ttl'] })).code).toBe(0);
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'b.ttl'] })).code).toBe(0);
-  expect(readFileSync(join(v, 'a.ttl'), 'utf8')).toBe(readFileSync(join(v, 'b.ttl'), 'utf8'));
+  expect(read(v, 'a.ttl')).toBe(read(v, 'b.ttl'));
   const usage = await tg({ cwd: v, args: ['schema', 'export'] });
   expect(usage.code).toBe(2);
   expect(usage.err).toMatch(/^missing argument <out\.ttl>: .*\nusage: tg ontology export <out\.ttl>/);
@@ -103,7 +103,7 @@ it('exports schema notes as OWL with a loss report', async () => {
       '',
     ].join('\n'),
   );
-  const ttl = readFileSync(join(v, 'out/ontology.ttl'), 'utf8');
+  const ttl = read(v, 'out/ontology.ttl');
   expect(ttl).toContain('<https://example.org/people>\n    a owl:Ontology ;\n    rdfs:label "Types" ;');
   expect(ttl).toContain(':Person\n    a owl:Class ;');
   const j = await tg({ cwd: v, args: ['ontology', 'export', 'o.ttl', '--format', 'owl', '--json'] });
@@ -111,14 +111,14 @@ it('exports schema notes as OWL with a loss report', async () => {
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'x.ttl', '--format', 'owl2'] })).code).toBe(2);
   // The ontology IRI follows the base IRI, without its trailing # or :.
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'b.ttl', '--format', 'owl', '--base', 'https://example.org/people#'] })).code).toBe(0);
-  expect(readFileSync(join(v, 'b.ttl'), 'utf8')).toContain('<https://example.org/people>\n    a owl:Ontology ;');
+  expect(read(v, 'b.ttl')).toContain('<https://example.org/people>\n    a owl:Ontology ;');
   // SHACL accepts --ontology-iri and --ontology-version-iri and ignores them.
   // --ontology-version-iri sets owl:versionIRI.
   expect((await tg({ cwd: v, args: ['ontology', 'export', 'w.ttl', '--format', 'owl', '--ontology-version-iri', 'https://example.org/people/1.0'] })).code).toBe(0);
-  expect(readFileSync(join(v, 'w.ttl'), 'utf8')).toContain('owl:versionIRI <https://example.org/people/1.0> ;');
+  expect(read(v, 'w.ttl')).toContain('owl:versionIRI <https://example.org/people/1.0> ;');
   const shacl = await tg({ cwd: v, args: ['ontology', 'export', 'x.ttl', '--ontology-iri', 'urn:x', '--ontology-version-iri', 'urn:x:1'] });
   expect(shacl.code).toBe(0);
-  expect(readFileSync(join(v, 'x.ttl'), 'utf8')).not.toContain('urn:x');
+  expect(read(v, 'x.ttl')).not.toContain('urn:x');
 });
 
 // @tg: verifies:: [[tests/owl-import#Import from the CLI as OWL]] {level: unit}
@@ -137,7 +137,7 @@ it('imports an OWL ontology into schema notes with a loss report', async () => {
   expect(i.out).toContain('Imported 2 types and 0 edge types from');
   expect(i.out).toContain('created Types/Person.md (Person)');
   expect(i.out).toContain('Loss report: everything was imported.');
-  expect(readFileSync(join(target, 'Types/Person.md'), 'utf8')).toBe('---\nschema:\n  properties:\n    email: {required: true}\n  edges: {worksAt: Company}\n---\n\n## Notes\n');
+  expect(read(target, 'Types/Person.md')).toBe('---\nschema:\n  properties:\n    email: {required: true}\n  edges: {worksAt: Company}\n---\n\n## Notes\n');
   // An ontology that is not a TGS export: every class is a type, and what TGS cannot say is reported.
   writeFileSync(
     join(target, 'pizza.ttl'),
@@ -171,7 +171,7 @@ it('refuses an import in a format that the file does not use', async () => {
   expect(await refused('shapes.ttl', '--format', 'owl')).toBe('shapes.ttl has no OWL ontology but SHACL shapes; import it with --format shacl\n');
   expect(await refused('data.ttl')).toBe('data.ttl has no SHACL shapes; nothing was imported\n');
   expect(existsSync(join(target, 'Types'))).toBe(false);
-  writeFileSync(join(target, 'both.ttl'), `${readFileSync(join(v, 'shapes.ttl'), 'utf8')}\n${readFileSync(join(v, 'ontology.ttl'), 'utf8')}`);
+  writeFileSync(join(target, 'both.ttl'), `${read(v, 'shapes.ttl')}\n${read(v, 'ontology.ttl')}`);
   for (const format of ['shacl', 'owl']) expect((await tg({ cwd: target, args: ['ontology', 'import', 'both.ttl', '--format', format] })).code).toBe(0);
 });
 

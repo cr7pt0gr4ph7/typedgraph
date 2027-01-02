@@ -1,9 +1,9 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 const TG = '@' + 'tg:';
@@ -51,7 +51,6 @@ async function tg(cwd: string, args: string[], opts: { script?: Script; path?: s
   return { ...(await runTg({ cwd, args }, ctx)), ran, shown };
 }
 
-const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 const json = (out: string) => JSON.parse(out) as { specs: string[]; installed: string[]; changes: { path: string }[]; notes: string[] };
 
 const OPENSPEC = `## Requirements

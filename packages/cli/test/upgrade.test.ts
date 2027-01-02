@@ -1,16 +1,16 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isScalar, parseDocument, visit } from 'yaml';
 import '../src/commands/index.mjs';
 import { enrichOntology } from '../src/commands/upgrade.mjs';
 import { isNewer } from '../src/update.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 /** The bundled ontology as an older tg wrote it: TGS 0.1, with no descriptions, elements or sections. */
 function olderOntology(): string {
-  const text = readFileSync(join(__dirname, '../templates/ontology/code-types.md'), 'utf8').replaceAll('{{schema-folder}}', 'Types/').replaceAll('{{templates-folder}}', 'Templates/');
+  const text = read(__dirname, '../templates/ontology/code-types.md').replaceAll('{{schema-folder}}', 'Types/').replaceAll('{{templates-folder}}', 'Templates/');
   const m = /^---\n([\s\S]*?)\n---\n/.exec(text)!;
   const doc = parseDocument(m[1]!);
   visit(doc, {
@@ -151,8 +151,8 @@ describe('tg upgrade', () => {
     expect(r.out).toContain('~ updated .claude/skills/tg-docs/SKILL.md');
     expect(r.out).toContain('+ new     .claude/skills/tg-graph/SKILL.md');
     expect(r.out).toContain('~ updated Types/code-types.md');
-    expect(readFileSync(join(dir, '.claude/skills/tg-docs/SKILL.md'), 'utf8')).toContain('Parts inside a section: elements');
-    expect(readFileSync(join(dir, 'Types/code-types.md'), 'utf8')).toMatch(/^tgs: "?0\.4"?$/m);
+    expect(read(dir, '.claude/skills/tg-docs/SKILL.md')).toContain('Parts inside a section: elements');
+    expect(read(dir, 'Types/code-types.md')).toMatch(/^tgs: "?0\.4"?$/m);
     // Nothing the project never chose appears.
     expect(existsSync(join(dir, 'AGENTS.md'))).toBe(false);
     const again = await tg(dir, ['upgrade', '--yes']);
@@ -164,13 +164,13 @@ describe('tg upgrade', () => {
   // @tg: verifies:: [[openspec:tg-upgrade#Upgrade command#Asked before writing]] {level: integration}
   it('prints the diff in a dry run and asks before writing in a terminal', async () => {
     const dir = await aged();
-    const before = readFileSync(join(dir, 'Types/code-types.md'), 'utf8');
+    const before = read(dir, 'Types/code-types.md');
     const dry = await tg(dir, ['upgrade', '--dry-run']);
     expect(dry.out).toContain('Dry run: 3 files would change.');
-    expect(readFileSync(join(dir, 'Types/code-types.md'), 'utf8')).toBe(before);
+    expect(read(dir, 'Types/code-types.md')).toBe(before);
     const asked = await tg(dir, ['upgrade']);
     expect(asked.asked).toContain('Apply these changes?');
-    expect(readFileSync(join(dir, 'Types/code-types.md'), 'utf8')).not.toBe(before);
+    expect(read(dir, 'Types/code-types.md')).not.toBe(before);
   });
 
   // @lat: [[tests/tg-upgrade#Upgrade#No setup]]

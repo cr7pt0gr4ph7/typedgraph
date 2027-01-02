@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { TRACE_MARKER } from '../src/trace-html.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 // jsdom ships no types, and the CLI is typechecked without the DOM library.
@@ -45,7 +45,7 @@ function project(files: Record<string, string> = {}): string {
   });
 }
 
-const read = (dir: string): Record<string, string> => Object.fromEntries(readdirSync(dir).sort().map((f) => [f, readFileSync(join(dir, f), 'utf8')]));
+const pages = (dir: string): Record<string, string> => Object.fromEntries(readdirSync(dir).sort().map((f) => [f, read(dir, f)]));
 const dom = (html: string) => new JSDOM(html).window.document;
 const REPO = ['--repo-url', 'https://github.com/o/r/', '--ref', 'abc123'];
 
@@ -57,7 +57,7 @@ describe('HTML report', () => {
     const root = project();
     const r = await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO, '--title', 'My & trace'] });
     expect(r).toMatchObject({ code: 0, err: '' });
-    const site = read(join(root, 'out'));
+    const site = pages(join(root, 'out'));
     expect(Object.keys(site)).toEqual([TRACE_MARKER, 'capability-auth.html', 'capability-billing.html', 'gaps.html', 'index.html', 'trace.json']);
     const index = dom(site['index.html']!);
     expect(index.querySelector('h1')!.textContent).toBe('My & trace');
@@ -85,11 +85,11 @@ describe('HTML report', () => {
   it('gives the same bytes again, also when the first report lies in the project', async () => {
     const root = project();
     await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO] });
-    const first = read(join(root, 'out'));
+    const first = pages(join(root, 'out'));
     expect((await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO] })).code).toBe(0);
-    expect(read(join(root, 'out'))).toEqual(first);
+    expect(pages(join(root, 'out'))).toEqual(first);
     await tg({ cwd: root, args: ['trace', '--html', 'other', ...REPO] });
-    expect(read(join(root, 'other'))).toEqual(first);
+    expect(pages(join(root, 'other'))).toEqual(first);
     // The quoted annotation in the spec is not picked up from the report.
     expect((JSON.parse(first['trace.json']!) as { requirement: { name: string }; implementedBy: unknown[] }[]).find((x) => x.requirement.name === 'Logout')!.implementedBy).toEqual([]);
   });
@@ -100,18 +100,18 @@ describe('HTML report', () => {
   it('shows markup as text, forbids scripts and links only into the repository', async () => {
     const root = project({ 'src/javascript:alert(1).ts': `// ${TG} implements:: [[openspec:auth#Logout]]\nexport function x() {}\n` });
     await tg({ cwd: root, args: ['trace', '--html', 'out', ...REPO, '--title', '</title><script>alert(2)</script>'] });
-    for (const [f, text] of Object.entries(read(join(root, 'out'))).filter(([f]) => f.endsWith('.html'))) {
+    for (const [f, text] of Object.entries(pages(join(root, 'out'))).filter(([f]) => f.endsWith('.html'))) {
       const d = dom(text);
       expect(d.querySelectorAll('script, link, img, iframe, b, [onclick], [src]'), f).toHaveLength(0);
       expect(d.querySelector('meta[http-equiv="Content-Security-Policy"]')!.getAttribute('content')).toContain("default-src 'none'");
       for (const a of d.querySelectorAll('a')) expect(a.getAttribute('href')).toMatch(/^(?:[a-z0-9-]+\.html(?:#[a-z0-9-]+)?|https:\/\/github\.com\/o\/r\/blob\/abc123\/[^:]+)$/);
     }
-    const auth = dom(read(join(root, 'out'))['capability-auth.html']!);
+    const auth = dom(pages(join(root, 'out'))['capability-auth.html']!);
     expect(auth.body.textContent).toContain('<script>alert(1)</script> & "quotes"');
     expect(auth.body.textContent).toContain('Expired <b>token</b>');
     // Without a repository, locations are plain text.
     await tg({ cwd: root, args: ['trace', '--html', 'plain'] });
-    expect(dom(read(join(root, 'plain'))['capability-auth.html']!).querySelectorAll('article a')).toHaveLength(0);
+    expect(dom(pages(join(root, 'plain'))['capability-auth.html']!).querySelectorAll('article a')).toHaveLength(0);
   });
 
   // @tg: verifies:: [[tests/tg-trace#HTML report#Refused options]] {level: unit}
@@ -157,7 +157,7 @@ describe('HTML report', () => {
     const taken = await tg({ cwd: root, args: ['trace', '--html', 'out'] });
     expect(taken.code).toBe(2);
     expect(taken.err).toContain('capability-billing.html');
-    expect(readFileSync(join(root, 'src/auth.ts'), 'utf8')).toContain('login');
+    expect(read(root, 'src/auth.ts')).toContain('login');
     // A marker cannot name files outside the folder.
     const evil = join(root, 'evil');
     mkdirSync(evil);

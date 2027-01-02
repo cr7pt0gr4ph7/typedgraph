@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll } from 'vitest';
@@ -19,6 +19,11 @@ export function write(dir: string, files: Record<string, string>): void {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
+}
+
+/** The text of a file, given by its folder and its path in there. */
+export function read(dir: string, ...path: string[]): string {
+  return readFileSync(join(dir, ...path), 'utf8');
 }
 
 /** Make a new temporary folder with these files, given as path to content, and return its path. It is removed after the tests of the file. */

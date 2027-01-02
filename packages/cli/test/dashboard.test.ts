@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { apply, parseResult, refreshPatch } from '../src/dashboard.mjs';
 import { newDrawing, readDrawing } from '../src/drawing.mjs';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 const QUERY = 'MATCH (a)-[r:motivated_by]->(b) RETURN a, r, b';
@@ -64,7 +64,7 @@ describe('tg dashboard', () => {
     const dir = project();
     const file = join(dir, 'lat.md/why.excalidraw.md');
     await tg({ cwd: dir, args: ['dashboard', file, '--query', QUERY, '--write'] });
-    writeFileSync(join(dir, 'lat.md/dec.md'), `${readFileSync(join(dir, 'lat.md/dec.md'), 'utf8')}\n## Rotating\n\nThey rotate.\n\n- motivated_by:: [[dec#Limit]]\n`);
+    writeFileSync(join(dir, 'lat.md/dec.md'), `${read(dir, 'lat.md/dec.md')}\n## Rotating\n\nThey rotate.\n\n- motivated_by:: [[dec#Limit]]\n`);
     expect((await tg({ cwd: dir, args: ['dashboard', file, '--write'] })).code).toBe(0);
     expect(boxes(file)).toHaveLength(3);
   });
@@ -85,7 +85,7 @@ describe('tg dashboard', () => {
 
   // @tg: verifies:: [[openspec:tg-dashboard#Same drawing as Vaultdraw#Shared fixture]]
   it('draws the shared fixture the way Vaultdraw does', () => {
-    const fixture = JSON.parse(readFileSync(join(__dirname, 'fixtures/dashboard-result.json'), 'utf8')) as { rows: unknown[]; elements: unknown[] };
+    const fixture = JSON.parse(read(__dirname, 'fixtures/dashboard-result.json')) as { rows: unknown[]; elements: unknown[] };
     const drawing = apply(newDrawing(), refreshPatch([], 'MATCH q', 'Why', parseResult({ rows: fixture.rows })));
     const elements = readDrawing(drawing)
       .scene.elements.map((e) => [e.type, e.x, e.y, e.width, e.height, e.text ?? null, e.link ?? null, e.strokeStyle, e.strokeColor, e.points ?? null])

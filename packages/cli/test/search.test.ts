@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { minSimilarity } from '../src/embed.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 function project(): string {
@@ -117,7 +117,7 @@ it('never persists a key', async () => {
   await tg({ cwd: dir, args: ['search', 'login'] }, { env: { LAT_LLM_KEY: 'sk-secret-xyz' }, fetch: fakeFetch().impl });
   const files = readdirSync(join(dir, '.tg'));
   expect(files.length).toBeGreaterThan(0);
-  for (const f of files) expect(readFileSync(join(dir, '.tg', f), 'utf8')).not.toContain('sk-secret-xyz');
+  for (const f of files) expect(read(dir, '.tg', f)).not.toContain('sk-secret-xyz');
 });
 
 // @tg: verifies:: [[tests/tg-search#Derived cache#Cache deleted]] {since: "2026-10-04", level: unit}

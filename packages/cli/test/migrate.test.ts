@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
 import { tg } from './support/tg.js';
 
@@ -22,7 +22,6 @@ function latProject(files: Record<string, string>, committed = true): string {
   return dir;
 }
 
-const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 const plan = async (dir: string, ...extra: string[]) =>
   JSON.parse((await tg({ cwd: dir, args: ['migrate', '--dry-run', '--json', '--no-setup', ...extra], merged: 'stdout+stderr' })).out) as {
     typed: { file: string; type: string }[];

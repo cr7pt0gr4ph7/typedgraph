@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
 import { impactSchema, type Impact } from '../src/impact.mjs';
-import { folder, write } from './support/folder.js';
+import { folder, read, write } from './support/folder.js';
 import { commit, git, initRepo } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
@@ -120,7 +120,7 @@ function repo(extra: Record<string, string> = {}): string {
   return dir;
 }
 
-const edit = (dir: string, path: string, from: string, to: string) => writeFileSync(join(dir, path), readFileSync(join(dir, path), 'utf8').replace(from, to));
+const edit = (dir: string, path: string, from: string, to: string) => writeFileSync(join(dir, path), read(dir, path).replace(from, to));
 const unit = (r: Impact, id: string) => r.units.find((u) => u.id === id);
 
 describe('tg impact', () => {

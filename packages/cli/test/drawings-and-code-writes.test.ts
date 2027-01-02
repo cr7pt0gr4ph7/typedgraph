@@ -1,16 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseEdges } from '@typedgraph/core';
 import { describe, expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 const ONTOLOGY = join(__dirname, '../templates/ontology');
-const bundled = (name: string) => readFileSync(join(ONTOLOGY, name), 'utf8').replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
+const bundled = (name: string) => read(ONTOLOGY, name).replaceAll('{{templates-folder}}', 'Templates/').replaceAll('{{schema-folder}}', 'Types/');
 
 
-const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
 
 // Built here so the scanner does not read the samples below as annotations of this file.
 const TG = ['@', 'tg:'].join('');

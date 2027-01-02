@@ -1,10 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { expect, it, vi } from 'vitest';
 import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { commit, initRepo } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
@@ -15,8 +15,6 @@ function project(): string {
     'lat.md/auth.md': '# Auth\n\nHow login works.\n\n## Login\n\nCredentials are checked; see [[auth#Tokens]].\n\n## Tokens\n\nTokens expire.\n',
   });
 }
-
-const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
 
 // @tg: verifies:: [[tests/tg-agent#Safe init#Dry run]] {since: "2026-10-04", level: unit}
 // @lat: [[tests/tg-agent#Safe init#Dry run]]

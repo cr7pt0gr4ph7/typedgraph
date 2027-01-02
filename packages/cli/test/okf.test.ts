@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg } from './support/tg.js';
 
 // @tg: verifies:: [[tests/okf-compat#Check#Check command exit codes]] {since: "2026-10-06", level: unit}
@@ -49,10 +49,10 @@ it('exports a vault as a verified OKF bundle with a change report', async () => 
   expect(count('default-type')).toBe(1);
   expect(count('attachment')).toBe(1);
   expect(count('generated-index')).toBe(2);
-  const alice = readFileSync(join(out, 'People/Alice.md'), 'utf8');
+  const alice = read(out, 'People/Alice.md');
   expect(alice).toContain('knows:: [Bob](/People/Bob.md) {since: 2020}');
   expect(alice).toContain('![diagram.png](/assets/diagram.png)');
-  expect(readFileSync(join(out, 'People/Bob.md'), 'utf8')).toContain('type: Concept');
+  expect(read(out, 'People/Bob.md')).toContain('type: Concept');
   expect(existsSync(join(out, 'assets/diagram.png'))).toBe(true);
   expect(existsSync(join(out, 'index.md'))).toBe(true);
   expect(existsSync(join(out, 'lat.md'))).toBe(false);
@@ -100,7 +100,7 @@ it('reports AsciiDoc notes and links to them in the export, and leaves them out 
   expect(report).toContainEqual({ kind: 'skipped-asciidoc', count: 1, examples: ['b.adoc'] });
   expect(report).toContainEqual(expect.objectContaining({ kind: 'asciidoc-link', count: 2 }));
   expect(report.map((e) => e.kind)).not.toContain('broken-link');
-  const a = readFileSync(join(out, 'a.md'), 'utf8');
+  const a = read(out, 'a.md');
   expect(a).toContain('\nx b\n\nappears_in:: b\n');
   expect(existsSync(join(out, 'b.adoc'))).toBe(false);
   const check = await tg({ cwd: v, args: ['okf', 'check'] });

@@ -5,17 +5,17 @@ import { runAction } from '../../../action/check/action.mjs';
 import { approversOf, ensureMergeBase, findOwnComment, github, gitIn, isBranchName, MARKER, planComment, pullRequestOf, upsertComment, verdict } from '../../../action/check/lib.mjs';
 import '../src/commands/index.mjs';
 import { WORKFLOW_PATH, workflowText } from '../src/integrations.mjs';
-import { folder, write } from './support/folder.js';
+import { folder, read, write } from './support/folder.js';
 import { commit, git, gitOut, initRepo, shallowClone } from './support/git.js';
 import { tg } from './support/tg.js';
 
 // Written from parts so this file's own fixtures are not read as annotations.
 const TG = '@' + 'tg:';
 const ROOT = join(import.meta.dirname, '..', '..', '..');
-const ACTION_YML = readFileSync(join(ROOT, 'action/check/action.yml'), 'utf8');
-const TEMPLATE = readFileSync(join(ROOT, 'packages/cli/templates/integrations/github-action.md'), 'utf8');
-const DOGFOOD = readFileSync(join(ROOT, '.github/workflows/typed-graph.yml'), 'utf8');
-const VERSION = JSON.parse(readFileSync(join(ROOT, 'packages/cli/package.json'), 'utf8')).version as string;
+const ACTION_YML = read(ROOT, 'action/check/action.yml');
+const TEMPLATE = read(ROOT, 'packages/cli/templates/integrations/github-action.md');
+const DOGFOOD = read(ROOT, '.github/workflows/typed-graph.yml');
+const VERSION = JSON.parse(read(ROOT, 'packages/cli/package.json')).version as string;
 
 const DECISIONS = `---
 type: Decision
@@ -91,7 +91,7 @@ async function runOn(clone: string, opts: { fork?: boolean; reviews?: { state: s
     { TG_WORKING_DIRECTORY: clone, TG_OUT_DIR: join(work, 'out'), GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: 'o/r', GITHUB_API_URL: 'http://api.test', GITHUB_STEP_SUMMARY: join(work, 'summary.md'), TG_TOKEN: 'token', ...opts.env },
     { tg: tgInProcess, fetchImpl: api.fetchImpl, log: (l) => log.push(l) },
   );
-  const summary = existsSync(join(work, 'summary.md')) ? readFileSync(join(work, 'summary.md'), 'utf8') : '';
+  const summary = existsSync(join(work, 'summary.md')) ? read(work, 'summary.md') : '';
   return { outputs, api, log, summary, out: join(work, 'out') };
 }
 
@@ -152,7 +152,7 @@ describe('GitHub Action', () => {
       expect(r.outputs.blocking).toBe('false');
       expect(r.outputs['validate-sarif']).toBe('');
       expect(JSON.parse(readFileSync(r.outputs.report!, 'utf8')).version).toBe(1);
-      expect(JSON.parse(readFileSync(join(r.out, 'drift.sarif'), 'utf8')).version).toBe('2.1.0');
+      expect(JSON.parse(read(r.out, 'drift.sarif')).version).toBe('2.1.0');
     });
 
     it('runs tg validate when the project has Types/', async () => {
@@ -321,7 +321,7 @@ describe('GitHub Action', () => {
       write(dir, { 'lat.md/lat.md': '# Docs\n\nThe docs.\n' });
       const r = await tgInProcess(dir, ['init', '--yes', '--agent', 'claude', '--integrations', 'github-action', '--no-update-check']);
       expect(r.code).toBe(0);
-      const wf = readFileSync(join(dir, WORKFLOW_PATH), 'utf8');
+      const wf = read(dir, WORKFLOW_PATH);
       expect(wf).toContain(`version: '${VERSION}'`);
       expect(wf).toContain('pull_request:\n');
       const edited = wf.replace(`version: '${VERSION}'`, "version: '0.1.0'\n          strict: true");
@@ -329,7 +329,7 @@ describe('GitHub Action', () => {
       writeFileSync(join(dir, WORKFLOW_PATH), edited);
       const up = await tgInProcess(dir, ['upgrade', '--yes', '--no-update-check']);
       expect(up.code).toBe(0);
-      expect(readFileSync(join(dir, WORKFLOW_PATH), 'utf8')).toBe(edited.replace("version: '0.1.0'", `version: '${VERSION}'`));
+      expect(read(dir, WORKFLOW_PATH)).toBe(edited.replace("version: '0.1.0'", `version: '${VERSION}'`));
       expect(DOGFOOD).toContain('uses: ./action/check');
     });
 

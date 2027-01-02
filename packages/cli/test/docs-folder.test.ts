@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import '../src/commands/index.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { tg as runTg, type TgContext } from './support/tg.js';
 
 /** Run tg; with `picked`, as a person at a terminal who keeps the default checklists and picks the given docs folder. */
@@ -23,7 +23,6 @@ async function tg(cwd: string, args: string[], picked?: string, stdin = '') {
 // Split so `tg check` on this repository does not read the fixture as an annotation.
 const LAT = '@' + 'lat:';
 
-const read = (dir: string, rel: string) => readFileSync(join(dir, rel), 'utf8');
 const TG_DOCS = {
   'tg.md/tg.md': '# Docs\n\nIndex.\n\n- [[auth]] — auth\n',
   'tg.md/auth.md': '# Auth\n\nHow login works.\n\n## Login\n\nCredentials are checked.\n',

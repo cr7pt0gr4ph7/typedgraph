@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEdges } from '@typedgraph/core';
 import '../src/commands/index.mjs';
 import { claudeSlug } from '../src/sessions-cache.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { latCheck } from './support/lat.js';
 import { tg } from './support/tg.js';
 
@@ -44,7 +44,7 @@ async function setup(opts: { evidence?: string; cached?: boolean } = {}) {
   if (opts.cached) {
     const dir = join(home, '.claude/projects', claudeSlug(root));
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'basic.jsonl'), readFileSync(join(FIXTURES, 'claude/basic.jsonl'), 'utf8').replaceAll('/work/app', root));
+    writeFileSync(join(dir, 'basic.jsonl'), read(FIXTURES, 'claude/basic.jsonl').replaceAll('/work/app', root));
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
   }
   return { root, env };
@@ -129,7 +129,7 @@ describe('evidence blocks', () => {
     const r = await tg({ cwd: root, args: ['record', 'Decision', '--title', 'Leave the schema to the platform team', '--summary', 'Migrations are owned by the platform team; agents do not edit the schema.', '--edge', 'evidenced_by:: [[session:claude/5f1c2a9e#t20]] {quote: "migrations are owned by the platform team", at: 2026-12-10}', '--write'] }, { env });
     expect(r.err).toBe('');
     expect(r.code).toBe(0);
-    const text = readFileSync(join(root, 'lat.md/decisions.md'), 'utf8');
+    const text = read(root, 'lat.md/decisions.md');
     expect(text).toMatch(/## Leave the schema to the platform team\n\nMigrations are owned[^\n]*\n\n<!-- tg:evidence\n- evidenced_by:: \[\[session:claude\/5f1c2a9e#t20\]\][^\n]*\n-->/);
     expect((await tg({ cwd: root, args: ['check'] }, { env })).code).toBe(0);
   });
@@ -139,10 +139,10 @@ describe('evidence blocks', () => {
     const { root, env } = await setup({ cached: true, evidence: '' });
     const r = await tg({ cwd: root, args: ['link', 'decisions#Keep refresh tokens in memory', 'evidenced_by', 'session:claude/5f1c2a9e#t11', '--props', '{quote: "keep them in memory"}', '--write'] }, { env });
     expect(r.err).toBe('');
-    expect(readFileSync(join(root, 'lat.md/decisions.md'), 'utf8')).toContain('never on disk.\n\n<!-- tg:evidence\n- evidenced_by:: [[session:claude/5f1c2a9e#t11]] {quote: "keep them in memory"}\n-->\n');
+    expect(read(root, 'lat.md/decisions.md')).toContain('never on disk.\n\n<!-- tg:evidence\n- evidenced_by:: [[session:claude/5f1c2a9e#t11]] {quote: "keep them in memory"}\n-->\n');
     const again = await tg({ cwd: root, args: ['link', 'decisions#Keep refresh tokens in memory', 'evidenced_by', 'session:claude/5f1c2a9e#t1', '--props', '{quote: "make refresh tokens rotate"}', '--write'] }, { env });
     expect(again.code).toBe(0);
-    expect(readFileSync(join(root, 'lat.md/decisions.md'), 'utf8')).toContain('{quote: "keep them in memory"}\n- evidenced_by:: [[session:claude/5f1c2a9e#t1]] {quote: "make refresh tokens rotate"}\n-->');
+    expect(read(root, 'lat.md/decisions.md')).toContain('{quote: "keep them in memory"}\n- evidenced_by:: [[session:claude/5f1c2a9e#t1]] {quote: "make refresh tokens rotate"}\n-->');
   });
 
   // @tg: verifies:: [[openspec:tg-write#Unlink evidence#Last evidence of a section]], verifies:: [[openspec:tg-write#Unlink evidence#One of two quotes]]
@@ -176,7 +176,7 @@ describe('evidence blocks', () => {
     const { root, env } = await setup({ evidence: `${BLOCK}\n\n## Cache tokens in Redis\n\nAn earlier choice.` });
     const r = await tg({ cwd: root, args: ['link', 'decisions#Keep refresh tokens in memory', 'supersedes', 'decisions#Cache tokens in Redis', '--write'] }, { env });
     expect(r.err).toBe('');
-    expect(readFileSync(join(root, 'lat.md/decisions.md'), 'utf8')).toContain(
+    expect(read(root, 'lat.md/decisions.md')).toContain(
       'never on disk.\n\n- supersedes:: [[decisions#Cache tokens in Redis]]\n\n<!-- tg:evidence\n- evidenced_by:: [[session:claude/5f1c2a9e#t11]] {quote: "keep them in memory", at: 2026-12-10}\n-->',
     );
     const graph = await tg({ cwd: root, args: ['--json', 'cypher', 'MATCH (a)-[:supersedes]->(b) RETURN a.title AS a, b.title AS b'] }, { env });
@@ -187,14 +187,14 @@ describe('evidence blocks', () => {
   // @lat: [[tests/tg-sessions#Quote verified on write]]
   it('refuses a quote the cited turn does not hold, or one holding a redaction marker', async () => {
     const { root, env } = await setup({ cached: true, evidence: '' });
-    const before = readFileSync(join(root, 'lat.md/decisions.md'), 'utf8');
+    const before = read(root, 'lat.md/decisions.md');
     const r = await tg({ cwd: root, args: ['link', 'decisions#Keep refresh tokens in memory', 'evidenced_by', 'session:claude/5f1c2a9e#t11', '--props', '{quote: "use redis for tokens"}', '--write'] }, { env });
     expect(r.code).toBe(2);
     expect(r.err).toContain('session:claude/5f1c2a9e#t11');
     const red = await tg({ cwd: root, args: ['link', 'decisions#Keep refresh tokens in memory', 'evidenced_by', 'session:claude/5f1c2a9e#t11', '--props', '{quote: "token [redacted:github-token]"}', '--write'] }, { env });
     expect(red.code).toBe(2);
     expect(red.err).toContain('redaction marker');
-    expect(readFileSync(join(root, 'lat.md/decisions.md'), 'utf8')).toBe(before);
+    expect(read(root, 'lat.md/decisions.md')).toBe(before);
   });
 
   // @tg: verifies:: [[openspec:tg-sessions#Session ontology template#Evidence checked against the ontology]]

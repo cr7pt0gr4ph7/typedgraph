@@ -5,7 +5,7 @@ import { setupHarvestProject } from '../../../eval/harvest/evaluate.mjs';
 import '../src/commands/index.mjs';
 import type { Harvest } from '../src/harvest.mjs';
 import { claudeSlug, indexSessions, sessionsSettings } from '../src/sessions-cache.mjs';
-import { removeAfterTests } from './support/folder.js';
+import { read, removeAfterTests } from './support/folder.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
 
@@ -41,7 +41,7 @@ describe('tg harvest', () => {
   // @lat: [[tests/tg-harvest#Candidates listed]]
   it('lists a candidate for a correction after an edit, citing the turn and the file', async () => {
     const { root, env, home } = await setup();
-    const basic = readFileSync(join(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl'), 'utf8').replaceAll('/work/app', root);
+    const basic = read(import.meta.dirname, '../../core/test/fixtures/sessions/claude/basic.jsonl').replaceAll('/work/app', root);
     writeFileSync(join(home, '.claude/projects', claudeSlug(root), 'basic.jsonl'), basic);
     indexSessions(sessionsSettings(root, env));
     const c = bySession(await harvestJson(root, env), '5f1c2a9e').find((x) => x.quote.includes("don't store tokens on disk"));
@@ -184,7 +184,7 @@ describe('tg harvest', () => {
     expect((await tg({ cwd: root, args: ['harvest', 'dismiss', c!.id, '--reason', 'a glossary term, not intent'] }, { env })).code).toBe(0);
     expect(bySession(await harvestJson(root, env), 'a4000000')).toEqual([]);
     expect(bySession(await harvestJson(root, env, '--include-dismissed'), 'a4000000')).toMatchObject([{ id: c!.id, dismissed: true }]);
-    expect(JSON.parse(readFileSync(join(root, '.tg/sessions/harvest.json'), 'utf8')).dismissed[c!.id].reason).toBe('a glossary term, not intent');
+    expect(JSON.parse(read(root, '.tg/sessions/harvest.json')).dismissed[c!.id].reason).toBe('a glossary term, not intent');
     expect((await tg({ cwd: root, args: ['harvest', 'dismiss', 'nope'] }, { env })).code).toBe(2);
   }, 30_000);
 
@@ -243,7 +243,7 @@ describe('tg harvest', () => {
   it('marks a candidate whose code survives kept, and one whose code is gone last within its detector', async () => {
     const { root, env, home } = await setup();
     const dir = join(home, '.claude/projects', claudeSlug(root));
-    const twin = readFileSync(join(dir, 'correction.jsonl'), 'utf8').replaceAll('a1000000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000011').replaceAll('src/auth/log.ts', 'src/auth/gone.ts').replaceAll('a1000000-u', 'a1100000-u').replaceAll('2026-12-01', '2026-12-09');
+    const twin = read(dir, 'correction.jsonl').replaceAll('a1000000-0000-4000-8000-000000000001', 'a1100000-0000-4000-8000-000000000011').replaceAll('src/auth/log.ts', 'src/auth/gone.ts').replaceAll('a1000000-u', 'a1100000-u').replaceAll('2026-12-01', '2026-12-09');
     writeFileSync(join(dir, 'twin.jsonl'), twin);
     indexSessions(sessionsSettings(root, env));
     mkdirSync(join(root, 'src/auth'), { recursive: true });

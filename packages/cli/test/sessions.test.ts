@@ -7,7 +7,7 @@ import { claudeSlug, indexSessions, readManifest, sessionsSettings } from '../sr
 import { setSpawner } from '../src/session-hooks.mjs';
 import { planInit } from '../src/commands/init.mjs';
 import { AGENTS } from '../src/commands/agents.mjs';
-import { folder } from './support/folder.js';
+import { folder, read } from './support/folder.js';
 import { git, gitOut } from './support/git.js';
 import { mcpClient } from './support/mcp.js';
 import { tg } from './support/tg.js';
@@ -25,12 +25,12 @@ function setup(opts: { enabled?: boolean } = {}) {
   const rewrite = (text: string) => text.replaceAll('/work/app', root).replaceAll('/work/other', join(base, 'work/other'));
   const claudeDir = join(home, '.claude/projects', claudeSlug(root));
   mkdirSync(claudeDir, { recursive: true });
-  for (const f of ['basic.jsonl', 'truncated.jsonl']) writeFileSync(join(claudeDir, f), rewrite(readFileSync(join(FIXTURES, 'claude', f), 'utf8')));
+  for (const f of ['basic.jsonl', 'truncated.jsonl']) writeFileSync(join(claudeDir, f), rewrite(read(FIXTURES, 'claude', f)));
   mkdirSync(join(claudeDir, 'basic/tool-results'), { recursive: true });
   writeFileSync(join(claudeDir, 'basic/tool-results/x.jsonl'), '{"type":"user","cwd":"/","message":{"content":"never read"}}\n');
   const codexDir = join(home, '.codex/sessions/2026/12/11');
   mkdirSync(codexDir, { recursive: true });
-  for (const f of readdirSync(join(FIXTURES, 'codex'))) writeFileSync(join(codexDir, f), rewrite(readFileSync(join(FIXTURES, 'codex', f), 'utf8')));
+  for (const f of readdirSync(join(FIXTURES, 'codex'))) writeFileSync(join(codexDir, f), rewrite(read(FIXTURES, 'codex', f)));
   if (opts.enabled) {
     mkdirSync(join(root, '.tg'), { recursive: true });
     writeFileSync(join(root, '.tg/config.json'), '{"sessions": {"enabled": true}}\n');
@@ -58,9 +58,9 @@ describe('tg sessions', () => {
     const r = await tg({ cwd: root, args: ['sessions', 'enable', '--agent', 'claude'] }, { env });
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/\.tg\/config\.json[\s\S]*\.tg\/\.gitignore[\s\S]*\.claude\/settings\.json/);
-    expect(JSON.parse(readFileSync(join(root, '.tg/config.json'), 'utf8')).sessions).toEqual({ enabled: true, agents: ['claude'] });
-    expect(readFileSync(join(root, '.tg/.gitignore'), 'utf8')).toContain('sessions/');
-    const hooks = JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8')).hooks;
+    expect(JSON.parse(read(root, '.tg/config.json')).sessions).toEqual({ enabled: true, agents: ['claude'] });
+    expect(read(root, '.tg/.gitignore')).toContain('sessions/');
+    const hooks = JSON.parse(read(root, '.claude/settings.json')).hooks;
     expect(hooks.SessionEnd[0].hooks[0].command).toBe('tg hook claude SessionEnd');
     expect(hooks.SessionStart[0].hooks[0].command).toBe('tg hook claude SessionStart');
     expect(hooks.Stop[0].hooks[0].command).toBe('other');
@@ -85,7 +85,7 @@ describe('tg sessions', () => {
       expect(r).toMatchObject({ code: 2, out: '' });
       expect(r.err).toContain('.tg/config.json is not a JSON object');
     }
-    expect(readFileSync(join(root, '.tg/config.json'), 'utf8')).toBe(config);
+    expect(read(root, '.tg/config.json')).toBe(config);
     expect(readdirSync(join(root, '.tg'))).toEqual(['config.json']);
   });
 
@@ -96,8 +96,8 @@ describe('tg sessions', () => {
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
     const cached = readdirSync(join(root, '.tg/sessions/claude'));
     expect((await tg({ cwd: root, args: ['sessions', 'enable', '--off'] }, { env })).code).toBe(0);
-    expect(JSON.parse(readFileSync(join(root, '.tg/config.json'), 'utf8')).sessions.enabled).toBe(false);
-    expect(JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8')).hooks?.SessionEnd).toBeUndefined();
+    expect(JSON.parse(read(root, '.tg/config.json')).sessions.enabled).toBe(false);
+    expect(JSON.parse(read(root, '.claude/settings.json')).hooks?.SessionEnd).toBeUndefined();
     expect(readdirSync(join(root, '.tg/sessions/claude'))).toEqual(cached);
   });
 
@@ -108,7 +108,7 @@ describe('tg sessions', () => {
     writeFileSync(join(root, '.codex/hooks.json'), '{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}}\n');
     const r = await tg({ cwd: root, args: ['sessions', 'enable', '--agent', 'codex'] }, { env });
     expect(r.out).toContain('trusted');
-    const hooks = JSON.parse(readFileSync(join(root, '.codex/hooks.json'), 'utf8')).hooks;
+    const hooks = JSON.parse(read(root, '.codex/hooks.json')).hooks;
     expect(hooks.SessionEnd[0].hooks[0].command).toBe('tg hook codex SessionEnd');
     expect(hooks.SessionStart[0].hooks[0].command).toBe('tg hook codex SessionStart');
     expect(hooks.Stop[0].hooks[0].command).toBe('mine');
@@ -188,7 +188,7 @@ describe('tg sessions', () => {
   it('lists both ids for an ambiguous prefix', async () => {
     const { root, env, home } = setup({ enabled: true });
     const dir = join(home, '.claude/projects', claudeSlug(root));
-    const twin = readFileSync(join(dir, 'basic.jsonl'), 'utf8').replaceAll('5f1c2a9e-0000-4000-8000-000000000001', '5f1c2a9e-1111-4000-8000-000000000009');
+    const twin = read(dir, 'basic.jsonl').replaceAll('5f1c2a9e-0000-4000-8000-000000000001', '5f1c2a9e-1111-4000-8000-000000000009');
     writeFileSync(join(dir, 'twin.jsonl'), twin);
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
     const r = await tg({ cwd: root, args: ['sessions', 'show', 'session:claude/5f1c2a9e'] }, { env });
@@ -326,7 +326,7 @@ describe('tg sessions', () => {
     const { root, env } = setup();
     await tg({ cwd: root, args: ['sessions', 'enable'] }, { env });
     await tg({ cwd: root, args: ['sessions', 'index'] }, { env });
-    expect(readFileSync(join(root, '.tg/.gitignore'), 'utf8').split('\n')).toContain('sessions/');
+    expect(read(root, '.tg/.gitignore').split('\n')).toContain('sessions/');
     expect(readdirSync(join(root, '.tg')).sort()).toEqual(['.gitignore', 'config.json', 'sessions']);
   });
 
@@ -344,7 +344,7 @@ describe('tg sessions', () => {
     const status = gitOut(root, 'status', '--porcelain', '-uall');
     expect(status).toContain('.tg/.gitignore');
     expect(status).not.toContain('.tg/sessions');
-    if (before !== null) expect(readFileSync(join(root, '.tg/.gitignore'), 'utf8').startsWith(before)).toBe(true);
+    if (before !== null) expect(read(root, '.tg/.gitignore').startsWith(before)).toBe(true);
   });
 
   /** Run a hook event with stdin, recording what it would start detached. */
@@ -389,7 +389,7 @@ describe('tg sessions', () => {
     const all = Object.keys(readManifest(root).sessions).sort();
     expect(all).toContain(key);
     await tg({ cwd: root, args: ['sessions', 'prune', '--older-than', '0'] }, { env });
-    const manifest = JSON.parse(readFileSync(join(root, '.tg/sessions/index.json'), 'utf8'));
+    const manifest = JSON.parse(read(root, '.tg/sessions/index.json'));
     expect(manifest).toEqual({ version: 1, sessions: {}, excluded: {}, pruned: all });
 
     // Close to its deletion by the agent, and changed since, as after a resumed session.
@@ -537,7 +537,7 @@ describe('tg sessions', () => {
 
   /** Every file under a folder, as one string. */
   const allText = (dir: string): string =>
-    existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => readFileSync(join(e.parentPath, e.name), 'utf8')).join('\n') : '';
+    existsSync(dir) ? readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => read(e.parentPath, e.name)).join('\n') : '';
 
   // @tg: verifies:: [[openspec:tg-sessions#Never leaves the machine#Export excludes sessions]]
   // @lat: [[tests/tg-sessions#No turn text in exports]]
