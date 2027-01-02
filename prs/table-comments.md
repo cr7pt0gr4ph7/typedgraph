@@ -3,6 +3,7 @@ title: feat(tg): @tg comments in the cells of Markdown tables
 head: claude/table-comments
 base: main
 based_on: claude/section-properties
+pr: 110
 ---
 `tg` now reads `@tg:` comments in the cells of Markdown tables. A comment on a line of its own would end the table, so until now a requirement that is a table row could not carry properties:
 
