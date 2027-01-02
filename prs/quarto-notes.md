@@ -42,7 +42,7 @@ install.packages("walrus")
 - If another heading has the same text as an id, the heading wins.
 - `tg check` fails when two headings of a file have the same id.
 - Output still names the section by its titles.
-- Behind a role, `tg_section`, `tg_locate` and `tg_search` used the text of the first of several sections with the same title for all of them, and could show the text of a link to a hidden note. Each section now shows its own text. This applies to all notes and docs.
+- Behind a role, `tg_locate`, `tg_search` and `summary` in `tg_cypher` used the text of the first of several sections with the same title for all of them, and could show the text of a link to a hidden note. Each section now shows its own text. This applies to all notes and docs.
 
 ## Notes left out of `tg export`
 
