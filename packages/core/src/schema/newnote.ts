@@ -1,4 +1,4 @@
-import { noteFormat } from '../notes.js';
+import { noteFile, noteFormat } from '../notes.js';
 import type { Graph } from '../graph/graph.js';
 import { renderAdocNote } from './adocnote.js';
 import { dateParts, generateId, type IdRule, type RandomBytes } from './ids.js';
@@ -79,7 +79,7 @@ export interface NewNoteRequest {
   title: string;
   /** Body of the type's linked template note, or null when it has none or it is missing. */
   linkedBody: string | null;
-  /** Vault path of the linked template note; its extension decides the format of the new note (`.adoc` makes an AsciiDoc note). */
+  /** Vault path of the linked template note; its extension decides the format of the new note (`.adoc` or `.asciidoc` makes an AsciiDoc note). */
   templatePath?: string | null;
   /** Body of the type's schema note. */
   schemaBody: string;
@@ -93,7 +93,7 @@ export interface NewNoteRequest {
 }
 
 export interface NewNotePlan {
-  /** File name without folder, ending in `.md`, or `.adoc` when the type's template is an AsciiDoc file. */
+  /** File name without folder, ending in `.md`, or as the type's template does when that is an AsciiDoc file. */
   fileName: string;
   content: string;
   /** Generated ids by property. */
@@ -140,7 +140,7 @@ export function planNewNote(req: NewNoteRequest): NewNotePlan {
   const content = adoc
     ? renderAdocNote(newNoteProperties(schema, { placeholders: generated, ids }), expanded)
     : renderNoteFromType(schema, expanded, { placeholders: generated, ids });
-  return { fileName: `${filenameId ? `${filenameId} ` : ''}${title}.${adoc ? 'adoc' : 'md'}`, content, ids };
+  return { fileName: `${filenameId ? `${filenameId} ` : ''}${title}${adoc ? noteFile(req.templatePath!)!.ext : '.md'}`, content, ids };
 }
 
 /** The vault path of a type's linked template note, resolved the way the host resolves links. */

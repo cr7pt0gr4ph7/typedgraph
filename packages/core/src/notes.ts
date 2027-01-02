@@ -12,7 +12,7 @@ interface NoteFile {
   usual: '.md' | '.adoc';
   /** Read by the CLI alone; elsewhere a file of this name is no note. */
   cliOnly?: true;
-  /** Also scanned for code annotations, as `lat check` scans it. */
+  /** Also scanned for code annotations by default, as `lat check` scans it. */
   scanned: boolean;
   /** A note only through a `notes` entry that ends in this extension, not through a folder or an open glob. */
   ownEntry?: true;
@@ -21,10 +21,10 @@ interface NoteFile {
 /** Every note extension. A new spelling is a new line here; the usual spelling of a family comes first. */
 const NOTE_FILES: readonly NoteFile[] = [
   { ext: '.md', format: 'md', usual: '.md', scanned: false },
-  { ext: '.markdown', format: 'md', usual: '.md', scanned: true, cliOnly: true },
+  { ext: '.markdown', format: 'md', usual: '.md', scanned: true },
   { ext: '.mdx', format: 'mdx', usual: '.md', scanned: true, ownEntry: true },
   { ext: '.adoc', format: 'adoc', usual: '.adoc', scanned: false },
-  { ext: '.asciidoc', format: 'adoc', usual: '.adoc', scanned: false, cliOnly: true },
+  { ext: '.asciidoc', format: 'adoc', usual: '.adoc', scanned: false },
 ];
 
 /** What tg knows about a file by its extension, in any case; null when it is no note. */

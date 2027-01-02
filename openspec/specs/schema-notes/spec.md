@@ -435,3 +435,7 @@ The system SHALL offer to write the missing end of each inverse or symmetric edg
 #### Scenario: Run from the CLI as tg sync
 - **WHEN** `tg sync` or its alias `tg inverses`, the command's former name, runs on a vault
 - **THEN** both list the same changes as a dry run and exit 1 when there are any, `--write` applies them, and `tg sync --help` lists `inverses` on its `Aliases:` line
+
+#### Scenario: Note named .markdown
+- **WHEN** `Ada.markdown` writes `worksAt:: [[Acme]]` and `Acme.markdown` has no `hasEmployee` line
+- **THEN** `- hasEmployee:: [[Ada]]` is added to `Acme.markdown`, and when `Ada.md` exists beside it the link is `[[Ada.markdown]]`

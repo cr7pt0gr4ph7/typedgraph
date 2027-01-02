@@ -1,5 +1,6 @@
 import { buildCodeLayer, langOfFile, splitTarget, upsertCodeNode, type CodeMode, type Graph } from '@typedgraph/core';
 import { TFile, type App } from 'obsidian';
+import { isVaultNote } from './note-files';
 
 const MAX_BYTES = 1_500_000;
 
@@ -73,7 +74,7 @@ export class CodeLayer {
       this.mode(),
       (target, source) => {
         const f = this.app.metadataCache.getFirstLinkpathDest(splitTarget(target).file, source);
-        return f && (f.extension === 'md' || f.extension === 'adoc') ? f.path : null;
+        return f && isVaultNote(f.path) ? f.path : null;
       },
     );
     const next = new Set(layer.nodes.map((n) => n.path));

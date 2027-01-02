@@ -94,7 +94,7 @@ export interface LinkCandidate {
 /** The name a note goes by in a suggestion: its title, else the last part of its path without extension. */
 export function candidateName(n: Pick<LinkCandidate, 'id' | 'props'>): string {
   if (typeof n.props.title === 'string' && n.props.title.trim()) return n.props.title.trim();
-  return (n.id.split('/').pop() ?? n.id).replace(/\.md$/i, '');
+  return (n.id.split('/').pop() ?? n.id).replace(/\.(?:md|markdown)$/i, '');
 }
 
 /**

@@ -1,6 +1,7 @@
 import { CypherError, mergeSchemas, notePathOf, type GraphView as GraphViewData, type OntologyMode, type SchemaSet, type TypeSchema } from '@typedgraph/core';
 import { applyFilters, collapseTargets, schemaInfo, isEmptyValue, nodeElement, removalTargets, typesOf, ViewFilters } from '@typedgraph/graph-ui';
 import { ItemView, Notice, Scope, TFile, setIcon, type WorkspaceLeaf } from 'obsidian';
+import { isVaultNote } from '../note-files';
 import type ObsigraphPlugin from '../main';
 import { DEFAULT_OPTIONS } from '../query/block';
 import { planRender } from '../query/plan';
@@ -146,7 +147,7 @@ export class GraphView extends ItemView {
     void this.plugin.refreshRoles();
     this.registerEvent(
       this.app.workspace.on('file-open', (file) => {
-        if (!file || file.extension !== 'md') return;
+        if (!file || !isVaultNote(file.path, false)) return;
         this.focus = file.path;
         this.expanded.clear();
         this.removed.clear();
@@ -419,7 +420,7 @@ export class GraphView extends ItemView {
     const technical = this.app.loadLocalStorage(TECHNICAL_KEY) === '1';
     const links = this.app.loadLocalStorage(LINKS_KEY) !== '0';
     const withValues = this.app.loadLocalStorage(NONEMPTY_KEY) === '1';
-    // Only a Markdown note in the vault has frontmatter to write to.
+    // Obsidian writes properties only to the notes it knows as Markdown, which are the `.md` ones.
     const file = node && !node.stub ? this.app.vault.getAbstractFileByPath(node.id) : null;
     const editable = file instanceof TFile && file.extension === 'md' ? file : null;
     const edit = !!editable && this.app.loadLocalStorage(EDIT_KEY) === '1';

@@ -13,14 +13,16 @@ See proposal.md for the motivation. About twenty files each had their own test f
 **Non-Goals:**
 - `.asc`: the files of that name found in published packages were PGP keys and signed statements.
 - `.markdown` or `.asciidoc` in the docs folder, which `lat check` rejects or ignores.
-- Other hosts, and the vault commands `tg validate` and `tg sync`.
+- `.markdown` as a schema note, a spec file or an input of `tg export`, whose names are part of their formats.
+- Editing properties of a `.markdown` note in Obsidian's graph view: Obsidian has no metadata for it.
 
 ## Decisions
 
 **1. A table says how each extension is read,** and every reader asks it.
 - Rejected: longer regular expressions in each file. Every new spelling would mean finding all of them again.
 
-**2. Core functions take a scope that is `shared` by default.** Only the CLI passes `cli`, so hosts that share the code do not start to resolve links to files they never index.
+**2. Both spellings are shared by every host.** Core functions take a scope that is `shared` by default, so an extension only the CLI reads can stay out of the others.
+- Obsidian knows only `.md` as Markdown, so the plugin reads the other files itself, as it does `.adoc`, and asks for each spelling of a link.
 
 **3. Folders take both spellings in.** They are other names for formats a folder already covers. MDX keeps its own entry, because it is a format of its own.
 - Rejected: an entry of their own. A file that is plainly Markdown would be skipped in silence.

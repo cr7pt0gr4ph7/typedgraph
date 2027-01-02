@@ -31,7 +31,9 @@ function app(files: Record<string, string>) {
   const metadataCache = {
     getFirstLinkpathDest: (link: string, source: string) => {
       const withExt = /\.[a-z]+$/i.test(link) ? link : `${link}.md`;
-      const hit = resolve(withExt, source);
+      const found = resolve(withExt, source);
+      // The core resolver falls back to other spellings of a name; Obsidian does not.
+      const hit = found?.toLowerCase().endsWith(withExt.toLowerCase()) ? found : null;
       return hit ? mk(hit) : null;
     },
     getFileCache: (f: { path: string }) => ({ frontmatter: f.path.endsWith('.md') && state.files[f.path]!.startsWith('---') ? { type: 'Concept' } : undefined }),
@@ -125,6 +127,68 @@ it('re-reads an edited .adoc note, which has no metadata cache event, and handle
     expect(index.graph.node('book/ch04.adoc')?.stub).toBe(false);
     handlers.get('delete')!(mk('book/ch04.adoc'));
     expect(index.graph.node('book/ch04.adoc')).toBeUndefined();
+    index.destroy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+const BOTH = {
+  'docs/index.md': 'a:: [[setup]]\nb:: [[setup.md]]\nc:: [[limits]]\nd:: [[twice]]\ne:: [[twice.markdown]]\n',
+  'docs/setup.markdown': '---\ntype: Guide\n---\nexplains:: [[limits.adoc]]\n\n<!-- ' + TG + ': cites:: [[twice.md]] -->\n',
+  'docs/limits.asciidoc': '////\ntype: Limit\n////\n= Limits\n\n// ' + TG + ': cites:: [[setup]]\n',
+  'docs/twice.md': '# T',
+  'docs/twice.markdown': '# T',
+};
+
+// @tg: verifies:: [[openspec:tg-cli#Note file extensions#Every host reads both]] {level: integration}
+// @lat: [[tests/note-extensions#Obsidian reads both]]
+it('indexes .markdown and .asciidoc notes, links them in either spelling and keeps only .markdown with AsciiDoc off', async () => {
+  vi.stubGlobal('window', globalThis);
+  const { app: a } = app(BOTH);
+  const index = indexOf(a);
+  await index.build();
+  expect(index.graph.node('docs/setup.markdown')).toMatchObject({ labels: ['Guide'], props: { title: 'setup' } });
+  expect(index.graph.node('docs/limits.asciidoc')).toMatchObject({ labels: ['Limit'], props: { title: 'Limits' } });
+  const target = (type: string) => index.graph.outEdges('docs/index.md').find((e) => e.type === type)!.target;
+  expect(['a', 'b', 'c', 'e'].map(target)).toEqual(['docs/setup.markdown', 'docs/setup.markdown', 'docs/limits.asciidoc', 'docs/twice.markdown']);
+  expect(index.graph.node(target('d'))!.stub).toBe(true);
+  expect(index.diagnostics().filter((d) => d.code === 'ambiguous-link')).toMatchObject([{ path: 'docs/index.md', line: 3 }]);
+  expect(index.graph.outEdges('docs/setup.markdown').map((e) => [e.type, e.target])).toEqual([['explains', 'docs/limits.asciidoc'], ['cites', 'docs/twice.md']]);
+  index.destroy();
+
+  const off = indexOf(a, false);
+  await off.build();
+  expect([...off.graph.nodes()].filter((n) => !n.stub).map((n) => n.id).sort()).toEqual(['docs/index.md', 'docs/setup.markdown', 'docs/twice.markdown', 'docs/twice.md']);
+  off.destroy();
+});
+
+// @lat: [[tests/note-extensions#Obsidian vault events]]
+it('re-reads edited .markdown and .asciidoc notes and handles create, rename and delete', async () => {
+  vi.stubGlobal('window', globalThis);
+  try {
+    const { app: a, state, handlers, mk } = app(BOTH);
+    const index = indexOf(a);
+    await index.build();
+    vi.useFakeTimers();
+    index.watch();
+    state.files['docs/setup.markdown'] = '---\ntype: Manual\n---\nuses:: [[limits]]\n';
+    state.files['docs/limits.asciidoc'] = '= Limits\n\n// ' + TG + ': names:: [[setup]]\n';
+    state.files['docs/new.markdown'] = 'uses:: [[setup]]\n';
+    handlers.get('modify')!(mk('docs/setup.markdown'));
+    handlers.get('modify')!(mk('docs/limits.asciidoc'));
+    handlers.get('create')!(mk('docs/new.markdown'));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(index.graph.node('docs/setup.markdown')!.labels).toEqual(['Manual']);
+    expect(index.graph.outEdges('docs/limits.asciidoc').map((e) => e.type)).toEqual(['names']);
+    expect(index.graph.outEdges('docs/new.markdown').map((e) => e.target)).toEqual(['docs/setup.markdown']);
+
+    state.files['docs/moved.markdown'] = state.files['docs/new.markdown']!;
+    delete state.files['docs/new.markdown'];
+    await handlers.get('rename')!(mk('docs/moved.markdown'), 'docs/new.markdown');
+    expect(index.graph.node('docs/moved.markdown')?.stub).toBe(false);
+    handlers.get('delete')!(mk('docs/moved.markdown'));
+    expect(index.graph.node('docs/moved.markdown')).toBeUndefined();
     index.destroy();
   } finally {
     vi.useRealTimers();

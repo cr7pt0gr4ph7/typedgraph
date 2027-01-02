@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { noteFormat, parseAsciidoc, splitFrontmatter, type NoteFormat, type NoteInput } from '@typedgraph/core';
+import { noteFile, noteFormat, parseAsciidoc, splitFrontmatter, type NoteFormat, type NoteInput } from '@typedgraph/core';
 import { parse as parseYaml } from 'yaml';
 
 /** The YAML parser node hosts hand to the graph for AsciiDoc property blocks. */
@@ -20,7 +20,7 @@ export interface ListOptions {
 }
 
 export interface ListNotesOptions extends ListOptions {
-  /** Also list `.adoc` notes; on by default. */
+  /** Also list AsciiDoc notes (`.adoc`, `.asciidoc`); on by default. */
   asciidoc?: boolean;
 }
 
@@ -54,7 +54,7 @@ export async function listFiles(dir: string, options: ListFilesOptions): Promise
 }
 
 /**
- * List note files (`.md` and, unless `asciidoc` is false, `.adoc`), skipping dot folders such as `.obsidian`
+ * List note files (`.md`, `.markdown` and, unless `asciidoc` is false, `.adoc` and `.asciidoc`), skipping dot folders such as `.obsidian`
  * and `.trash` and any `ignore`d folder name.
  */
 // @tg: implements:: [[openspec:node-vault-loader#List markdown files]]
@@ -71,15 +71,15 @@ export function listMarkdown(vaultDir: string, options: ListOptions = {}): Promi
 }
 
 function isNoteName(name: string, asciidoc: boolean): boolean {
-  const n = name.toLowerCase();
-  return n.endsWith('.md') || (asciidoc && n.endsWith('.adoc'));
+  const format = noteFile(name, 'shared')?.format;
+  return format === 'md' || (asciidoc && format === 'adoc');
 }
 
 export function toVaultPath(vaultDir: string, full: string): string {
   return relative(vaultDir, full).split(sep).join('/');
 }
 
-/** True for a note path outside dot folders and ignored folders; `.adoc` counts unless `asciidoc` is false. */
+/** True for a note path outside dot folders and ignored folders; AsciiDoc counts unless `asciidoc` is false. */
 export function isNotePath(path: string, ignore: readonly string[] = [], asciidoc = true): boolean {
   return isNoteName(path, asciidoc) && !path.split('/').some((seg) => seg.startsWith('.') || ignore.includes(seg));
 }

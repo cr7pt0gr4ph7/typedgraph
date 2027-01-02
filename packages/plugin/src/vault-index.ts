@@ -4,8 +4,12 @@ import {
   Graph,
   isSchemaPath,
   LatIndex,
-  noteFormat,
+  nearestSpelling,
+  noteFile,
   noteFrontmatter,
+  noteNames,
+  noteStem,
+  otherSpellings,
   queryView,
   schemaGraph,
   schemasFromGraph,
@@ -27,6 +31,7 @@ import {
 } from '@typedgraph/core';
 import { TFile, type App, type EventRef } from 'obsidian';
 import { CodeLayer } from './code-layer';
+import { isVaultNote } from './note-files';
 import { inLatFolder, latDiagnostics } from './lat-links';
 
 /** Indexing work per slice before yielding to the UI, in milliseconds. */
@@ -56,7 +61,7 @@ export class VaultIndex {
   private readonly paths = new Set<string>();
   /** Which paths are indexed, from the folder settings; rebuilt at build and re-index. */
   private inScope: (path: string) => boolean = () => true;
-  private readonly adocTimers = new Map<string, number>();
+  private readonly readTimers = new Map<string, number>();
   private schemaCache: SchemaSet | null = null;
   /** The ontology as a graph, built from the schema notes on first use and dropped on the next vault change. */
   private schemaGraphCache: Graph | null = null;
@@ -75,9 +80,9 @@ export class VaultIndex {
     codeMode: () => CodeMode = () => 'off',
     codeRoot: () => string = () => '',
     frontmatterEdges: () => boolean = () => false,
-    /** Index `.adoc` files as notes; read at each use, so the setting applies live. */
+    /** Index AsciiDoc files as notes; read at each use, so the setting applies live. */
     private readonly asciidoc: () => boolean = () => true,
-    /** YAML parser for AsciiDoc property blocks; Obsidian's own in the plugin. */
+    /** YAML parser for the properties of notes the metadata cache does not know; Obsidian's own in the plugin. */
     private readonly parseYaml?: YamlParser,
     linkEdges: () => boolean = () => false,
     /** Builds the predicate for indexed paths from the folder settings. */
@@ -112,19 +117,25 @@ export class VaultIndex {
 
   /**
    * Link resolution for notes of both formats. The metadata cache resolves `.md` notes by bare name and
-   * any file by its extension, so a bare link also tries `<link>.adoc`; a link that matches both is ambiguous.
+   * any file by its extension, so a bare link also tries the other spellings (`<link>.markdown`, `<link>.adoc`, …); a
+   * link that matches both formats, or two spellings in one folder, is ambiguous.
    */
   // @tg: implements:: [[openspec:asciidoc-notes#Link resolution across formats]]
+  // @tg: implements:: [[openspec:tg-cli#Links across note extensions]]
   private resolver(): LinkResolver {
     const find = (link: string, source: string): string[] => {
       const cache = this.app.metadataCache;
-      const explicit = /\.(?:md|adoc)$/i.test(link.trim());
-      const hit = cache.getFirstLinkpathDest(link, source);
+      const name = link.trim();
       // A note outside the indexed folders is not a node, so a link to it ends at a stub.
-      const first = hit && this.isNote(hit) && this.inScope(hit.path) ? [hit.path] : [];
-      if (explicit || !this.asciidoc()) return first;
-      const sibling = cache.getFirstLinkpathDest(`${link.trim()}.adoc`, source);
-      return sibling && sibling.extension === 'adoc' && this.inScope(sibling.path) && !first.includes(sibling.path) ? [...first, sibling.path] : first;
+      const note = (linkpath: string, ext?: string): string | null => {
+        const hit = cache.getFirstLinkpathDest(linkpath, source);
+        return hit && this.indexes(hit) && (!ext || noteFile(hit.path, 'shared')?.ext === ext) ? hit.path : null;
+      };
+      if (noteFile(name, 'shared')) {
+        const hit = note(name);
+        return hit ? [hit] : nearestSpelling(otherSpellings(name, 'shared').map((n) => note(n)), noteStem(name, 'shared'), source);
+      }
+      return noteNames(name, 'shared').flatMap((names) => nearestSpelling(names.map((n) => (n === `${name}.md` ? note(name, '.md') : note(n))), name, source));
     };
     const resolve: LinkResolver = (link, source) => {
       const found = find(link, source);
@@ -138,20 +149,20 @@ export class VaultIndex {
   }
 
   /** A Markdown note, or an AsciiDoc note while AsciiDoc indexing is on. */
-  private isNote(file: { extension: string }): boolean {
-    return file.extension === 'md' || (file.extension === 'adoc' && this.asciidoc());
+  private isNote(file: { path: string }): boolean {
+    return isVaultNote(file.path, this.asciidoc());
   }
 
   /** A note file inside the indexed folders. */
-  private indexes(file: { path: string; extension: string }): boolean {
+  private indexes(file: { path: string }): boolean {
     return this.isNote(file) && this.inScope(file.path);
   }
 
-  /** Every file indexed as a note: Markdown through the metadata cache, AsciiDoc straight from the vault, both within the indexed folders. */
+  /** Every file indexed as a note: `.md` through the metadata cache, the other extensions straight from the vault, all within the indexed folders. */
   // @tg: implements:: [[openspec:graph-model#Indexed folders]] {since: "0.25.0"}
   private noteFiles(): TFile[] {
     const { vault } = this.app;
-    const files = this.asciidoc() ? [...vault.getMarkdownFiles(), ...vault.getFiles().filter((f) => f.extension === 'adoc')] : vault.getMarkdownFiles();
+    const files = [...vault.getMarkdownFiles(), ...vault.getFiles().filter((f) => f.extension !== 'md' && this.isNote(f))];
     return files.filter((f) => this.inScope(f.path));
   }
 
@@ -287,24 +298,25 @@ export class VaultIndex {
     this.refs.push(
       vault.on('modify', (file) => {
         if (!(file instanceof TFile)) return;
-        // The metadata cache has nothing for AsciiDoc, so its edits are re-read here, debounced.
-        if (file.extension === 'adoc') return this.inScope(file.path) ? this.scheduleAdoc(file) : undefined;
-        if (file.extension !== 'md') void this.code.update(file);
+        if (file.extension === 'md') return;
+        // The metadata cache has only `.md` notes, so edits to the others are re-read here, debounced.
+        if (isVaultNote(file.path)) return this.indexes(file) ? this.scheduleRead(file) : undefined;
+        void this.code.update(file);
       }),
       vault.on('create', (file) => {
-        if (file instanceof TFile && file.extension === 'adoc' && this.inScope(file.path)) this.scheduleAdoc(file);
+        if (file instanceof TFile && file.extension !== 'md' && this.indexes(file)) this.scheduleRead(file);
       }),
       metadataCache.on('changed', (file, data, cache) => {
         if (file.extension !== 'md' || !this.inScope(file.path)) return;
         this.upsert({ path: file.path, text: data, frontmatter: cache.frontmatter ?? null });
       }),
       vault.on('delete', (file) => {
-        if (file instanceof TFile && file.extension !== 'md' && file.extension !== 'adoc') this.code.remove(file.path);
-        if (!(file instanceof TFile) || (file.extension !== 'md' && file.extension !== 'adoc')) return;
+        if (file instanceof TFile && !isVaultNote(file.path)) this.code.remove(file.path);
+        if (!(file instanceof TFile) || !isVaultNote(file.path)) return;
         this.remove(file.path);
       }),
       vault.on('rename', async (file, oldPath) => {
-        if (file instanceof TFile && file.extension !== 'md' && file.extension !== 'adoc') this.code.rename(file, oldPath);
+        if (file instanceof TFile && !isVaultNote(file.path)) this.code.rename(file, oldPath);
         if (!(file instanceof TFile) || !this.isNote(file)) return;
         // Moved out of the indexed folders: the note leaves the graph.
         if (!this.indexes(file)) return this.remove(oldPath);
@@ -333,14 +345,13 @@ export class VaultIndex {
     this.listeners.clear();
   }
 
-  private scheduleAdoc(file: TFile): void {
-    if (!this.asciidoc()) return;
-    const prev = this.adocTimers.get(file.path);
+  private scheduleRead(file: TFile): void {
+    const prev = this.readTimers.get(file.path);
     if (prev !== undefined) window.clearTimeout(prev);
-    this.adocTimers.set(
+    this.readTimers.set(
       file.path,
       window.setTimeout(() => {
-        this.adocTimers.delete(file.path);
+        this.readTimers.delete(file.path);
         void this.read(file).then((note) => this.upsert(note));
       }, 150),
     );
@@ -363,7 +374,7 @@ export class VaultIndex {
 
   private async read(file: TFile): Promise<NoteInput> {
     const text = await this.app.vault.cachedRead(file);
-    if (noteFormat(file.path) === 'adoc') return { path: file.path, text, frontmatter: noteFrontmatter(file.path, text, this.parseYaml).frontmatter };
+    if (file.extension !== 'md') return { path: file.path, text, frontmatter: noteFrontmatter(file.path, text, this.parseYaml).frontmatter };
     return { path: file.path, text, frontmatter: this.app.metadataCache.getFileCache(file)?.frontmatter ?? null };
   }
 

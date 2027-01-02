@@ -6,7 +6,7 @@ Provides one shared, host-independent way to list and read markdown files from a
 ## Requirements
 
 ### Requirement: List markdown files
-The loader SHALL list note files (`.md`, and `.adoc` unless the caller turns AsciiDoc off) under a directory with `/`-separated relative paths, sorted, skipping any dot-prefixed folder and any folder named in a caller-supplied ignore list.
+The loader SHALL list note files (`.md` and `.markdown`, and `.adoc` and `.asciidoc` unless the caller turns AsciiDoc off) under a directory with `/`-separated relative paths, sorted, skipping any dot-prefixed folder and any folder named in a caller-supplied ignore list.
 
 #### Scenario: Dot folders skipped
 - **WHEN** a directory contains `.obsidian/x.md`, `.trash/y.md` and `a.md`
@@ -19,6 +19,10 @@ The loader SHALL list note files (`.md`, and `.adoc` unless the caller turns Asc
 #### Scenario: AsciiDoc listed
 - **WHEN** a directory contains `a.md` and `book/ch01.adoc`
 - **THEN** both are listed, and only `a.md` when AsciiDoc is turned off
+
+#### Scenario: Both spellings listed
+- **WHEN** a directory contains `a.markdown` and `b.asciidoc`
+- **THEN** both are listed, and only `a.markdown` when AsciiDoc is turned off
 
 ### Requirement: Read a note read-only
 The loader SHALL read a note without modifying it and return its text, parsed YAML frontmatter, a content hash and any frontmatter error message. For an `.adoc` note the frontmatter SHALL be the merged properties of its leading comment block and `:tg-*:` attributes.

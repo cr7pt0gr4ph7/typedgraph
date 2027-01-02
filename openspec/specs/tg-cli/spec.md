@@ -895,7 +895,7 @@ The CLI SHALL read an `.mdx` file as a note when a `notes` entry that ends in `.
 - **THEN** the annotation is read as in any code file, and a `{/* @tg: {audience: admins} */}` comment is reported as no broken edge
 
 ### Requirement: Note file extensions
-The CLI SHALL read a `.markdown` file as it reads an `.md` note and an `.asciidoc` file as it reads an `.adoc` note, in every command that reads the `notes` entries. A folder, or a glob that names no extension, SHALL match both, and a `!` entry SHALL take them out. In the docs folder neither SHALL be read as sections. `.markdown` files SHALL be scanned for code annotations and `.asciidoc` files SHALL NOT, and no edge SHALL be counted twice.
+The CLI SHALL read a `.markdown` file as it reads an `.md` note and an `.asciidoc` file as it reads an `.adoc` note, in every command that reads the `notes` entries. Obsidian, VS Code, the sidecar, `tg validate` and `tg sync` SHALL read both too, `.asciidoc` files unless their AsciiDoc setting is off. A folder in `notes`, or a glob that names no extension, SHALL match both, and a `!` entry SHALL take them out. In the docs folder neither SHALL be read as sections. `.markdown` files SHALL be scanned for code annotations and `.asciidoc` files SHALL NOT, and no edge SHALL be counted twice.
 
 #### Scenario: Typed notes in both spellings
 - **WHEN** `notes` lists `docs`, `docs/setup.markdown` has `type: Guide` and the line `- explains:: [[limits]]`, and `docs/limits.asciidoc` has `type: Limit`
@@ -909,6 +909,10 @@ The CLI SHALL read a `.markdown` file as it reads an `.md` note and an `.asciido
 - **WHEN** a `.markdown` note and an `.asciidoc` note each hold a `@tg:` comment with an edge
 - **THEN** `tg edges` lists the one in the `.markdown` note once, and the other is an edge of the `.asciidoc` note and no code annotation
 
+#### Scenario: Hidden edge in a .markdown note
+- **WHEN** a `.markdown` note has an edge in a `<!-- @tg: … -->` comment
+- **THEN** it is one edge of the note in every host, and `tg check` reports a missing target once, whether or not the file is scanned as code
+
 #### Scenario: Docs folder stays .md
 - **WHEN** the docs folder holds `page.markdown` and `chapter.asciidoc`
 - **THEN** `tg check` reports the first as not an `.md` file and warns that the second is not read
@@ -917,8 +921,12 @@ The CLI SHALL read a `.markdown` file as it reads an `.md` note and an `.asciido
 - **WHEN** `tg init` runs in a project without `notes` that holds `book/a.asciidoc` and `web/c.markdown`
 - **THEN** it proposes `book/**/*.asciidoc`, and nothing for the `.markdown` file
 
+#### Scenario: Every host reads both
+- **WHEN** a vault or workspace holds `setup.markdown` with `type: Guide` and `limits.asciidoc` with `type: Limit`
+- **THEN** Obsidian, VS Code, the sidecar and `tg validate` have a node with its type for each, and with AsciiDoc turned off only the first
+
 ### Requirement: Links across note extensions
-In the CLI a link without an extension SHALL find a `.markdown` or `.asciidoc` note, and one that ends in `.md` or `.adoc` SHALL find another spelling of that name when no file has that exact name. When notes of that name exist in more than one spelling in one folder, a wiki link without an extension SHALL be reported as ambiguous. An AsciiDoc `include::` whose exact file is missing SHALL be reported. Other hosts SHALL resolve links as before.
+A link without an extension SHALL find a `.markdown` or `.asciidoc` note, and one that ends in `.md` or `.adoc` SHALL find another spelling of that name when no file has that exact name. When notes of that name exist in more than one spelling in one folder, a wiki link without an extension SHALL be reported as ambiguous. These rules SHALL hold in every host. In the CLI an AsciiDoc `include::` whose exact file is missing SHALL be reported.
 
 #### Scenario: Links reach either spelling
 - **WHEN** notes link `[[setup]]`, `[S](./setup)`, `[S](setup.markdown)`, `xref:limits.asciidoc[]` and `<<limits.adoc#,L>>`, and only `docs/setup.markdown` and `docs/limits.asciidoc` match
@@ -932,9 +940,9 @@ In the CLI a link without an extension SHALL find a `.markdown` or `.asciidoc` n
 - **WHEN** `docs/book.asciidoc` has `include::rest.adoc[]` and only `docs/rest.asciidoc` exists
 - **THEN** `tg check` reports that the include target is not found
 
-#### Scenario: Other hosts keep their links
-- **WHEN** Obsidian, VS Code or the sidecar resolves `[[setup]]` and only `docs/setup.markdown` matches
-- **THEN** the link is unresolved, as before
+#### Scenario: Every host links the same
+- **WHEN** Obsidian, VS Code or the sidecar resolves `[[setup]]` or `[[setup.md]]` and only `docs/setup.markdown` matches
+- **THEN** the link ends at `docs/setup.markdown`
 
 ### Requirement: Links to MDX notes
 A link without an extension SHALL find an `.mdx` note; when `.md` and `.mdx` notes of that name exist in one folder, a wiki link SHALL be ambiguous. A link that ends in `.md` SHALL find the `.mdx` note of that name when no `.md` note matches.

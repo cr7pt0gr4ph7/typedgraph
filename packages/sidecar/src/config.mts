@@ -25,7 +25,7 @@ export interface Config {
   embedRetryMs: number;
   /** Plain links in prose become `links_to` edges, as OKF consumers read them. */
   linkEdges: boolean;
-  /** Index `.adoc` files as notes beside Markdown. */
+  /** Index `.adoc` and `.asciidoc` files as notes beside Markdown. */
   asciidoc: boolean;
 }
 

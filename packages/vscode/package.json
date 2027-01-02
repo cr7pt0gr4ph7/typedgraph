@@ -13,7 +13,7 @@
   "keywords": ["markdown", "backlinks", "graph", "lat.md", "knowledge graph", "typed links"],
   "engines": { "vscode": "^1.90.0" },
   "main": "dist/extension.cjs",
-  "activationEvents": ["workspaceContains:**/*.md", "workspaceContains:**/*.adoc", "onStartupFinished"],
+  "activationEvents": ["workspaceContains:**/*.md", "workspaceContains:**/*.markdown", "workspaceContains:**/*.adoc", "workspaceContains:**/*.asciidoc", "onStartupFinished"],
   "contributes": {
     "configuration": {
       "title": "Typed Graph",
@@ -38,7 +38,7 @@
         "typegraph.asciidoc": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Index `.adoc` files as notes beside markdown: properties from a leading `////` block and `:tg-*:` attributes, edges from `// @tg:` comments."
+          "markdownDescription": "Index `.adoc` and `.asciidoc` files as notes beside markdown: properties from a leading `////` block and `:tg-*:` attributes, edges from `// @tg:` comments."
         },
         "typegraph.frontmatterEdges": {
           "type": "boolean",

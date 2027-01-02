@@ -1,6 +1,7 @@
 import { edgeLine, frontmatterEdges } from '../edges/parse.js';
 import { parseProps, type Props, type PropValue } from '../edges/props.js';
 import { titleOf, type Graph } from '../graph/graph.js';
+import { noteFile, noteStem } from '../notes.js';
 import { canonicalType, canonicalView, edgeSemantics, isPlain, nameFrom } from './inverse.js';
 import type { SchemaSet } from './schema.js';
 
@@ -68,7 +69,7 @@ export interface InversePlan {
   edits: Map<string, InverseEdit[]>;
 }
 
-const isNotePath = (p: string) => p.endsWith('.md') && !p.includes('#');
+const isNotePath = (p: string) => noteFile(p, 'shared')?.format === 'md' && !p.includes('#');
 
 /**
  * Plan how to keep both ends of inverse and symmetric edges written (TGS 0.7): add the missing end of
@@ -111,7 +112,10 @@ export function planInverseSync(graph: Graph, set: SchemaSet, text: (path: strin
 
   const titles = new Map<string, number>();
   for (const n of graph.nodes()) if (!n.stub) titles.set(titleOf(n.id).toLowerCase(), (titles.get(titleOf(n.id).toLowerCase()) ?? 0) + 1);
-  const linkTo = (path: string) => (titles.get(titleOf(path).toLowerCase()) === 1 ? titleOf(path) : path.replace(/\.md$/, ''));
+  const stems = new Map<string, number>();
+  for (const n of graph.nodes()) if (!n.stub) stems.set(noteStem(n.id, 'shared').toLowerCase(), (stems.get(noteStem(n.id, 'shared').toLowerCase()) ?? 0) + 1);
+  // Two spellings of one path (`a.md`, `a.markdown`) make a link without the extension ambiguous, so it is kept there.
+  const linkTo = (path: string) => (titles.get(titleOf(path).toLowerCase()) === 1 ? titleOf(path) : stems.get(noteStem(path, 'shared').toLowerCase()) === 1 ? noteStem(path, 'shared') : path);
 
   for (const w of graph.edges()) {
     if (w.file || !isNotePath(w.source)) continue;

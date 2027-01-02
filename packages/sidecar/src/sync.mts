@@ -65,7 +65,7 @@ export class VaultSync {
     private readonly vaultDir: string,
     private readonly data: DataDir,
     private readonly processors: Processor[] = [],
-    private readonly opts: { debounceMs: number; pollMs: number; linkEdges?: boolean; /** Index `.adoc` notes; on by default. */ asciidoc?: boolean; /** Schema folder whose `is` declarations add supertype labels and whose type aliases relabel notes; default `Types/`. */ schemaFolder?: string } = { debounceMs: 300, pollMs: 0 },
+    private readonly opts: { debounceMs: number; pollMs: number; linkEdges?: boolean; /** Index AsciiDoc notes; on by default. */ asciidoc?: boolean; /** Schema folder whose `is` declarations add supertype labels and whose type aliases relabel notes; default `Types/`. */ schemaFolder?: string } = { debounceMs: 300, pollMs: 0 },
   ) {
     this.asciidoc = opts.asciidoc ?? true;
     this.graph = new Graph(pathResolver(() => this.known), undefined, { linkEdges: opts.linkEdges ?? false, parseYaml });

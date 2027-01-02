@@ -107,3 +107,14 @@ it('reports a leading AsciiDoc block that is not YAML as a one-line error', asyn
   expect(r.note.frontmatterError).toMatch(/\S/);
   expect(r.note.frontmatterError).not.toContain('\n');
 });
+
+// @tg: verifies:: [[openspec:node-vault-loader#List markdown files#Both spellings listed]] {level: unit}
+// @lat: [[tests/note-extensions#Node loader reads both]]
+it('lists and reads .markdown and .asciidoc notes, the second unless AsciiDoc is off', async () => {
+  const dir = vault({ 'a.markdown': '---\ntype: Guide\n---\n', 'b.asciidoc': '////\ntype: Limit\n////\n= B\n', 'c.mdx': '', 'd.asc': '' });
+  expect((await listNotes(dir)).map((f) => f.path)).toEqual(['a.markdown', 'b.asciidoc']);
+  expect((await listNotes(dir, { asciidoc: false })).map((f) => f.path)).toEqual(['a.markdown']);
+  expect([isNotePath('b.asciidoc'), isNotePath('b.asciidoc', [], false), isNotePath('a.markdown', [], false)]).toEqual([true, false, true]);
+  expect((await readNote(dir, 'a.markdown')).note.frontmatter).toEqual({ type: 'Guide' });
+  expect((await readNote(dir, 'b.asciidoc')).note.frontmatter).toEqual({ type: 'Limit' });
+});

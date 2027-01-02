@@ -228,6 +228,24 @@ it('indexes AsciiDoc notes with backlinks and live updates, unless turned off', 
   expect(off.graph.node('book/ch03.adoc')).toBeUndefined();
 });
 
+// @tg: verifies:: [[openspec:tg-cli#Note file extensions#Every host reads both]] {level: unit}
+// @lat: [[tests/note-extensions#VS Code reads both]]
+it('indexes .markdown and .asciidoc notes with live updates, the second unless AsciiDoc is off', async () => {
+  const dir = workspace({ 'a.markdown': '---\ntype: Guide\n---\nexplains:: [[b]]\n\n<!-- ' + TG + ': covers:: [[b]] -->\n', 'b.asciidoc': '= B\n\n// ' + TG + ': cites:: [[a]]\n' });
+  const idx = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [] });
+  await idx.load();
+  expect(idx.graph.node('a.markdown')).toMatchObject({ labels: ['Guide'] });
+  expect(backlinksFor(idx, 'b.asciidoc').groups.map((g) => g.title).sort()).toEqual(['covers', 'explains']);
+  expect(backlinksFor(idx, 'a.markdown').groups.map((g) => g.title)).toEqual(['cites']);
+  writeFileSync(join(dir, 'a.markdown'), 'uses:: [[b]]\n');
+  await idx.update('a.markdown');
+  expect(backlinksFor(idx, 'b.asciidoc').groups.map((g) => g.title)).toEqual(['uses']);
+
+  const off = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [], asciidoc: false });
+  await off.load();
+  expect([off.isNote('a.markdown'), off.isNote('b.asciidoc')]).toEqual([true, false]);
+});
+
 // @tg: verifies:: [[tests/inverse-edges#Backlinks named from the note's side]] {level: unit}
 // @lat: [[tests/inverse-edges#Backlinks named from the note's side]]
 // @tg: verifies:: [[openspec:vscode-extension#Backlinks named from the note's side#Incoming edge under its inverse name]]

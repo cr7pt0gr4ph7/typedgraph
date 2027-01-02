@@ -20,7 +20,7 @@ function best(all: string[], name: string, sourcePath: string): string | null {
  * The note a link means among the best matches of several extensions of one family, ranked as {@link best} ranks files
  * of one extension: the exact path, the source note's folder, the shortest path. All that differ from it only in extension.
  */
-function nearest(found: (string | null)[], target: string, sourcePath: string, scope: NoteScope): string[] {
+export function nearestSpelling(found: (string | null)[], target: string, sourcePath: string, scope: NoteScope = 'shared'): string[] {
   const hits = found.filter((p): p is string => p !== null);
   if (hits.length < 2) return hits;
   const stem = (p: string) => noteStem(p, scope);
@@ -65,7 +65,7 @@ function exact(all: string[], name: string): string | null {
  * A `./` or `../` link is anchored to the source note's folder and matches that exact path only.
  * A bare link matches a note of any extension in `scope`; when one name exists in two formats it is ambiguous, resolves
  * to nothing and is reported through the resolver's `ambiguous` method. An explicit extension matches that file only,
- * except that `.md` and `.adoc` fall back to the other spellings of that name (`.mdx`) when no such file exists.
+ * except that `.md` and `.adoc` fall back to the other spellings of that name (`.markdown`, `.mdx`, `.asciidoc`) when no such file exists.
  */
 // @tg: implements:: [[sidecar#Shared core]] {since: "2026-10-03"}
 // @lat: [[sidecar#Shared core]]
@@ -83,9 +83,9 @@ export function pathResolver(paths: () => Iterable<string>, scope: NoteScope = '
     const find = relative ? (n: string) => exact(all, n) : (n: string) => best(all, n, sourcePath);
     if (isNoteFile(target, scope)) {
       const hit = find(target);
-      return hit ? [hit] : nearest(otherSpellings(target, scope).map(find), noteStem(target, scope), sourcePath, scope);
+      return hit ? [hit] : nearestSpelling(otherSpellings(target, scope).map(find), noteStem(target, scope), sourcePath, scope);
     }
-    return noteNames(target, scope).flatMap((names) => nearest(names.map(find), target, sourcePath, scope));
+    return noteNames(target, scope).flatMap((names) => nearestSpelling(names.map(find), target, sourcePath, scope));
   };
   const resolve: LinkResolver = (link, sourcePath) => {
     const found = candidates(link, sourcePath);

@@ -12,7 +12,7 @@ export interface IndexOptions {
   roots: string[];
   /** Folder names skipped at any depth, in addition to dot folders. */
   ignore: string[];
-  /** Index `.adoc` files as notes beside Markdown; on by default. */
+  /** Index `.adoc` and `.asciidoc` files as notes beside Markdown; on by default. */
   asciidoc?: boolean;
   /** Also read links in frontmatter properties as edges; on when inverse edges are written to frontmatter. */
   frontmatterEdges?: boolean;

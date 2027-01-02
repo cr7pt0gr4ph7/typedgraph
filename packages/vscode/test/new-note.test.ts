@@ -63,3 +63,16 @@ it('plans an .adoc note when the type template is an .adoc file', async () => {
   expect(plan.path).toBe('book/Reification.adoc');
   expect(plan.content).toBe('////\ntype: Chapter\nstatus: draft\n////\n= Reification\n:tg-status: draft\n\n== Notes\n');
 });
+
+// @lat: [[tests/note-extensions#New note from an asciidoc template]]
+it('plans an .asciidoc note when the type template is an .asciidoc file', async () => {
+  const dir = workspace({
+    'Types/Chapter.md': '---\ntgs: "0.2"\nschemas:\n  Chapter:\n    template: "Templates/Chapter.asciidoc"\n---\nChapters.\n',
+    'Templates/Chapter.asciidoc': '= {{title}}\n',
+  });
+  const idx = new WorkspaceIndex({ workspace: dir, roots: ['.'], ignore: [] });
+  await idx.load();
+  const plan = await planWorkspaceNote(idx, dir, { schemaFolder: 'Types/', type: 'Chapter', title: 'Reification', folder: 'book' });
+  expect(plan.path).toBe('book/Reification.asciidoc');
+  expect(plan.content).toBe('////\ntype: Chapter\n////\n= Reification\n');
+});

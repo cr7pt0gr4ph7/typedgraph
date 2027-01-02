@@ -367,4 +367,19 @@ describe('sidecar service', () => {
     const off = await start(env(f, { OBSIGRAPH_ASCIIDOC: '0' }));
     expect((await json(await query(off, 'MATCH (c:Chapter) RETURN c'))).rows).toEqual([]);
   });
+
+  // @lat: [[tests/note-extensions#Sidecar reads both]]
+  it('indexes .markdown and .asciidoc notes and picks up edits, the second unless AsciiDoc is off', async () => {
+    const guide = `---\ntype: Guide\n---\nexplains:: [[limits]]\n\n<!-- ${'@' + 'tg:'} cites:: [[limits]] -->\n`;
+    const f = fixture({ 'setup.markdown': guide, 'limits.asciidoc': '////\ntype: Limit\n////\n= Limits\n' });
+    const sc = await start(env(f));
+    const rows = async (type: string) => (await json(await query(sc, `MATCH (g:Guide)-[:${type}]->(l:Limit) RETURN g.title, l.title`))).rows;
+    expect(await rows('explains')).toEqual([['setup', 'Limits']]);
+    expect(await rows('cites')).toEqual([['setup', 'Limits']]);
+    write(f.vault, 'setup.markdown', guide.replace('explains', 'names'));
+    await until(async () => (await rows('names')).length === 1);
+
+    const off = await start(env(f, { OBSIGRAPH_ASCIIDOC: '0' }));
+    expect((await json(await query(off, 'MATCH (n) WHERE n:Guide OR n:Limit RETURN n.title'))).rows).toEqual([['setup']]);
+  });
 });

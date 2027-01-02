@@ -102,6 +102,18 @@ it('reads annotations in Markdown that code includes', async () => {
   expect(r.out).toContain('guide/a.md');
 });
 
+// @lat: [[tests/exclude#Every AsciiDoc spelling]]
+it('leaves .asciidoc out of code as .adoc until exclude says otherwise, and lists a note that is also code once', async () => {
+  const chapter = `= C\n\n// ${'@' + 'tg:'} implements:: [[lat]]\n\nText.\n`;
+  const files = { 'docs/a.asciidoc': chapter, 'docs/b.ADOC': chapter, 'docs/c.AsciiDoc': chapter, 'docs/d.markdown': NOTE };
+  const code = (config: unknown) => new Project(project({ code: config }, files)).sourceFiles().sort();
+  expect(code(['docs'])).toEqual(['docs/d.markdown']);
+  expect(code({ include: ['docs'], exclude: [] })).toEqual(Object.keys(files));
+  const edges = async (config: object) => (await tg(project(config, files), 'edges')).out.match(/docs\/a\.asciidoc/g) ?? [];
+  expect(await edges({ notes: ['docs'] })).toHaveLength(0);
+  expect(await edges({ notes: ['docs'], code: { include: ['docs'], exclude: [] } })).toHaveLength(1);
+});
+
 // @tg: verifies:: [[openspec:tg-cli#Excluded files#Files brought back]] {level: integration}
 // @lat: [[tests/exclude#Files brought back]]
 it('brings files back with !, the last match winning', () => {

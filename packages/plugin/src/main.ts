@@ -1,5 +1,6 @@
 import { OnSaveSync, syncInverseEdges, syncSummary, type CodeMode, type StyleSource, type SyncFiles, type SyncResult } from '@typedgraph/core';
 import { getIcon, Keymap, MarkdownView, Notice, parseYaml, Plugin, type WorkspaceLeaf } from 'obsidian';
+import { isVaultNote } from './note-files';
 import { latLinkTarget } from './lat-links';
 import { makeStyler, type Styler } from './render/styler';
 import type { EditorView } from '@codemirror/view';
@@ -96,7 +97,7 @@ export default class ObsigraphPlugin extends Plugin {
       name: 'Write missing inverse edges of the current note',
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
-        if (!file || file.extension !== 'md') return false;
+        if (!file || !isVaultNote(file.path, false)) return false;
         if (!checking) void this.syncInverses(new Set([file.path]));
         return true;
       },

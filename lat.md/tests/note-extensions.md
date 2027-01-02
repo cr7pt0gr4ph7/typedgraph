@@ -1,16 +1,16 @@
 ---
 type: Scenario
-openspec: [tg-cli]
+openspec: [tg-cli, node-vault-loader, schema-notes]
 lat:
   require-code-mention: true
 ---
 # Note Extensions Tests
 
-Test specifications for `.markdown` and `.asciidoc` files the CLI reads through the `notes` setting. See [[cli#Note extensions]].
+Test specifications for `.markdown` and `.asciidoc` files, in the CLI and in the other hosts. See [[cli#Note extensions]].
 
 ## One table of extensions
 
-Format and family follow from the extension in any case; `.asc` is no note, and the shared scope knows neither `.markdown` nor `.asciidoc`.
+Format and family follow from the extension in any case; `.asc` is no note, and the shared scope knows both spellings.
 
 ## Typed notes
 
@@ -36,6 +36,10 @@ An include finds only the exact name, and includes, cross references and links t
 
 `.markdown` files are scanned, `.asciidoc` files are not, each edge is listed once, and a property comment is no broken edge.
 
+## Hidden edges
+
+An edge in a `<!-- @tg: … -->` comment of a `.markdown` note is there once with its properties, may end at a note without a heading, and a broken one is reported once, whether or not the file is scanned as code.
+
 ## Not in the docs folder
 
 A `.markdown` file there is reported as not Markdown, and an `.asciidoc` file gets the warning an `.adoc` one gets.
@@ -52,6 +56,38 @@ A diff lists a changed `.markdown` note as a changed file, as it does an MDX one
 
 A role that hides a note does not show its name in the section, search or context output of a `.markdown` note that links it.
 
-## Other hosts unchanged
+## Shared by every host
 
-Resolver, Markdown link targets and graph titles treat both extensions as before unless the caller passes the CLI scope.
+Resolver, Markdown link targets and graph titles treat both extensions the same without the CLI scope, ambiguity included.
+
+## Inverse edges in either spelling
+
+A missing end is written into a `.markdown` note, its link keeps the extension when `.md` has the same name, and AsciiDoc is skipped.
+
+## Node loader reads both
+
+The loader lists both files and reads their properties, `.asciidoc` only while AsciiDoc is on, and neither `.mdx` nor `.asc`.
+
+## VS Code reads both
+
+The index has both files with labels and backlinks, also from a hidden edge, follows an edit, and leaves out only `.asciidoc` with the setting off.
+
+## New note from an asciidoc template
+
+A type whose template is an `.asciidoc` file gets a new note with that extension.
+
+## Sidecar reads both
+
+Queries reach both files and a hidden edge, an edited `.markdown` file is picked up, and `OBSIGRAPH_ASCIIDOC=0` leaves out only `.asciidoc`.
+
+## Vault commands read both
+
+`tg validate` reports a finding in each of the two files, and `tg sync` writes a missing end into a `.markdown` note.
+
+## Obsidian reads both
+
+The plugin indexes both files and a hidden edge, resolves links in either spelling, reports two spellings as ambiguous, and keeps `.markdown` with AsciiDoc off.
+
+## Obsidian vault events
+
+Edits, creation, renames and deletes of both files reach the graph without a metadata cache event.

@@ -131,7 +131,7 @@ Each `include::<path>[attrs]` outside delimited blocks SHALL produce an `include
 - **THEN** its `includes` edges have `order` 1 for `b`, 2 for `a` and 3 for `c`, and an `order` written on a line is kept
 
 ### Requirement: Link resolution across formats
-A bare link target SHALL resolve to a note with either the `.md` or `.adoc` extension. When both exist, the link SHALL be reported as ambiguous and left unresolved; a target with an explicit extension SHALL resolve to that file only, except that in the CLI a `.md` or `.adoc` target with no such file may find another spelling ([[openspec:tg-cli#Links to MDX notes]], [[openspec:tg-cli#Links across note extensions]]).
+A bare link target SHALL resolve to a note with either the `.md` or `.adoc` extension. When both exist, the link SHALL be reported as ambiguous and left unresolved; a target with an explicit extension SHALL resolve to that file only, except that a `.md` or `.adoc` target with no such file may find another spelling ([[openspec:tg-cli#Links to MDX notes]], [[openspec:tg-cli#Links across note extensions]]).
 
 #### Scenario: Markdown note links a chapter
 - **WHEN** `Concepts/Metagraph.md` has `appears_in:: [[ch03]]` and only `book/ch03.adoc` matches
@@ -157,7 +157,7 @@ Graph metadata written as specified SHALL NOT change the rendered output of a st
 - **THEN** every section id the processor emits resolves in the graph to the section with the same title path
 
 ### Requirement: Hosts index AsciiDoc notes
-The Obsidian plugin, the VS Code extension, the sidecar and the `tg` CLI SHALL index `.adoc` notes alongside Markdown notes. Vault hosts SHALL index them by default with a setting to turn them off. The Obsidian plugin SHALL NOT register itself as the editor for `.adoc` files. The CLI SHALL read `.adoc` files matched by the `notes` entries, globs or folders, of its config as notes and SHALL NOT scan `.adoc` files as source code.
+The Obsidian plugin, the VS Code extension, the sidecar and the `tg` CLI SHALL index AsciiDoc notes (`.adoc`, `.asciidoc`) alongside Markdown notes. Vault hosts SHALL index them by default with a setting to turn them off. The Obsidian plugin SHALL NOT register itself as the editor for `.adoc` files. The CLI SHALL read `.adoc` files matched by the `notes` entries, globs or folders, of its config as notes and SHALL NOT scan `.adoc` files as source code.
 
 #### Scenario: Obsidian graph
 - **WHEN** a vault contains `book/ch03.adoc` with `type: Chapter`
@@ -179,7 +179,7 @@ The Obsidian plugin, the VS Code extension, the sidecar and the `tg` CLI SHALL i
 - **THEN** `tg check` warns that `lat.md/` holds only Markdown and builds no sections from it
 
 ### Requirement: AsciiDoc limits in this version
-Schema notes SHALL be read only from Markdown files. `{{edge:...}}` embeds SHALL NOT be expanded in `.adoc` files. Creating a typed note SHALL produce an `.adoc` file exactly when the type's template is an `.adoc` file.
+Schema notes SHALL be read only from Markdown files. `{{edge:...}}` embeds SHALL NOT be expanded in `.adoc` files. Creating a typed note SHALL produce an AsciiDoc file exactly when the type's template is one, with the template's extension.
 
 #### Scenario: Template decides format
 - **WHEN** the type `Chapter` has template `Templates/Chapter.adoc` and a user creates a `Chapter` named `Reification`

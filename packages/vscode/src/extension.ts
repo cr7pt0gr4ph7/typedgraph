@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { clearTimeout, setTimeout } from 'node:timers';
 import * as vscode from 'vscode';
+import { isNotePath } from '@typedgraph/node-vault';
 import { inverseEdgesOf, OnSaveSync, schemaGraph, schemasFromGraph, TG_CONFIG_PATH, syncInverseEdges, syncSummary, type SyncFiles, type SyncResult } from '@typedgraph/core';
 import { panelRows, type ActiveFile, type BacklinkGroup, type BacklinkItem } from './backlinks';
 import { buildHtml, exportFileName } from './export';
@@ -16,7 +17,7 @@ import { workspaceConfig, workspaceFrontmatterEdges } from './project-config';
 import { needsSetup, runSetup } from './setup';
 import { WorkspaceIndex } from './workspace-index';
 
-const SOURCE_GLOB = '**/*.{md,adoc,ts,tsx,js,jsx,py,rs,go,c,h,mts,cts,mjs,cjs}';
+const SOURCE_GLOB = '**/*.{md,markdown,adoc,asciidoc,ts,tsx,js,jsx,py,rs,go,c,h,mts,cts,mjs,cjs}';
 
 type Node = { kind: 'group'; group: BacklinkGroup } | { kind: 'item'; item: BacklinkItem; folder: string } | { kind: 'message'; text: string } | { kind: 'setup' };
 
@@ -339,7 +340,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const syncInverses = async (note: boolean) => {
     if (!folder) return void vscode.window.showInformationMessage('Open a workspace folder first.');
     const path = note ? activePath() : null;
-    if (note && (!path || !path.endsWith('.md'))) return void vscode.window.showInformationMessage('Open a Markdown note first.');
+    if (note && (!path || !isNotePath(path, [], false))) return void vscode.window.showInformationMessage('Open a Markdown note first.');
     vscode.window.showInformationMessage(syncSummary(await runInverseSync(path ? new Set([path]) : undefined)));
   };
   // Own writes are filtered by `writing` above, so the debouncer is not told about them.
@@ -370,7 +371,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!folder || doc.uri.scheme !== 'file') return;
       const rel = relOf(doc.uri);
       if (writing.delete(rel)) return;
-      if (!rel.endsWith('.md') || rel.startsWith('..') || !inverse().inverseOnSave || !index) return;
+      if (!isNotePath(rel, [], false) || rel.startsWith('..') || !inverse().inverseOnSave || !index) return;
       onSave.changed([rel]);
     }),
     { dispose: () => onSave.cancel() },

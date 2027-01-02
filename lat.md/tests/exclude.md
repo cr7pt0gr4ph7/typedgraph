@@ -24,6 +24,10 @@ Apart from nested dot files, `code` reads what it read before the setting: `.MD`
 
 An annotation in a Markdown file that `code` reads is an edge like any other.
 
+## Every AsciiDoc spelling
+
+`.asciidoc` files stay out of `code` as `.adoc` ones do, in any case, until `exclude` is set; one that is a note and code gives each annotation once.
+
 ## Files brought back
 
 `!` entries return part of an excluded or ignored folder, and the last match wins.

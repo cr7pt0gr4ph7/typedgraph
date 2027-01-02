@@ -144,6 +144,25 @@ it('scans .markdown for annotations and .asciidoc not, and counts nothing twice'
   expect(check.code).toBe(0);
 });
 
+// @tg: verifies:: [[openspec:tg-cli#Note file extensions#Hidden edge in a .markdown note]] {level: integration}
+// @lat: [[tests/note-extensions#Hidden edges]]
+it('reads a hidden edge of a .markdown note once and reports a broken one once, scanned as code or not', async () => {
+  const page = (to: string) => `---\ntype: Guide\n---\n# Page\n\n<!-- ${TG} explains:: [[${to}]] {since: "2.3"} -->\n\nText.\n`;
+  for (const config of [{ notes: ['docs'] }, { notes: ['docs'], code: ['src'] }, { notes: ['docs'], code: { include: ['docs'], exclude: [] } }]) {
+    const dir = project({ ...SITE, '.tg/config.json': JSON.stringify(config), 'src/a.ts': 'export const a = 1;\n', 'docs/page.markdown': page('limits') });
+    for (const code of [[], ['--code', 'annotated']]) {
+      const r = await tg(dir, 'cypher', '--json', ...code, "MATCH (a {path: 'docs/page.markdown'})-[r:explains]->(b) RETURN b.path, r.since");
+      expect((JSON.parse(r.out) as { rows: unknown[][] }).rows, JSON.stringify([config, code])).toEqual([['docs/limits.asciidoc', '2.3']]);
+    }
+    // A note without a heading has no section, but the edge may end at the note.
+    write(dir, { 'docs/bare.markdown': '---\ntype: Limit\n---\nText.\n', 'docs/page.markdown': page('bare') });
+    const fine = await tg(dir, 'check');
+    expect([fine.code, fine.out]).toEqual([0, expect.not.stringContaining('bare')]);
+    write(dir, { 'docs/page.markdown': page('nowhere') });
+    expect((await tg(dir, 'check')).out.match(/docs\/page\.markdown:6: .*\[\[nowhere\]\]/g)).toHaveLength(1);
+  }
+});
+
 // @tg: verifies:: [[openspec:tg-cli#Note file extensions#Docs folder stays .md]] {level: integration}
 // @lat: [[tests/note-extensions#Not in the docs folder]]
 it('reads neither spelling in the docs folder', async () => {
@@ -178,4 +197,21 @@ it('counts a changed .markdown note as an annotated file in a diff, and an .asci
   write(dir, Object.fromEntries(['docs/setup.markdown', 'docs/limits.asciidoc'].map((f) => [f, `${SITE[f]}\nMore.\n`])));
   const { units } = JSON.parse((await tg(dir, 'impact', '--since', 'HEAD', '--json')).out) as { units: { file: string }[] };
   expect(units.map((u) => u.file)).toEqual(['docs/setup.markdown']);
+});
+
+// @tg: verifies:: [[openspec:tg-cli#Note file extensions#Every host reads both]] {level: integration}
+// @lat: [[tests/note-extensions#Vault commands read both]]
+it('validates both files of a vault and writes a missing inverse end into a .markdown note', async () => {
+  const dir = project({
+    'Types/types.md': '---\nschemas:\n  Person:\n    properties:\n      age: {kind: number, required: true}\n  Org: {}\nedgeTypes:\n  worksAt: {inverseEdge: hasEmployee}\n---\n',
+    'Ada.markdown': '---\ntype: Person\n---\n\nworksAt:: [[Acme]]\n',
+    'Bo.asciidoc': '////\ntype: Person\n////\n= Bo\n',
+    'Acme.markdown': '---\ntype: Org\n---\n# Acme\n',
+  });
+  const { out } = await tg(dir, 'validate', '--json');
+  const paths = new Set([...out.matchAll(/"(Ada\.markdown|Bo\.asciidoc)"/g)].map((m) => m[1]));
+  expect([...paths].sort()).toEqual(['Ada.markdown', 'Bo.asciidoc']);
+  expect((await tg(dir, 'sync', '--write')).code).toBe(0);
+  expect(readFileSync(join(dir, 'Acme.markdown'), 'utf8')).toContain('- hasEmployee:: [[Ada]]');
+  expect((await tg(dir, 'sync')).out).not.toContain('hasEmployee::');
 });

@@ -2,6 +2,7 @@ import { concreteTypes, findLuhmannParent, isSchemaPath, luhmannRule, luhmannTyp
 import { exportOwl, importOwl, type OwlImport, type OwlLoss } from '@typedgraph/core/src/owl.js';
 import { exportShacl, importShacl, planImport, type ExistingNote, type ImportPlan, type ShaclImport } from '@typedgraph/core/src/shacl.js';
 import { App, getIcon, Menu, Modal, Notice, normalizePath, Setting, SuggestModal, TFile, TFolder } from 'obsidian';
+import { isVaultNote } from './note-files';
 import type ObsigraphPlugin from './main';
 
 const BAD_NAME = /[\\/:*?"<>|#^[\]]/;
@@ -151,7 +152,7 @@ export function registerSchemaCommands(plugin: ObsigraphPlugin): void {
     app.workspace.on('file-menu', (menu, file) => {
       if (file instanceof TFolder) {
         menu.addItem((i) => i.setTitle('New typed note here').setIcon('file-plus').onClick(() => askType(plugin, file.isRoot() ? '' : `${file.path}/`)));
-      } else if (file instanceof TFile && (file.extension === 'md' || file.extension === 'adoc') && findLuhmannParent(plugin.index.graph, plugin.index.schemas(), file.path)) {
+      } else if (file instanceof TFile && isVaultNote(file.path) && findLuhmannParent(plugin.index.graph, plugin.index.schemas(), file.path)) {
         menu.addItem((i) => i.setTitle('New child note (Luhmann id)').setIcon('corner-down-right').onClick(() => newLuhmannNote(plugin, 'child', file.path)));
         menu.addItem((i) => i.setTitle('New sibling note (Luhmann id)').setIcon('arrow-down').onClick(() => newLuhmannNote(plugin, 'sibling', file.path)));
       }

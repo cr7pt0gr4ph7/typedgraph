@@ -34,7 +34,7 @@ export interface ObsigraphSettings {
   sidecarToken: string;
   /** Read links in frontmatter properties as edges typed by the property name. */
   frontmatterEdges: boolean;
-  /** Index `.adoc` files as notes beside Markdown. */
+  /** Index `.adoc` and `.asciidoc` files as notes beside Markdown. */
   asciidoc: boolean;
   /** Read plain links in prose as untyped `links_to` edges. */
   linkEdges: boolean;
@@ -301,7 +301,7 @@ export class ObsigraphSettingTab extends PluginSettingTab {
           },
           {
             name: 'AsciiDoc notes',
-            desc: htmlToFragment('Index <code>.adoc</code> files as notes: properties from a leading <code>////</code> comment block and <code>:tg-*:</code> attributes, edges from <code>// @tg:</code> comments. The files are only read; this plugin does not open or edit them. Re-indexes the vault when changed.'),
+            desc: htmlToFragment('Index <code>.adoc</code> and <code>.asciidoc</code> files as notes: properties from a leading <code>////</code> comment block and <code>:tg-*:</code> attributes, edges from <code>// @tg:</code> comments. The files are only read; this plugin does not open or edit them. Re-indexes the vault when changed.'),
             control: { type: 'toggle', key: 'asciidoc' },
           },
           {
