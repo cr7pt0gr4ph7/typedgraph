@@ -2,6 +2,7 @@
 title: "test(cli): share the helpers of the CLI tests"
 head: claude/shared-tg-test-helpers
 base: main
+pr: 124
 ---
 Dozens of CLI test files had their own copies of the same helpers, which had drifted apart in small ways. They now use one set in `packages/cli/test/support/`. Nothing changes for users of `tg`: only tests and their documentation are touched.
 
