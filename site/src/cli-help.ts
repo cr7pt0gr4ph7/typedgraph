@@ -1,5 +1,5 @@
 // The help of a tg command as HTML, made from the declarations `tg help <command>` prints, so the two never differ.
-import { commands, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, GLOBAL_FLAGS, resolveHelpLink, type Command } from '../../packages/cli/src/cli.mjs';
+import { commands, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, GLOBAL_FLAGS, isHelpTopic, resolveHelpLink, type Command } from '../../packages/cli/src/cli.mjs';
 import { commandHelp, optionRows, TOPICS_HEADING, type Row, type TopicContent, type UsageToken } from '../../packages/cli/src/cli/help.mjs';
 import { parts, plain, type StyledPart, type StyledText } from '../../packages/cli/src/cli/styling.mjs';
 import '../../packages/cli/src/commands/index.mjs';
@@ -21,10 +21,11 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeA
 
 /** A piece in the class of its style (`cliFlag` -> `cli-flag`), which the style sheet colors. A long list of choices may break after each `|`. */
 const piece = (part: StyledPart) => (typeof part === 'string' ? escape(part).replaceAll('|', '|<wbr>') : `<span class="${part[0].replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}">${escape(part[1])}</span>`);
-/** Pieces as code. One that names a help topic with a page leads there, with an address below `docs:`, which site/markdown.mjs makes relative to the page. */
+/** Pieces as code. One that names a command or a help topic leads to its help, with what `helpTarget` returns after `docs:`, which site/markdown.mjs turns into the address. */
 const code = (pieces: readonly StyledPart[], command = plain(pieces)) => {
   const html = `<code>${pieces.map(piece).join('')}</code>`;
-  return TOPICS[command] ? `<a href="docs:${TOPICS[command].page}">${html}</a>` : html;
+  const to = helpTarget(command);
+  return to ? `<a href="docs:${to}">${html}</a>` : html;
 };
 
 /** Styled text, where what the terminal colors is code, such as an option or a command. Pieces that touch, or have only a space between them, share one code element. */
@@ -62,6 +63,34 @@ const block = (...html: string[]) => ['<div class="command-help">', ...html, '</
 function find(path: readonly string[]): Command | undefined {
   const [name, ...rest] = path;
   return rest.reduce<Command | undefined>((command, word) => command?.subCommands?.[word], commands().find((c) => c.name === name));
+}
+
+/** The command these words start with, by names and aliases, as its names after `tg`. Empty when there is none. */
+function commandAt([first, ...rest]: readonly string[]): string[] {
+  let command = commands().find((c) => c.name === first || c.aliases?.includes(first!));
+  const names = command ? [command.name] : [];
+  for (const word of rest) {
+    const sub = Object.entries(command?.subCommands ?? {}).find(([key, { aliases }]) => key && (key === word || aliases?.includes(word)));
+    if (!sub || isHelpTopic(sub[1])) break;
+    names.push(sub[0]);
+    command = sub[1];
+  }
+  return names;
+}
+
+/**
+ * Where the help for a command line is: the page of a help topic (`cli/topics/theming`), or the command whose section has it (`tg ontology check`),
+ * without its options and arguments. `tg help check` leads to `tg check`. Undefined when the text does not start with a command of `tg`.
+ */
+// @tg: implements:: [[openspec:website#Commands link to their help]] {confidence: partial, note: "what a mention names; site/markdown.mjs makes the links"}
+export function helpTarget(line: string): string | undefined {
+  const [tg, ...words] = line.trim().split(/\s+/);
+  if (tg !== 'tg') return undefined;
+  const topic = TOPICS[['tg', ...words.slice(0, 2)].join(' ')];
+  if (topic) return topic.page;
+  const asked = words[0] === 'help' ? commandAt(words.slice(1)) : [];
+  const names = asked.length ? asked : commandAt(words);
+  return names.length ? ['tg', ...names].join(' ') : undefined;
 }
 
 /** A title and its rows. */

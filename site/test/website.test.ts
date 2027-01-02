@@ -10,7 +10,7 @@ import { parse } from 'yaml';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { commands, printHelp } from '../../packages/cli/src/cli.mjs';
 import { commandPaths } from '../../packages/cli/src/commands/help-topics/commands.mjs';
-import { exitCodesHtml, helpHtml } from '../src/cli-help';
+import { exitCodesHtml, helpHtml, helpTarget } from '../src/cli-help';
 import { type Hit, search, type Section } from '../src/docs-search';
 import { ontologyDownloads } from '../src/ontology-downloads';
 import formerAnchors from '../src/former-docs-anchors.json';
@@ -728,6 +728,46 @@ describe('command help', () => {
     expect([...links]).toEqual(expect.arrayContaining(['docs/cli.html themes', 'docs/cli/check.html diagnostics', 'docs/cli/help.html config-file', 'docs/cli/help.html themes']));
   });
 
+  // @tg: verifies:: [[openspec:website#Commands link to their help#Command on another page]]
+  // @tg: verifies:: [[openspec:website#Commands link to their help#Command on the same page]]
+  // @lat: [[tests/website#Links to commands]]
+  it('links each mention of a command to its help, unless that is on the same page', () => {
+    const sections = new Map(shownCommands().map(({ line, page, anchor }) => [line, { file: page, anchor }]));
+    const seen = { linked: new Set<string>(), plain: new Set<string>() };
+    for (const page of pages.filter((path) => path.startsWith('docs/'))) {
+      for (const code of openPage(page).document.querySelectorAll('.doc :not(pre) > code')) {
+        const mention = code.textContent!;
+        const to = helpTarget(mention);
+        if (!to || code.closest('h1, h2, h3, h4')) continue;
+        // Alternatives lead to the command that has them all, with a link written by hand.
+        if (mention === 'tg role list | show | resolve | agent') continue;
+        const expected = sections.get(to) ?? { file: `docs/${to}.html`, anchor: '' };
+        const href = code.closest('a')?.getAttribute('href');
+        expect([page, mention, href ? target(page, href) : null]).toEqual([page, mention, expected.file === page ? null : expected]);
+        seen[href ? 'linked' : 'plain'].add(`${page} ${mention}`);
+      }
+    }
+    // In the help of a command, in the text around it, in a table, and with options.
+    expect([...seen.linked]).toEqual(expect.arrayContaining(['docs/cli/edit.html tg validate', 'docs/cli/setup.html tg okf check', 'docs/cli/topics.html tg check', 'docs/cli/check.html tg export --format okf', 'docs/cli/topics/configuration.html tg role show', 'docs/ci.html tg validate', 'docs/agents.html tg hook claude PreToolUse']));
+    expect([...seen.plain]).toEqual(expect.arrayContaining(['docs/cli/check.html tg validate', 'docs/cli/topics/theming.html tg help themes']));
+  });
+
+  // @tg: verifies:: [[openspec:website#Commands link to their help#Command with options]]
+  // @lat: [[tests/website#Command a mention names]]
+  it('finds the command that a mention names', () => {
+    const named = {
+      'tg check --json': 'tg check',
+      'tg ontology check lat.md': 'tg ontology check',
+      'tg schema export <out.ttl>': 'tg ontology export',
+      'tg help ontology check': 'tg ontology check',
+      'tg help <command>': 'tg help',
+      'tg help embeddings': 'tg help',
+      'tg help themes': 'cli/topics/theming',
+    };
+    for (const [mention, to] of Object.entries(named)) expect([mention, helpTarget(mention)]).toEqual([mention, to]);
+    for (const other of ['tg', 'tg serch', 'tg_search', 'lat check', '--json']) expect([other, helpTarget(other)]).toEqual([other, undefined]);
+  });
+
   // @tg: verifies:: [[openspec:website#Command help from the command line#Exit codes on Commands]]
   // @lat: [[tests/website#Exit codes on Commands]]
   it('lists on Commands what each exit code means', () => {
@@ -745,7 +785,7 @@ describe('command help', () => {
   it('shows the commands of a table of commands in their color', () => {
     const marked = (path: string) => [...openPage(path).document.querySelectorAll('.doc td a code.cli-command')].map((code) => code.textContent);
     expect(marked('docs/cli.html').sort()).toEqual(commands().map(({ name }) => `tg ${name}`).sort());
-    expect(marked('docs/writes.html')).toEqual([]);
+    for (const page of ['docs/writes.html', 'docs/roles.html']) expect(marked(page)).toEqual([]);
     const styles = readPage('assets/style.css');
     for (const name of ['cli-command', 'diagnostic-code']) expect(styles).toMatch(new RegExp(`\\.${name} \\{ color: var\\(--code-`));
   });

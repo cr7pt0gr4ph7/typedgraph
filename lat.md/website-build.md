@@ -116,6 +116,14 @@ The sub-pages follow the groups of `tg --help`. A sub-command's section stands b
 
 Options every command takes are listed once, on *Commands*. What `tg help` has no room for, such as the nodes a query can use, stays hand-written below the block. On the page that text ends up between the summary and the tables, as `site/markdown.mjs` puts the tables after it. A changed command makes Astro render the pages again, see [[website-build#Build cache]].
 
+## Commands link to their help
+
+On the documentation pages, a mention such as `tg validate` or `tg help diagnostics` links to the section or topic page with its help, unless that is the page the reader is on.
+
+- motivated_by:: [[website-build#Command help comes from the CLI]] {weight: primary}
+
+The build makes the links, because most mentions come from the CLI's own help, where a link has no place, and writers would forget them in the text. [[site/src/cli-help.ts#helpTarget]] says which command a mention names, without options and with aliases resolved, and `commandSections` in `site/markdown.mjs` finds its section by the `tg-help` blocks. Links written by hand stay as they are, and headings and code blocks get none. Only on *Commands* and its sub-pages do links that fill a table cell take the color of commands; other tables list commands with their arguments, where a few in another color would stand out.
+
 ## Layout of the command help
 
 Each command starts with its usage line, which readers look for first, then says what it does, lists its options and ends with the exit codes, folded.

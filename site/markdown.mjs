@@ -5,7 +5,7 @@ import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { satteri } from '@astrojs/markdown-satteri';
 import { parse } from 'yaml';
-import { exitCodesHtml, helpHtml } from './.generated/cli-help.mjs'; // made by build.mjs
+import { exitCodesHtml, helpHtml, helpTarget } from './.generated/cli-help.mjs'; // made by build.mjs
 import { inlineCode, shikiConfig } from './highlight.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -51,14 +51,48 @@ const pageLinks = () => {
   };
 };
 
+/** The page below docs/ and the anchor of each command's section, by command: the heading above its ```` ```tg-help ```` block. */
+function commandSections() {
+  const files = readdirSync(new URL(GUIDE, ROOT), { recursive: true }).map((file) => file.replaceAll('\\', '/')).filter((file) => file.endsWith('.md'));
+  return new Map(files.flatMap((file) => [...readFileSync(new URL(GUIDE + file, ROOT), 'utf8').matchAll(/^#+ (tg .+)\n\n```tg-help\n\1\n```$/gm)].map(([, command]) => [command, { page: file.slice(0, -3), anchor: `#${command.toLowerCase().replaceAll(' ', '-')}` }])));
+}
+const COMMAND_SECTIONS = commandSections();
+
+/** The page of the documentation a file is, such as `cli/check`, or undefined for other files. */
+const guidePage = (fileURL) => fileURL && fileURLToPath(fileURL).replaceAll('\\', '/').split(`/${GUIDE}`)[1]?.slice(0, -3);
+
+/** The link from a page to what `helpTarget` names, or undefined when that is on the page itself. */
+function helpLink(from, to) {
+  const { page, anchor } = COMMAND_SECTIONS.get(to) ?? { page: to, anchor: '' };
+  return page === from ? undefined : `${posix.relative(posix.dirname(from), page)}.html${anchor}`;
+}
+
+/** On the documentation pages, a command in the text leads to its help, unless that is on the same page or the command is in a link or a heading. */
+// @tg: implements:: [[openspec:website#Commands link to their help]]
+const commandMentions = {
+  name: 'command-mentions',
+  inlineCode(node, ctx) {
+    const from = guidePage(ctx.fileURL);
+    if (!from) return;
+    for (let parent = ctx.parent(node); parent; parent = ctx.parent(parent)) if (['link', 'linkReference', 'heading'].includes(parent.type)) return;
+    const to = helpTarget(node.value);
+    const url = to && helpLink(from, to);
+    if (url) return { type: 'link', url, children: [{ type: 'inlineCode', value: node.value }] };
+  },
+};
+
 /** A ```` ```tg-help ```` block names a command, and the page shows its help there: usage and summary in place of the block, the tables after the text that follows it. A ```` ```tg-exit-codes ```` block lists what the codes mean in general. */
 const commandHelp = {
   name: 'command-help',
   code(node, ctx) {
     if (node.lang === 'tg-exit-codes') return { raw: exitCodesHtml(node.value) };
     if (node.lang !== 'tg-help') return;
-    const from = posix.dirname(fileURLToPath(ctx.fileURL).split(`/${GUIDE}`)[1]);
-    const withLinks = (html) => html.replace(/href="docs:([^"]+)"/g, (_, page) => `href="${posix.relative(from, page)}.html"`);
+    const from = guidePage(ctx.fileURL);
+    const withLinks = (html) =>
+      html.replace(/<a href="docs:([^"]+)">(.*?)<\/a>/g, (_, to, text) => {
+        const url = helpLink(from, to);
+        return url ? `<a href="${url}">${text}</a>` : text;
+      });
     const { intro, tables } = Object.fromEntries(Object.entries(helpHtml(node.value)).map(([part, html]) => [part, withLinks(html)]));
     const { children } = ctx.parent(node);
     const at = ctx.indexOf(node);
@@ -95,13 +129,13 @@ const standfirstAndNote = () => ({
   },
 });
 
-/** In a table cell with nothing but links to commands, such as `tg check`, they look like the command does in its help. */
+/** On *Commands* and its sub-pages, links to commands look like in the help when a table cell holds nothing else. Other pages list commands with their arguments, where a few in another color would stand out. */
 const commandLinks = {
   name: 'command-links',
   element: {
     filter: ['td'],
     visit(node, ctx) {
-      if (!/^tg(?: [a-z-]+)+(?:, tg(?: [a-z-]+)+)*$/.test(ctx.textContent(node))) return;
+      if (!/^cli(?:\/|$)/.test(guidePage(ctx.fileURL) ?? '') || !/^tg(?: [a-z-]+)+(?:, tg(?: [a-z-]+)+)*$/.test(ctx.textContent(node))) return;
       for (const link of node.children) if (link.tagName === 'a' && link.children[0]?.tagName === 'code') ctx.setProperty(link.children[0], 'className', ['cli-command']);
     },
   },
@@ -199,14 +233,14 @@ function cacheKey() {
   const hash = createHash('sha256');
   for (const file of ['site/markdown.mjs', 'site/highlight.mjs', 'site/.generated/cli-help.mjs']) hash.update(readFileSync(new URL(file, ROOT)));
   const guide = readdirSync(new URL(GUIDE, ROOT), { recursive: true }).sort();
-  return hash.update(JSON.stringify([...publishedPages(), ...guide])).digest('hex');
+  return hash.update(JSON.stringify([...publishedPages(), ...guide, ...COMMAND_SECTIONS])).digest('hex');
 }
 
 export const markdown = {
   syntaxHighlight: 'shiki',
   shikiConfig,
   processor: satteri({
-    mdastPlugins: [pageLinks, commandHelp],
+    mdastPlugins: [pageLinks, commandMentions, commandHelp],
     hastPlugins: [standfirstAndNote, emptyTableHeads, commandLinks, cheatSheet],
     // `{#anchor .class}` after a heading. Not `attributes`, which would also read braces after code and emphasis in ordinary text.
     features: { smartPunctuation: false, headingAttributes: true },

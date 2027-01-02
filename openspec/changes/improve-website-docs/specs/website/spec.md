@@ -206,6 +206,21 @@ Every command and sub-command of `tg` SHALL have a section in the documentation,
 - **WHEN** a documentation page names a command that `tg` does not have
 - **THEN** the build fails and names it
 
+### Requirement: Commands link to their help
+On every documentation page, each command of `tg` named as code in the text or in the help of a command SHALL link to the section with its help, and each help topic with a page to that page. A mention SHALL NOT be a link when its help is on the page the reader is on.
+
+#### Scenario: Command on another page
+- **WHEN** a reader follows `tg validate` in the text about `tg sync`, or on *CI*
+- **THEN** the section *tg validate* on *Check* opens
+
+#### Scenario: Command on the same page
+- **WHEN** a reader comes across `tg validate` on *Check*, or `tg help diagnostics` on the page of that topic
+- **THEN** it is code without a link
+
+#### Scenario: Command with options
+- **WHEN** a mention has options or arguments, such as `tg export --format okf`
+- **THEN** it links to the section of the command, here *tg export*
+
 ### Requirement: Readable code blocks
 Code blocks SHALL have syntax highlighting, including edge lines, links, embeds and query blocks, with colors for the light and the dark theme and without a script on the page. In the documentation a block that shows the content of a file SHALL have the name of an example file on top; commands and requests SHALL have none. Each highlighted block SHALL have a button in its upper right corner that copies its code.
 

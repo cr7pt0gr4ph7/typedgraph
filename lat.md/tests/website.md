@@ -179,13 +179,21 @@ With the mouse over `--json` in the usage of `tg check`, only the name in the ro
 
 Each `tg help <topic>` that the help of a command names, and each such topic in the list of `tg help`, links to the page of that topic if it has one.
 
+## Links to commands
+
+On every documentation page each command in the text, a table or the help of another one links to its section or topic page. One whose help is on the same page is no link.
+
+## Command a mention names
+
+`tg check --json` and `tg help check` name `tg check`, and `tg schema export` names `tg ontology export`. A help topic without a page leads to `tg help`, and `tg serch` names nothing.
+
 ## Exit codes on Commands
 
 *Exit codes* on *Commands* lists each exit code of `tg` with its name and meaning, unfolded. A `tg-exit-codes` block with another code makes the build fail.
 
 ## Commands in tables
 
-Each command in the table on *Commands* is marked as a command, and a command among other text in a table, as on *Agent writes*, is not. The style sheet has a color for commands and for finding codes.
+Each command in the table on *Commands* is marked as a command, and a command among other text in a table, as on *Agent writes*, or on another page, as on *Roles*, is not. The style sheet has a color for commands and for finding codes.
 
 ## Every command documented
 
