@@ -7,7 +7,7 @@ Lets anyone validate a markdown vault against its schema notes from the command 
 ## Requirements
 
 ### Requirement: Validate a vault
-The system SHALL provide `tg validate` that reads every markdown note under a vault (skipping dot folders), builds the typed graph and reports edge syntax errors, schema declaration problems, schema validation findings, style problems and edge embed warnings, and SHALL NOT modify any file.
+The system SHALL provide `tg validate` that reads every markdown note under a vault (skipping dot folders, and narrowed by the options under Selecting notes), builds the typed graph and reports edge syntax errors, schema declaration problems, schema validation findings, style problems and edge embed warnings, and SHALL NOT modify any file.
 
 #### Scenario: Findings reported
 - **WHEN** `tg validate --vault v` runs on a vault where a Person note lacks a required `email`
@@ -68,6 +68,53 @@ The command SHALL accept `--only` and `--ignore` with a comma-separated list of 
 #### Scenario: Schema-only
 - **WHEN** `--schema-only` is given on a vault with a bad edge line in a data note and a duplicate type in two schema notes
 - **THEN** only the duplicate is reported
+
+### Requirement: Selecting notes
+`tg validate` SHALL read every note outside dot folders by default, `node_modules` and Git-ignored notes included, and SHALL accept options that only narrow that set: `--include <glob>[,...]` and `--include-file <file>` keep the notes that match one of their globs, `--exclude <glob>[,...]` and `--exclude-file <file>` leave out the notes that match one of theirs, and `--exclude-gitignore` (off by default, `--no-exclude-gitignore` turns it off) leaves out the notes that Git ignores. A note SHALL be read when it matches an include, if one is given, and no exclude, whatever the order of the options.
+
+Globs SHALL be written as in `.gitignore` and be relative to the vault; a glob that matches a folder selects everything below it, and within one list the last matching glob wins, so `!` takes back an earlier one. A glob file SHALL hold one glob per line, with `#` comments and blank lines, and its path SHALL be relative to the working directory.
+
+A note that is left out SHALL NOT be read, schema notes included: it is no link target, no schema and not in the note count.
+
+#### Scenario: Default reads everything
+- **WHEN** a repository's `.gitignore` lists `node_modules` and `tg validate` runs without these options
+- **THEN** it reads `node_modules/x/README.md` too
+
+#### Scenario: Exclude wins over include
+- **WHEN** `--include docs/ --exclude drafts` is given, in either order
+- **THEN** `docs/b.md` is read, and `docs/drafts/c.md` and `a.md` are not
+
+#### Scenario: Include only narrows
+- **WHEN** `--include a.md,build,.github --exclude-gitignore` is given and Git ignores `build`
+- **THEN** only `a.md` is read
+
+#### Scenario: Globs relative to the vault
+- **WHEN** `--vault v --include README.md` runs from another folder
+- **THEN** every `README.md` of the vault is read at any depth, and only the one at its root with `--include /README.md`
+
+#### Scenario: Glob files
+- **WHEN** `--include-file in.txt` is given and `in.txt` holds a comment, a blank line, `docs/` and `!docs/drafts/`
+- **THEN** the notes below `docs/` are read, except those below `docs/drafts/`
+
+#### Scenario: Include that matches nothing
+- **WHEN** no note of the vault matches any include, or the file of `--include-file` or `--exclude-file` cannot be read
+- **THEN** stderr says so, nothing is validated, and the exit code is 2
+
+#### Scenario: Git-ignored notes left out
+- **WHEN** `--exclude-gitignore` runs on a vault that is a subfolder of a repository
+- **THEN** the notes ignored by `.gitignore` files above, in or below the vault or by `.git/info/exclude` are left out, each submodule by its own rules, and a tracked note is read even when a pattern matches it
+
+#### Scenario: Outside a Git repository
+- **WHEN** `--exclude-gitignore` runs on a vault in no Git repository, or without the `git` program
+- **THEN** stderr warns that Git could not be asked, and the `.gitignore` files inside the vault decide
+
+#### Scenario: Link to a left-out note
+- **WHEN** a note links to an existing note that was left out
+- **THEN** the link is not reported
+
+#### Scenario: Schema notes left out
+- **WHEN** `--include docs/` leaves out the schema notes in `Types/`
+- **THEN** the `missing-ontology` error is reported, and stderr says that the options left out notes of the schema folder, unless `--ignore missing-ontology` is given
 
 ### Requirement: Output formats
 The command SHALL print findings as text by default, as a single JSON document with `--json`, and as SARIF 2.1.0 with `--format sarif`, each result carrying the finding code as its rule id.

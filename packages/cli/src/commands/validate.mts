@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { validateVault, type VaultFinding, type NoteInput } from '@typedgraph/core';
-import { listNotes, parseYaml, readNote } from '@typedgraph/node-vault';
+import { isSchemaPath, validateVault, type VaultFinding, type NoteInput } from '@typedgraph/core';
+import { parseYaml, readNote } from '@typedgraph/node-vault';
 import { command, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, flags, formatFlag, register, type Ctx, type ParsedFlags, outputFormat, toJson, VALIDATION_GROUP, jsonFlag } from '../cli.mjs';
 import { formatLocation, type Formatter, type StyleOptions, formatMessage } from '../colors.mjs';
 import { sarifLog } from '../sarif.mjs';
@@ -11,16 +11,16 @@ import { targetFolder } from '../root.mjs';
 import { st } from '../cli/styling.mjs';
 import { codeFilter, hiddenOntologyWarning, IGNORE_FLAG, ONLY_FLAG } from '../finding-flags.mjs';
 import { MISSING_ONTOLOGY } from '../schema-folder.mjs';
+import { EXCLUDE_FILE_FLAG, EXCLUDE_FLAG, EXCLUDE_GITIGNORE_FLAG, INCLUDE_FILE_FLAG, INCLUDE_FLAG, selectNotes } from '../note-selection.mjs';
 
 
 const str = (flags: Map<string, string | true>, k: string) => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : undefined);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Every markdown and AsciiDoc note under the vault (dot folders skipped), read-only, with parsed frontmatter. */
+/** The given notes of the vault, read-only, with parsed frontmatter. */
 // @tg: implements:: [[openspec:tg-validate#Validate a vault]]
-async function readVault(vault: string): Promise<NoteInput[]> {
-  const files = await listNotes(vault);
-  return Promise.all(files.map(async (f) => (await readNote(vault, f.path)).note));
+async function readNotes(vault: string, paths: readonly string[]): Promise<NoteInput[]> {
+  return Promise.all(paths.map(async (p) => (await readNote(vault, p)).note));
 }
 
 function text(findings: VaultFinding[], notes: number, fmt: Formatter<StyleOptions>): string {
@@ -40,12 +40,12 @@ function sarif(findings: VaultFinding[], vault: string, cwd: string): string {
   return sarifLog(findings.map((f) => ({ code: f.code, severity: f.severity, message: f.message, uri: f.path === null ? null : uri(f.path), line: f.line })), VALIDATE_DIAGNOSTICS);
 }
 
-// @tg: implements:: [[cli#Vault validation]] {since: "2026-10-09", reviewed: "fp:8a8c9cb9bd4e"}
+// @tg: implements:: [[cli#Vault validation]] {since: "2026-10-09", reviewed: "fp:2686e9f55926"}
 // @lat: [[cli#Vault validation]]
-// @tg: implements:: [[openspec:tg-validate#Exit codes and strictness]] {reviewed: "fp:166d5322b2c8"}
-// @tg: implements:: [[openspec:tg-validate#Selecting findings]] {reviewed: "fp:166d5322b2c8"}
-// @tg: implements:: [[openspec:tg-validate#Output formats]] {reviewed: "fp:166d5322b2c8"}
-// @tg: implements:: [[openspec:tg-validate#Missing ontology]] {reviewed: "fp:166d5322b2c8"}
+// @tg: implements:: [[openspec:tg-validate#Exit codes and strictness]] {reviewed: "fp:2686e9f55926"}
+// @tg: implements:: [[openspec:tg-validate#Selecting findings]] {reviewed: "fp:2686e9f55926"}
+// @tg: implements:: [[openspec:tg-validate#Output formats]] {reviewed: "fp:2686e9f55926"}
+// @tg: implements:: [[openspec:tg-validate#Missing ontology]] {reviewed: "fp:2686e9f55926"}
 async function runValidate(ctx: Ctx, flags: ParsedFlags<typeof VALIDATE_FLAGS>): Promise<number> {
   const started = Date.now();
   const [format, jsonFormat] = outputFormat(ctx, flags.get('format'), 'text');
@@ -60,7 +60,14 @@ async function runValidate(ctx: Ctx, flags: ParsedFlags<typeof VALIDATE_FLAGS>):
     ctx.err(`${schema.error}\n`);
     return EXIT_ERROR;
   }
-  const notes = await readVault(vault);
+  const selection = await selectNotes(ctx, vault, {
+    include: flags.get('include'),
+    exclude: flags.get('exclude'),
+    includeFile: flags.get('include-file'),
+    excludeFile: flags.get('exclude-file'),
+    excludeGitignore: flags.get('exclude-gitignore') ?? false,
+  });
+  const notes = await readNotes(vault, selection.paths);
   // A broken config falls back to the defaults, so other folders and edges may have been checked than it asks for.
   const { error: configError } = readConfig(vault);
   const broken: VaultFinding[] = configError ? [{ code: 'invalid-config', severity: 'error', path: CONFIG_FILE, line: null, message: configFindingMessage(configError) }] : [];
@@ -74,6 +81,9 @@ async function runValidate(ctx: Ctx, flags: ParsedFlags<typeof VALIDATE_FLAGS>):
   const missing = all.find((f) => f.code === MISSING_ONTOLOGY);
   const hidden = missing ? hiddenOntologyWarning(filter, missing.message, ctx.fmt) : null;
   if (hidden) ctx.err(hidden);
+  // The finding says that the folder has no schema notes, which is not why when the options left them out.
+  const unread = missing && !filter.ignore.has(MISSING_ONTOLOGY) ? selection.leftOut.filter((p) => isSchemaPath(p, schema.folder)).length : 0;
+  if (unread) ctx.err(`${ctx.fmt.warning('warning')} the options that choose files left out ${plural(unread, 'note')} in the schema folder ${schema.folder}; select them too, or pass --ignore ${MISSING_ONTOLOGY} to validate without schemas\n`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.length - errors;
   const failed = errors > 0 || (flags.get('strict') && warnings > 0);
@@ -91,6 +101,11 @@ const VALIDATE_FLAGS = flags({
   'schema-folder': { ...SCHEMA_FOLDER_FLAG, description: st`folder of the schema notes (else ${st.value('schemaFolder')} in the vault's ${st.loc('.tg/config.json')}, else ${st.loc('Types/')})` },
   only: ONLY_FLAG,
   ignore: IGNORE_FLAG,
+  include: INCLUDE_FLAG,
+  exclude: EXCLUDE_FLAG,
+  'include-file': INCLUDE_FILE_FLAG,
+  'exclude-file': EXCLUDE_FILE_FLAG,
+  'exclude-gitignore': EXCLUDE_GITIGNORE_FLAG,
   'schema-only': { kind: 'bool', description: 'check only the schema notes\' declarations' },
   'frontmatter-edges': FRONTMATTER_EDGES_FLAG,
   strict: { kind: 'bool', description: st`exit ${st.value('1')} on warnings too` },
@@ -107,7 +122,7 @@ export const validate = command({
   exitCodes: {
     [EXIT_OK]: st`no errors (and, with ${st.flag('--strict')}, no warnings)`,
     [EXIT_FINDINGS]: st`errors found, or warnings with ${st.flag('--strict')}`,
-    [EXIT_ERROR]: 'usage error, the vault is not a directory or the schema folder is bad',
+    [EXIT_ERROR]: 'usage error, the vault is not a directory, the schema folder is bad, a glob file cannot be read or no note matches the includes',
   },
   run(ctx, _args, flags) {
     return runValidate(ctx, flags);

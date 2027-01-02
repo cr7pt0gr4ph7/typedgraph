@@ -63,6 +63,50 @@ A misspelled code in `--only` or `--ignore` is named on stderr with the code it 
 
 `--no-frontmatter-edges` and `--frontmatter-edges=false` turn it off, and `--frontmatter-edges` turns it on over `false`.
 
+## Choosing notes
+
+The options that choose which notes are read, each checked through the notes that get a finding. See [[cli#Vault validation#Choosing the notes to read]].
+
+### Default selection
+
+Without options, and with `--no-exclude-gitignore`, a Git-ignored README in `node_modules` is read and a dot folder is not.
+
+### Exclude wins
+
+A note that matches both `--include` and `--exclude` is left out, in either order of the options.
+
+### Include only narrows
+
+An include that names a dot folder or a folder `--exclude-gitignore` leaves out brings neither back.
+
+### Glob syntax
+
+Run from another folder, a bare name matches at any depth, a leading `/` or `./` anchors it to the vault, a folder selects everything below it, and spaces after commas do not count.
+
+### Glob files
+
+Comments, blank lines, CRLF line ends and `!` work, the file is found from the working directory, and a `!` takes nothing back from another option's list.
+
+### Unusable selection
+
+Includes that match no note, and a glob file that is missing or a directory, exit 2 with a message and no output; one matching include is enough, and an exclude may match nothing.
+
+### Git rules
+
+In a vault below the repository root, parent and nested `.gitignore` files, `.git/info/exclude` and a submodule's own rules apply, a tracked note stays, and `!` below an ignored folder does nothing.
+
+### Outside a Git repository
+
+A warning says that Git cannot be asked, and nested `.gitignore` files inside the vault apply as Git would apply them.
+
+### Link to a left-out note
+
+A note whose edges lead to left-out notes has no finding under `--strict`.
+
+### Schema notes left out
+
+An include without the schema folder reports `missing-ontology` and warns why; including the folder, or `--ignore missing-ontology`, removes both.
+
 ## Output formats
 
 `--json` and `--format json` print one document with `ok`, note count, counts by severity and findings; `--format sarif` prints a SARIF 2.1.0 log with rules, levels and physical locations.

@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -67,6 +67,35 @@ const untrackedFiles = (root: string): string[] => git(root, ['ls-files', '--oth
 /** Files under `root` whose text in the working tree is not the one in the index, untracked ones included. */
 export function unstagedFiles(root: string): string[] {
   return [...git(root, ['diff', '--name-only', '--relative', '-z']).split('\0').filter(Boolean), ...untrackedFiles(root)];
+}
+
+/**
+ * The ones of `paths` (relative to `root`, which may be a subfolder of the repository) that Git ignores, by every rule
+ * it knows: `.gitignore` files above, in and below `root`, `.git/info/exclude` and the user's global excludes. A
+ * tracked file is never ignored. Git refuses paths inside a submodule, so each submodule is asked for its own.
+ * Throws a `GitError` when `root` is in no repository or there is no git.
+ */
+// @tg: implements:: [[openspec:tg-validate#Selecting notes]] {confidence: partial, note: "--exclude-gitignore in a repository"}
+export function ignoredPaths(root: string, paths: readonly string[]): Set<string> {
+  const submodules = git(root, ['ls-files', '--stage', '-z']).split('\0').filter((l) => l.startsWith('160000 ')).map((l) => `${l.slice(l.indexOf('\t') + 1)}/`);
+  const out = new Set<string>();
+  const own: string[] = [];
+  const inner = new Map<string, string[]>();
+  for (const p of paths) {
+    const sub = submodules.find((s) => p.startsWith(s));
+    if (sub) inner.set(sub, [...(inner.get(sub) ?? []), p.slice(sub.length)]);
+    else own.push(p);
+  }
+  // `./` keeps a name such as `:(x).md` from being read as pathspec magic.
+  const r = spawnSync('git', ['check-ignore', '-z', '--stdin'], { cwd: root, encoding: 'utf8', input: own.map((p) => `./${p}\0`).join(''), maxBuffer: MAX_BUFFER });
+  // Exit 1 means that none is ignored.
+  if (r.error || (r.status !== 0 && r.status !== 1)) throw new GitError(r.stderr?.trim().split('\n')[0] || r.error?.message || 'git check-ignore failed');
+  for (const p of r.stdout.split('\0')) if (p) out.add(p.slice(2));
+  for (const [sub, rest] of inner) {
+    // Without `.git` the submodule is not checked out, and Git would answer for the outer repository.
+    if (existsSync(join(root, sub, '.git'))) for (const p of ignoredPaths(join(root, sub), rest)) out.add(`${sub}${p}`);
+  }
+  return out;
 }
 
 /** Inclusive 1-based line range. */
