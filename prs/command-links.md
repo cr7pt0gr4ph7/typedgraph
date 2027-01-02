@@ -1,8 +1,7 @@
 ---
 title: "site(docs): link commands to their help on the documentation pages"
-head: claude/clever-feynman-6duc0m
+head: claude/docs-command-links
 base: main
-pr: 117
 ---
 Wherever the [documentation](https://typedgraph.org/docs.html) mentions a `tg` command, it now links to the help for it, so you can look up a command without the sidebar or the search.
 
