@@ -56,7 +56,11 @@ The system SHALL list the sections and code locations referencing a section with
 - **THEN** it exits 1 with the nearest requirement as a suggestion
 
 ### Requirement: Check
-The system SHALL report every broken wiki link, broken code reference (including `openspec:` annotation targets and unknown entries in `openspec:` frontmatter), leading-paragraph violation and uncovered `require-code-mention` section, and SHALL exit 1 when any exist. Missing OpenSpec traceability SHALL NOT be a finding.
+The system SHALL report every broken wiki link, broken code reference (including `openspec:` annotation targets and unknown entries in `openspec:` frontmatter), leading-paragraph violation and uncovered `require-code-mention` section, and SHALL exit 1 when any exist. A broken `.tg/config.json` SHALL be a finding whatever the scope. Missing OpenSpec traceability SHALL NOT be a finding.
+
+#### Scenario: Broken config in every scope
+- **WHEN** `.tg/config.json` is not valid JSON or has an invalid key, and `tg check` runs without a scope or with `md`, `code-refs`, `index` or `sections`
+- **THEN** it reports one finding on `.tg/config.json` and exits 1
 
 #### Scenario: Uncovered test spec
 - **WHEN** a file with `require-code-mention: true` has a leaf section no code comment references

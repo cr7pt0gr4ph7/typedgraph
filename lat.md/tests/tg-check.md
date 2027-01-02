@@ -59,6 +59,10 @@ A leaf section in a file with `require-code-mention: true` that no annotation ta
 
 A project with no findings prints a success line and exits 0.
 
+### Broken config in every scope
+
+A broken `.tg/config.json` is one finding that fails `tg check` with any scope and without one, since the checks then ran with the defaults.
+
 ## Colored output
 
 How `tg check` colors its lat-style lines, described in [[cli#Color output]].
