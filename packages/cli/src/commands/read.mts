@@ -259,7 +259,7 @@ function refsOfSection(index: LatIndex, s: Section) {
 export const section = command({
   name: 'section',
   summary: 'Show the text of a section and the references from and to it',
-  description: st`The text ends at the next heading, so sub-sections are left out. A name that several sections share, or that only resembles one, gives the best match without a note; ${st.cmd('tg locate')} lists them all.`,
+  description: st`The text ends at the next heading, so sub-sections are left out. A name that several sections share, or that only resembles one, gives the best match without a note; ${st.cmd('tg locate')} lists them all. With ${st.flag('--json')}, ${st.prop('outgoingLinks')} and ${st.prop('incomingLinks')} give the ${st.prop('id')}, ${st.prop('file')} and ${st.prop('line')} of each link's other end; ${st.prop('outgoing')} and ${st.prop('referencedBy')} hold the same links as formatted text.`,
   seeAlso: [{ type: 'command', target: ['locate'] }, { type: 'command', target: ['refs'] }],
   group: 'Search and read',
   args: [{ name: 'query', kind: 'string', required: true, variadic: true, complete: 'section', description: QUERY_DESCRIPTION }],
