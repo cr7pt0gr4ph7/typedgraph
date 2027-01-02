@@ -18,6 +18,8 @@ const USAGE = `Usage: node prs.mjs <command>
   create --all [--write]   open the pull requests of all entries that are not submitted
   update <name> [--write]  set title and description of the open pull request
   update --all [--write]   set title and description of all open pull requests that differ from their entry
+  sync <name> [--write]    create the pull request, or update it when it is open
+  sync --all [--write]     create --all, then update --all
   prune [--write]          remove the entries of merged pull requests
 
 Without --write a command only shows what it would do.`;
@@ -165,6 +167,7 @@ function inOrder(all) {
   return [...done];
 }
 
+/** Returns the entries that were missing upstream. */
 function createAll(write) {
   if (write) prepare();
   const missing = [];
@@ -173,7 +176,7 @@ function createAll(write) {
     if (!p) missing.push(e);
     else if (p.state === 'CLOSED') console.log(`Skipped ${e.name}, closed without merging: ${p.url}`);
   }
-  if (!missing.length) return console.log('No entries to submit.');
+  if (!missing.length) console.log('No entries to submit.');
   for (const e of missing) {
     if (!write) {
       console.log(`${tip(e.head) ? 'Would open' : 'Cannot open'} ${e.name}: ${e.title}${tip(e.head) ? '' : `  (${e.head} is not in ${fork})`}${e.based_on ? `  (based on ${e.based_on})` : ''}`);
@@ -188,7 +191,8 @@ function createAll(write) {
       process.exitCode = 1;
     }
   }
-  if (!write) console.log('\nRead a description with "create <name>". Run again with --write to open them.');
+  if (missing.length && !write) console.log('\nRead a description with "create <name>". Run again with --write to open them.');
+  return missing;
 }
 
 // ---- update ------------------------------------------------------------------------
@@ -204,14 +208,19 @@ function updateOne(entry, p, write) {
   return true;
 }
 
-function updateAll(write) {
+/** `opening`: entries whose pull request does not exist yet, but will when this runs with `write`. */
+function updateAll(write, opening = []) {
   let changed = 0;
   let failed = 0;
   for (const e of entries()) {
     // One that fails does not keep the others from being updated.
     try {
       const p = find(e);
-      if (p?.state === 'OPEN' && updateOne(e, p, write)) changed++;
+      if (p?.state !== 'OPEN') continue;
+      if (!write && opening.some((o) => o.head === e.based_on)) {
+        console.log(`Would update ${p.url} once ${e.based_on}, which it is based on, has a pull request\n`);
+        changed++;
+      } else if (updateOne(e, p, write)) changed++;
     } catch (error) {
       if (!(error instanceof Failure)) throw error;
       console.error(`${write ? 'Not updated' : 'Cannot update'}: ${e.name}: ${error.message}`);
@@ -278,6 +287,17 @@ const commands = {
     else if (!write) console.log('Run again with --write to replace what is upstream.');
   },
 
+  sync(entry, write) {
+    if (!entry) {
+      const missing = createAll(write);
+      console.log();
+      return updateAll(write, missing.filter((e) => tip(e.head)));
+    }
+    if (write) { prepare(); entry = parse(entry.name); }
+    // create refuses a closed or merged one.
+    commands[find(entry)?.state === 'OPEN' ? 'update' : 'create'](entry, write);
+  },
+
   prune(_, write) {
     if (write) prepare();
     const merged = entries().map((e) => ({ e, p: find(e) })).filter(({ p }) => p?.state === 'MERGED');
@@ -294,9 +314,10 @@ const commands = {
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
-const all = ['create', 'update'].includes(args[0]) && args.includes('--all');
+const NAMED = ['create', 'update', 'sync'];
+const all = NAMED.includes(args[0]) && args.includes('--all');
 const [command, name, ...rest] = args.filter((a) => a !== '--write' && !(all && a === '--all'));
-const named = ['create', 'update'].includes(command) && !all;
+const named = NAMED.includes(command) && !all;
 try {
   if (!Object.hasOwn(commands, command ?? '') || rest.length || named !== Boolean(name) || name?.startsWith('-')) fail(USAGE);
   const entry = named ? entries().find((e) => e.name === name) ?? fail(`no entry prs/${name}.md`) : undefined;

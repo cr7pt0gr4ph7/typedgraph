@@ -189,6 +189,41 @@ test('create --all opens what is missing, bases first, and goes on after a failu
   assert.equal(q.upstream().length, 4);
 });
 
+test('sync creates a missing pull request and updates an open one', () => {
+  const q = setup({ one: entry('a'), two: entry('b'), done: entry('c') }, [{ number: 1, state: 'OPEN', headRefName: 'b', body: 'Old text.' }, { number: 2, state: 'CLOSED', headRefName: 'c' }], ['a', 'b', 'c']);
+  const before = q.upstream();
+  assert.match(q.run('sync', 'one').out, /^Would open in/);
+  assert.match(q.run('sync', 'two').out, /\n-Old text\.\n\+Text of b\.\n/);
+  assert.deepEqual(q.upstream(), before);
+  assert.match(q.run('sync', 'one', '--write').out, /^Opened \S+\/102\n/);
+  assert.match(q.run('sync', 'two', '--write').out, /^Updated \S+\/1\n/);
+  assert.match(q.run('sync', 'one', '--write').out, /up to date/);
+  const closed = q.run('sync', 'done', '--write');
+  assert.equal(closed.code, 1);
+  assert.match(closed.out, /done is closed already/);
+  assert.equal(q.upstream().length, 3);
+  assert.match(q.run('sync').out, /^Usage/);
+});
+
+test('sync --all creates what is missing, then updates what differs', () => {
+  const files = { 1: entry('a', 'based_on: b\n'), 2: entry('b'), 3: entry('c'), 4: entry('nowhere') };
+  const q = setup(files, [{ number: 1, state: 'OPEN', headRefName: 'a', body: 'Old text.' }, { number: 2, state: 'OPEN', headRefName: 'c', body: 'Old text.' }]);
+  const before = q.upstream();
+  const dry = q.run('sync', '--all');
+  assert.equal(dry.code, 0, dry.out);
+  assert.match(dry.out, /Would open 2[\s\S]*Would update \S+\/1 once b, [\s\S]*-Old text\.\n\+Text of c\./);
+  assert.deepEqual(q.upstream(), before);
+  const r = q.run('sync', '--all', '--write');
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Opened \S+\/102\n[\s\S]*Updated \S+\/1\nUpdated \S+\/2\n/);
+  assert.match(r.out, /Not opened: nowhere is not in/);
+  assert.match(q.upstream()[0].body, /^_Based on #102\._\n---\n\nText of a/);
+  assert.equal(q.upstream().length, 3);
+  const q2 = setup({ 1: entry('a') }, []);
+  q2.run('sync', '--all', '--write');
+  assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\nAll open pull requests are up to date\.\n$/);
+});
+
 test('check reports broken entries', () => {
   for (const [text, message] of [
     ['no settings', /no settings/], [entry('a', 'bse: main\n'), /unknown setting/], ['---\ntitle: x\n---\nText\n', /head is missing/],
