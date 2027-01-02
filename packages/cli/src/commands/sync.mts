@@ -14,6 +14,7 @@ import { listNotes, parseYaml, readNote } from '@typedgraph/node-vault';
 import { command, EDIT_GROUP, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, flags, register, type Ctx, type ParsedFlags, toJson, jsonFlag } from '../cli.mjs';
 import { FRONTMATTER_EDGES_FLAG, reportConfigError, resolveFrontmatterEdges, resolveInverseOptions, resolveSchemaFolder, SCHEMA_FOLDER_FLAG, VAULT_FLAG } from '../config.mjs';
 import { targetFolder } from '../root.mjs';
+import { missingOntology } from '../schema-folder.mjs';
 import { st } from '../cli/styling.mjs';
 
 /**
@@ -22,6 +23,7 @@ import { st } from '../cli/styling.mjs';
  * left over from deleted edges. A dry run by default; exit 1 when a dry run finds something to do.
  */
 // @tg: implements:: [[openspec:schema-notes#Maintain inverse edges]] {reviewed: "fp:4873b81c7367"}
+// @tg: implements:: [[openspec:tg-cli#Schema folder required]]
 // @lat: [[cli#Inverse edges]]
 async function runSync(ctx: Ctx, flags: ParsedFlags<typeof SYNC_FLAGS>): Promise<number> {
   const vault = targetFolder(ctx, flags.get('vault'));
@@ -35,6 +37,12 @@ async function runSync(ctx: Ctx, flags: ParsedFlags<typeof SYNC_FLAGS>): Promise
     return EXIT_ERROR;
   }
   reportConfigError(vault, ctx.err);
+  // Without schema notes no edge type has an inverse, so "every edge is written" would say nothing.
+  const missing = missingOntology(vault, schema.folder);
+  if (missing) {
+    ctx.err(`${missing}\n`);
+    return EXIT_ERROR;
+  }
   const { placement, heading, propertyWinner, deletionWinner } = resolveInverseOptions(vault, {
     placement: flags.get('placement'),
     heading: flags.get('heading'),
@@ -105,7 +113,7 @@ export const sync = command({
   exitCodes: {
     [EXIT_OK]: st`nothing to change, or ${st.flag('--write')} applied the changes; skipped edges are only listed`,
     [EXIT_FINDINGS]: st`a dry run found changes; run with ${st.flag('--write')} to apply them`,
-    [EXIT_ERROR]: 'usage error or the vault is not a directory',
+    [EXIT_ERROR]: 'usage error, the vault is not a directory or it has no schema notes',
   },
   run(ctx, _args, flags): Promise<number> | number {
     return runSync(ctx, flags);
