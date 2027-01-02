@@ -6,9 +6,10 @@ import { Readable } from 'node:stream';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { expect, it, vi } from 'vitest';
-import { run, type Io } from '../src/cli.mjs';
+import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
 import { createTgMcpServer } from '../src/commands/mcp-server.mjs';
+import { tg } from './support/tg.js';
 
 function project(): string {
   const dir = mkdtempSync(join(tmpdir(), 'tg-agent-'));
@@ -18,14 +19,6 @@ function project(): string {
   return dir;
 }
 
-async function tg(cwd: string, args: string[], stdin = '') {
-  let out = '';
-  let err = '';
-  const io: Io = { cwd, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false, stdin: () => stdin };
-  const code = await run(args, io);
-  return { code, out, err };
-}
-
 const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
 
 // @tg: verifies:: [[tests/tg-agent#Safe init#Dry run]] {since: "2026-10-04", level: unit}
@@ -33,7 +26,7 @@ const read = (dir: string, p: string) => readFileSync(join(dir, p), 'utf8');
 // @tg: verifies:: [[openspec:tg-agent-integration#Safe init#Dry run]]
 it('prints a diff and changes nothing with --dry-run', async () => {
   const dir = project();
-  const r = await tg(dir, ['init', '--dry-run']);
+  const r = await tg({ cwd: dir, args: ['init', '--dry-run'] });
   expect(r.code).toBe(0);
   expect(r.out).toContain('+++ b/CLAUDE.md');
   expect(r.out).toContain('+++ b/.claude/settings.json');
@@ -47,13 +40,13 @@ it('prints a diff and changes nothing with --dry-run', async () => {
 // @tg: verifies:: [[openspec:tg-agent-integration#Safe init#Writes by default]]
 it('writes and lists the files by default, and accepts --write as a no-op', async () => {
   const dir = project();
-  const r = await tg(dir, ['init']);
+  const r = await tg({ cwd: dir, args: ['init'] });
   expect(r.code).toBe(0);
   expect(r.out).toContain('+ created CLAUDE.md');
   expect(r.out).toContain('Wrote ');
   expect(r.out).not.toContain('+++ b/');
   expect(existsSync(join(dir, 'CLAUDE.md'))).toBe(true);
-  const again = await tg(project(), ['init', '--write']);
+  const again = await tg({ cwd: project(), args: ['init', '--write'] });
   expect(again.out).toContain('Wrote ');
 });
 
@@ -62,9 +55,9 @@ it('writes and lists the files by default, and accepts --write as a no-op', asyn
 // @tg: verifies:: [[openspec:tg-agent-integration#Safe init#Idempotent write]]
 it('writes once and then has nothing left to change', async () => {
   const dir = project();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   const first = read(dir, 'CLAUDE.md');
-  const again = await tg(dir, ['init', '--write']);
+  const again = await tg({ cwd: dir, args: ['init', '--write'] });
   expect(again.out).toContain('already set up');
   expect(read(dir, 'CLAUDE.md')).toBe(first);
   const settings = JSON.parse(read(dir, '.claude/settings.json')) as { hooks: Record<string, unknown[]> };
@@ -77,7 +70,7 @@ it('writes once and then has nothing left to change', async () => {
 it('reports an existing lat block and leaves it alone without --migrate', async () => {
   const dir = project();
   writeFileSync(join(dir, 'CLAUDE.md'), '# Mine\n\nKeep me.\n\n%% lat:begin %%\nRun `lat search`.\n%% lat:end %%\n');
-  const r = await tg(dir, ['init', '--write']);
+  const r = await tg({ cwd: dir, args: ['init', '--write'] });
   expect(r.out).toContain('--migrate');
   expect(read(dir, 'CLAUDE.md')).toContain('%% lat:begin %%');
 });
@@ -85,7 +78,7 @@ it('reports an existing lat block and leaves it alone without --migrate', async 
 it('removes a lat block left next to an existing tg block with --migrate', async () => {
   const dir = project();
   writeFileSync(join(dir, 'CLAUDE.md'), '# Mine\n\n%% lat:begin %%\nRun `lat search`.\n%% lat:end %%\n\nMiddle.\n\n%% tg:begin %%\nold\n%% tg:end %%\n');
-  await tg(dir, ['init', '--migrate']);
+  await tg({ cwd: dir, args: ['init', '--migrate'] });
   const md = read(dir, 'CLAUDE.md');
   expect(md).not.toContain('lat:begin');
   expect(md.match(/%% tg:begin %%/g)).toHaveLength(1);
@@ -103,7 +96,7 @@ it('replaces the lat block, hooks and MCP entry with --write --migrate', async (
   mkdirSync(join(dir, '.claude'));
   writeFileSync(join(dir, '.claude/settings.json'), JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'lat hook claude Stop' }] }] } }));
   writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { lat: { command: 'lat', args: ['mcp'] }, other: { command: 'o' } } }));
-  await tg(dir, ['init', '--write', '--migrate']);
+  await tg({ cwd: dir, args: ['init', '--write', '--migrate'] });
   const md = read(dir, 'CLAUDE.md');
   expect(md).not.toContain('lat:begin');
   expect(md).toContain('%% tg:begin %%');
@@ -135,25 +128,25 @@ it('leaves settings files that are not a JSON object alone and prints a note', a
     for (const [rel, text] of Object.entries(files)) expect(read(dir, rel)).toBe(text);
     for (const rel of paths) expect(out).toContain(`Note: ${rel} is not a JSON object`);
   };
-  const first = await tg(dir, ['init', '--only', 'hooks']);
+  const first = await tg({ cwd: dir, args: ['init', '--only', 'hooks'] });
   expect(first.code).toBe(0);
   expect(first.out).toContain('No files to change.');
   kept(first.out, '.claude/settings.json', '.mcp.json');
   for (const off of [[], ['--off']]) {
-    const r = await tg(dir, ['sessions', 'enable', ...off]);
+    const r = await tg({ cwd: dir, args: ['sessions', 'enable', ...off] });
     expect(r.code).toBe(0);
     expect((JSON.parse(read(dir, '.tg/config.json')) as { sessions: { enabled: boolean } }).sessions.enabled).toBe(!off.length);
     kept(r.out, '.claude/settings.json', '.codex/hooks.json');
   }
-  await tg(dir, ['sessions', 'enable']);
-  kept((await tg(dir, ['init', '--agent', 'claude,codex'])).out, '.claude/settings.json', '.mcp.json', '.codex/hooks.json');
-  kept((await tg(dir, ['migrate', '--force'])).out, '.claude/settings.json', '.mcp.json');
+  await tg({ cwd: dir, args: ['sessions', 'enable'] });
+  kept((await tg({ cwd: dir, args: ['init', '--agent', 'claude,codex'] })).out, '.claude/settings.json', '.mcp.json', '.codex/hooks.json');
+  kept((await tg({ cwd: dir, args: ['migrate', '--force'] })).out, '.claude/settings.json', '.mcp.json');
   writeFileSync(join(dir, '.claude/settings.json'), (files['.claude/settings.json'] = '{"hooks": "tg hook claude",}'));
-  kept((await tg(dir, ['upgrade', '--yes'])).out, '.claude/settings.json', '.mcp.json');
+  kept((await tg({ cwd: dir, args: ['upgrade', '--yes'] })).out, '.claude/settings.json', '.mcp.json');
 
   const blank = project();
   writeFileSync(join(blank, '.mcp.json'), '\n');
-  expect((await tg(blank, ['init', '--only', 'hooks'])).code).toBe(0);
+  expect((await tg({ cwd: blank, args: ['init', '--only', 'hooks'] })).code).toBe(0);
   expect(JSON.parse(read(blank, '.mcp.json'))).toHaveProperty('mcpServers.tg');
 });
 
@@ -161,11 +154,11 @@ it('leaves settings files that are not a JSON object alone and prints a note', a
 // @lat: [[tests/tg-agent#Instruction generation#Generate]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Instruction generation#Generate]]
 it('generates instructions that tell the agent to search first and check last', async () => {
-  const r = await tg(mkdtempSync(join(tmpdir(), 'tg-gen-')), ['gen', 'claude.md']);
+  const r = await tg({ cwd: mkdtempSync(join(tmpdir(), 'tg-gen-')), args: ['gen', 'claude.md'] });
   expect(r.code).toBe(0);
   expect(r.out).toContain('tg search');
   expect(r.out).toContain('tg check');
-  expect((await tg(process.cwd(), ['gen', 'nope'])).code).toBe(2);
+  expect((await tg({ cwd: process.cwd(), args: ['gen', 'nope'] })).code).toBe(2);
 });
 
 // @tg: verifies:: [[tests/tg-agent#Agent hooks#Prompt hook]] {since: "2026-10-04", level: unit}
@@ -173,7 +166,7 @@ it('generates instructions that tell the agent to search first and check last', 
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Prompt hook]]
 it('the prompt hook reminds, expands refs and adds search hits', async () => {
   const dir = project();
-  const r = await tg(dir, ['hook', 'claude', 'UserPromptSubmit'], JSON.stringify({ prompt: 'fix [[auth#Login]] and the token expiry' }));
+  const r = await tg({ cwd: dir, args: ['hook', 'claude', 'UserPromptSubmit'], stdin: JSON.stringify({ prompt: 'fix [[auth#Login]] and the token expiry' }) });
   expect(r.code).toBe(0);
   const ctx = (JSON.parse(r.out) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } }).hookSpecificOutput;
   expect(ctx.hookEventName).toBe('UserPromptSubmit');
@@ -205,10 +198,10 @@ it('the prompt hook searches lexically with a provider configured, makes no requ
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Internal failure]]
 it('a hook outside any project exits 0 without blocking', async () => {
   const empty = mkdtempSync(join(tmpdir(), 'tg-nohook-'));
-  const stop = await tg(empty, ['hook', 'claude', 'Stop'], '{}');
+  const stop = await tg({ cwd: empty, args: ['hook', 'claude', 'Stop'], stdin: '{}' });
   expect(stop.code).toBe(0);
   expect(stop.out).toBe('');
-  const bad = await tg(empty, ['hook', 'claude', 'UserPromptSubmit'], 'not json');
+  const bad = await tg({ cwd: empty, args: ['hook', 'claude', 'UserPromptSubmit'], stdin: 'not json' });
   expect(bad.code).toBe(0);
   expect(bad.out).toContain('run `tg search`');
 });
@@ -220,13 +213,13 @@ it('a hook works on the project --dir names', async () => {
   const empty = mkdtempSync(join(tmpdir(), 'tg-nohook-'));
   const broken = project();
   writeFileSync(join(broken, 'lat.md', 'auth.md'), '# Auth\n\nSee [[nowhere]].\n');
-  const asked = JSON.parse((await tg(empty, ['hook', 'claude', 'Stop', '--dir', broken], '{}')).out) as { decision: string; reason: string };
+  const asked = JSON.parse((await tg({ cwd: empty, args: ['hook', 'claude', 'Stop', '--dir', broken], stdin: '{}' })).out) as { decision: string; reason: string };
   expect(asked.decision).toBe('block');
   expect(asked.reason).toContain('tg check');
   // --dir also wins over the project of the working folder.
-  expect((await tg(broken, ['hook', 'claude', 'Stop', '--dir', project()], '{}')).out).toBe('');
+  expect((await tg({ cwd: broken, args: ['hook', 'claude', 'Stop', '--dir', project()], stdin: '{}' })).out).toBe('');
 
-  const noProject = await tg(broken, ['hook', 'claude', 'Stop', '--dir', empty], '{}');
+  const noProject = await tg({ cwd: broken, args: ['hook', 'claude', 'Stop', '--dir', empty], stdin: '{}' });
   expect(noProject).toMatchObject({ code: 0, out: '' });
   expect(noProject.err).toContain(`${empty} has no lat.md/`);
 
@@ -234,7 +227,7 @@ it('a hook works on the project --dir names', async () => {
   mkdirSync(join(broken, '.tg'));
   writeFileSync(join(broken, '.tg', 'config.json'), JSON.stringify({ roles: { reviewer: { purpose: 'Reviews' } } }));
   const call = JSON.stringify({ tool_name: 'Read', tool_input: { file_path: join(broken, 'lat.md/auth.md') }, cwd: empty });
-  const guarded = (dir: string) => tg(empty, ['hook', 'claude', 'PreToolUse', '--role', 'reviewer', '--dir', dir], call);
+  const guarded = (dir: string) => tg({ cwd: empty, args: ['hook', 'claude', 'PreToolUse', '--role', 'reviewer', '--dir', dir], stdin: call });
   expect((await guarded(broken)).err).toContain('tg_section');
   expect(await guarded(empty)).toMatchObject({ code: 2, err: expect.stringContaining('has no lat.md/') as string });
 });
@@ -244,7 +237,7 @@ it('a hook works on the project --dir names', async () => {
 it('the prompt hook expands a prompt that starts with a dash', async () => {
   const dir = project();
   for (const prompt of ['- fix [[auth#Login]]', '--watch is broken, see [[auth#Login]]', '--help with [[auth#Login]]']) {
-    const r = await tg(dir, ['hook', 'claude', 'UserPromptSubmit'], JSON.stringify({ prompt }));
+    const r = await tg({ cwd: dir, args: ['hook', 'claude', 'UserPromptSubmit'], stdin: JSON.stringify({ prompt }) });
     expect(r.out, prompt).toContain('Expanded user prompt');
     expect(r.out, prompt).toContain(prompt.slice(0, 7));
     expect(r.out, prompt).not.toContain('could not be resolved');
@@ -256,9 +249,9 @@ it('the prompt hook expands a prompt that starts with a dash', async () => {
 it('a hook given an argument it does not declare still runs and exits 0', async () => {
   const dir = project();
   for (const args of [['claude', 'Stop', 'x'], ['claude', 'PreToolUse', 'x'], ['cursor', 'stop', 'x'], ['codex', 'SessionEnd', 'x'], ['claude', 'NoSuchEvent', 'x']]) {
-    expect((await tg(dir, ['hook', ...args], '{}')).code, args.join(' ')).toBe(0);
+    expect((await tg({ cwd: dir, args: ['hook', ...args], stdin: '{}' })).code, args.join(' ')).toBe(0);
   }
-  const prompt = await tg(dir, ['hook', 'claude', 'UserPromptSubmit', 'x'], JSON.stringify({ prompt: 'fix [[auth#Login]]' }));
+  const prompt = await tg({ cwd: dir, args: ['hook', 'claude', 'UserPromptSubmit', 'x'], stdin: JSON.stringify({ prompt: 'fix [[auth#Login]]' }) });
   expect(prompt).toMatchObject({ code: 0, out: expect.stringContaining('Expanded user prompt') });
 });
 
@@ -277,11 +270,11 @@ it('the stop hook counts only the project folder of a monorepo, docs as docs', a
   git('add', '-A');
   git('-c', 'user.email=test@example.com', '-c', 'user.name=Test', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'base');
   writeFileSync(join(top, 'other/a.ts'), lines(50));
-  expect((await tg(dir, ['hook', 'claude', 'Stop'], '{}')).out).toBe('');
+  expect((await tg({ cwd: dir, args: ['hook', 'claude', 'Stop'], stdin: '{}' })).out).toBe('');
   writeFileSync(join(dir, 'src/auth.ts'), lines(6));
-  expect((await tg(dir, ['hook', 'claude', 'Stop'], '{}')).out).toContain('has changes (6 lines)');
+  expect((await tg({ cwd: dir, args: ['hook', 'claude', 'Stop'], stdin: '{}' })).out).toContain('has changes (6 lines)');
   writeFileSync(join(dir, 'lat.md', 'lat.md'), '# Lat\n\nIndex.\n\nMore about sign-in.\n');
-  expect((await tg(dir, ['hook', 'claude', 'Stop'], '{}')).out).toBe('');
+  expect((await tg({ cwd: dir, args: ['hook', 'claude', 'Stop'], stdin: '{}' })).out).toBe('');
 });
 
 // @tg: verifies:: [[tests/tg-agent#Agent hooks#Cursor init]] {since: "2026-10-08", level: unit}
@@ -289,7 +282,7 @@ it('the stop hook counts only the project folder of a monorepo, docs as docs', a
 // @tg: verifies:: [[openspec:tg-agent-integration#Agent hooks#Cursor init]]
 it('writes Cursor rules and skills and no Cursor hook configuration', async () => {
   const dir = project();
-  const r = await tg(dir, ['init', '--agent', 'cursor', '--write', '--json']);
+  const r = await tg({ cwd: dir, args: ['init', '--agent', 'cursor', '--write', '--json'] });
   expect(r.code).toBe(0);
   const paths = (JSON.parse(r.out) as { changes: { path: string }[] }).changes.map((c) => c.path);
   expect(paths).toContain('.cursor/rules/tg.mdc');
@@ -376,7 +369,7 @@ it('ends tg mcp with exit code 0 when its input ends without a close, as a file 
   const input = new Readable({ autoDestroy: false, read() { this.push(null); } });
   Object.defineProperty(process, 'stdin', { ...stdin, get: () => input });
   try {
-    expect((await tg(project(), ['mcp'])).code).toBe(0);
+    expect((await tg({ cwd: project(), args: ['mcp'] })).code).toBe(0);
   } finally {
     Object.defineProperty(process, 'stdin', stdin);
   }
@@ -387,7 +380,7 @@ it('ends tg mcp with exit code 0 when its input ends without a close, as a file 
 // @tg: verifies:: [[openspec:tg-agent-integration#Bundled skills#Skills installed]]
 it('installs all eight skills for Claude Code', async () => {
   const dir = project();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   for (const name of ['tg-docs', 'tg-graph', 'tg-trace', 'tg-impact', 'tg-audit', 'tg-migrate', 'tg-team', 'tg-harvest']) expect(read(dir, `.claude/skills/${name}/SKILL.md`)).toContain(`name: ${name}`);
 });
 
@@ -395,11 +388,11 @@ it('installs all eight skills for Claude Code', async () => {
 // @lat: [[tests/tg-agent#Team ontology#Team ontology printed]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Team ontology template#Team ontology printed]]
 it('prints the team ontology on request and never writes it on init', async () => {
-  const r = await tg(project(), ['gen', 'team-types.md']);
+  const r = await tg({ cwd: project(), args: ['gen', 'team-types.md'] });
   expect(r.code).toBe(0);
   for (const type of ['Member:', 'Team:', 'TeamAgent:', 'decided_by:', 'knows_about:', 'acts_for:']) expect(r.out).toContain(type);
   const dir = project();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   expect(existsSync(join(dir, 'Types/team-types.md'))).toBe(false);
 });
 
@@ -408,17 +401,17 @@ it('prints the team ontology on request and never writes it on init', async () =
 // @tg: verifies:: [[openspec:tg-agent-integration#Team ontology template#Only people decide]]
 it('lets only a person be the one who decided', async () => {
   const dir = project();
-  await tg(dir, ['init', '--write']);
-  writeFileSync(join(dir, 'Types/team-types.md'), (await tg(dir, ['gen', 'team-types.md'])).out);
+  await tg({ cwd: dir, args: ['init', '--write'] });
+  writeFileSync(join(dir, 'Types/team-types.md'), (await tg({ cwd: dir, args: ['gen', 'team-types.md'] })).out);
   writeFileSync(join(dir, 'lat.md/people.md'), '---\ntype: Member\n---\n# People\n\nThe team.\n\n## Alice\n\n@alice, tech lead.\n');
   writeFileSync(join(dir, 'lat.md/agents.md'), '---\ntype: TeamAgent\n---\n# Agents\n\nThe agents.\n\n## Bot\n\nA coding agent.\n\n- acts_for:: [[people#Alice]] {autonomy: ask-first}\n');
   const decision = (who: string) => `---\ntype: Decision\n---\n# Decisions\n\nChoices.\n\n## Retry three times\n\nRetry a failed charge three times.\n\n- decided_by:: [[${who}]] {role: driver}\n- proposed_by:: [[agents#Bot]]\n`;
   writeFileSync(join(dir, 'lat.md/decisions.md'), decision('agents#Bot'));
-  const bad = await tg(dir, ['ontology', 'check']);
+  const bad = await tg({ cwd: dir, args: ['ontology', 'check'] });
   expect(bad.code).toBe(1);
   expect(bad.out).toContain("'decided_by' ends at Member, not TeamAgent");
   writeFileSync(join(dir, 'lat.md/decisions.md'), decision('people#Alice'));
-  expect((await tg(dir, ['ontology', 'check'])).code).toBe(0);
+  expect((await tg({ cwd: dir, args: ['ontology', 'check'] })).code).toBe(0);
 });
 
 const OPENSPEC_SKILL = '---\nname: openspec-apply-change\n---\n\nImplement tasks from an OpenSpec change.\n';
@@ -440,7 +433,7 @@ function withOpenspec(): string {
 // @tg: verifies:: [[openspec:tg-agent-integration#OpenSpec skill patching#Skills patched]]
 it('appends a tg block to OpenSpec apply skill and command and keeps their text', async () => {
   const dir = withOpenspec();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   for (const [rel, original] of [['.claude/skills/openspec-apply-change/SKILL.md', OPENSPEC_SKILL], ['.claude/commands/opsx/apply.md', OPENSPEC_CMD]] as const) {
     const text = read(dir, rel);
     expect(text.startsWith(original)).toBe(true);
@@ -454,8 +447,8 @@ it('appends a tg block to OpenSpec apply skill and command and keeps their text'
 // @tg: verifies:: [[openspec:tg-agent-integration#OpenSpec skill patching#Re-run is stable]]
 it('keeps exactly one block and reports nothing to change on a second run', async () => {
   const dir = withOpenspec();
-  await tg(dir, ['init', '--write']);
-  const again = await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
+  const again = await tg({ cwd: dir, args: ['init', '--write'] });
   expect(again.out).toContain('already set up');
   expect(read(dir, '.claude/skills/openspec-apply-change/SKILL.md').split('<!-- tg:begin -->')).toHaveLength(2);
 });
@@ -465,9 +458,9 @@ it('keeps exactly one block and reports nothing to change on a second run', asyn
 // @tg: verifies:: [[openspec:tg-agent-integration#OpenSpec skill patching#Regenerated skill]]
 it('appends the block again after OpenSpec regenerates a skill', async () => {
   const dir = withOpenspec();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   writeFileSync(join(dir, '.claude/skills/openspec-apply-change/SKILL.md'), `${OPENSPEC_SKILL}\nNew upstream step.\n`);
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   const text = read(dir, '.claude/skills/openspec-apply-change/SKILL.md');
   expect(text).toContain('New upstream step.');
   expect(text.split('<!-- tg:begin -->')).toHaveLength(2);
@@ -478,7 +471,7 @@ it('appends the block again after OpenSpec regenerates a skill', async () => {
 // @tg: verifies:: [[openspec:tg-agent-integration#OpenSpec skill patching#Opt out]]
 it('leaves OpenSpec files alone with --no-openspec', async () => {
   const dir = withOpenspec();
-  await tg(dir, ['init', '--write', '--no-openspec']);
+  await tg({ cwd: dir, args: ['init', '--write', '--no-openspec'] });
   expect(read(dir, '.claude/skills/openspec-apply-change/SKILL.md')).toBe(OPENSPEC_SKILL);
   expect(read(dir, '.claude/commands/opsx/apply.md')).toBe(OPENSPEC_CMD);
 });
@@ -489,7 +482,7 @@ it('leaves OpenSpec files alone with --no-openspec', async () => {
 it('writes only skills and OpenSpec patches with --skills-only', async () => {
   const dir = withOpenspec();
   writeFileSync(join(dir, 'CLAUDE.md'), '%% lat:begin %%\nlat block\n%% lat:end %%\n');
-  const r = await tg(dir, ['init', '--skills-only', '--write', '--json']);
+  const r = await tg({ cwd: dir, args: ['init', '--skills-only', '--write', '--json'] });
   const paths = (JSON.parse(r.out) as { changes: { path: string }[] }).changes.map((c) => c.path);
   expect(paths.length).toBe(10);
   expect(paths.every((p) => p.startsWith('.claude/skills/') || p.startsWith('.claude/commands/'))).toBe(true);
@@ -502,10 +495,10 @@ it('writes only skills and OpenSpec patches with --skills-only', async () => {
 // @lat: [[tests/tg-agent#OpenSpec skill patching#Patch text printed]]
 // @tg: verifies:: [[openspec:tg-agent-integration#Skill text available#Print a patch]]
 it('prints skills and patch blocks with tg gen', async () => {
-  const r = await tg(project(), ['gen', 'openspec-apply.md']);
+  const r = await tg({ cwd: project(), args: ['gen', 'openspec-apply.md'] });
   expect(r.code).toBe(0);
   expect(r.out).toContain('## Traceability with tg');
-  expect((await tg(project(), ['gen', 'impact-skill.md'])).out).toContain('name: tg-impact');
+  expect((await tg({ cwd: project(), args: ['gen', 'impact-skill.md'] })).out).toContain('name: tg-impact');
 });
 
 // @tg: verifies:: [[tests/tg-agent#Code ontology#Ontology installed]] {since: "2026-10-06", level: unit}
@@ -513,17 +506,17 @@ it('prints skills and patch blocks with tg gen', async () => {
 // @tg: verifies:: [[openspec:tg-agent-integration#Code ontology install#Types and templates]]
 it('installs the ontology note, schema in Types/ and templates, and the project still checks clean', async () => {
   const dir = project();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   expect(read(dir, 'lat.md/code-ontology.md')).toContain('# Code Ontology');
   expect(read(dir, 'Types/code-types.md')).toContain('edgeTypes:');
   expect(read(dir, 'Types/code-types.md')).toContain('template: "[[Templates/Decision]]"');
   for (const t of ['Decision', 'Requirement', 'Scenario', 'Constraint', 'Concept', 'Change']) expect(read(dir, `Templates/${t}.md`)).toContain('# {{title}}');
   expect(existsSync(join(dir, 'ontology'))).toBe(false);
   expect(read(dir, 'lat.md/lat.md')).toContain('[[code-ontology]]');
-  const checked = await tg(dir, ['check']);
+  const checked = await tg({ cwd: dir, args: ['check'] });
   expect(checked.err + checked.out).not.toContain('broken');
   expect(checked.code).toBe(0);
-  const exported = await tg(dir, ['ontology', 'export', 'shapes.ttl', '--json']);
+  const exported = await tg({ cwd: dir, args: ['ontology', 'export', 'shapes.ttl', '--json'] });
   const report = JSON.parse(exported.out) as { types: number; edgeTypes: number; diagnostics: unknown[] };
   // Ten edge types of the code ontology and three of the shared core it uses.
   expect(report).toMatchObject({ types: 6, edgeTypes: 13, diagnostics: [] });
@@ -534,9 +527,9 @@ it('installs the ontology note, schema in Types/ and templates, and the project 
 // @tg: verifies:: [[openspec:tg-agent-integration#Code ontology install#Existing ontology kept]]
 it('does not overwrite an edited ontology note on a later init', async () => {
   const dir = project();
-  await tg(dir, ['init', '--write']);
+  await tg({ cwd: dir, args: ['init', '--write'] });
   writeFileSync(join(dir, 'lat.md/code-ontology.md'), '# Ours\n\nOur own words.\n');
-  const again = await tg(dir, ['init', '--write']);
+  const again = await tg({ cwd: dir, args: ['init', '--write'] });
   expect(again.out).toContain('already set up');
   expect(read(dir, 'lat.md/code-ontology.md')).toBe('# Ours\n\nOur own words.\n');
 });
@@ -546,7 +539,7 @@ it('does not overwrite an edited ontology note on a later init', async () => {
 // @tg: verifies:: [[openspec:tg-agent-integration#Code ontology install#Opt out]]
 it('leaves the ontology out with --no-ontology', async () => {
   const dir = project();
-  await tg(dir, ['init', '--write', '--no-ontology']);
+  await tg({ cwd: dir, args: ['init', '--write', '--no-ontology'] });
   expect(existsSync(join(dir, 'lat.md/code-ontology.md'))).toBe(false);
   expect(existsSync(join(dir, 'Types'))).toBe(false);
   expect(existsSync(join(dir, 'Templates'))).toBe(false);

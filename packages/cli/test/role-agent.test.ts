@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { run } from '../src/cli.mjs';
 import '../src/commands/index.mjs';
+import { tg } from './support/tg.js';
 
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -36,14 +36,7 @@ function project(files: Record<string, string> = {}, docs = 'lat.md'): string {
   return root;
 }
 
-async function tg(root: string, args: string[], stdin?: string): Promise<{ code: number; out: string; err: string }> {
-  let out = '';
-  let err = '';
-  const code = await run(args, { cwd: root, out: (t) => (out += t), err: (t) => (err += t), env: {}, interactive: false, ...(stdin === undefined ? {} : { stdin: () => stdin }) });
-  return { code, out, err };
-}
-
-const guard = (root: string, tool: string, input: object, extra: object = {}) => tg(root, ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'], JSON.stringify({ tool_name: tool, tool_input: input, cwd: root, ...extra }));
+const guard = (root: string, tool: string, input: object, extra: object = {}) => tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'], stdin: JSON.stringify({ tool_name: tool, tool_input: input, cwd: root, ...extra }) });
 const ALLOWED = { code: 0, out: '', err: '' };
 
 describe('read guard', () => {
@@ -93,15 +86,15 @@ describe('read guard', () => {
   it('blocks what it cannot judge, unlike the edit hook', async () => {
     const root = project();
     for (const input of ['not json', '', '{}', 'null', '{"tool_name":"Read"}', '{"tool_name":"Read","tool_input":{"file_path":3}}', '{"tool_name":"Glob","tool_input":{}}', '{"tool_name":"Read","tool_input":{"file_path":" src/auth.ts"}}']) {
-      const r = await tg(root, ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'], input);
+      const r = await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'], stdin: input });
       expect(r.code, input).toBe(2);
       expect(r.err, input).toContain('blocked');
     }
-    expect((await tg(root, ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'])).code).toBe(2);
+    expect((await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', 'reviewer'] })).code).toBe(2);
     const nowhere = mkdtempSync(join(tmpdir(), 'tg-nowhere-'));
     dirs.push(nowhere);
     expect((await guard(nowhere, 'Read', { file_path: 'a.ts' })).code).toBe(2);
-    expect(await tg(root, ['hook', 'claude', 'PreToolUse'], 'not json')).toEqual(ALLOWED);
+    expect(await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse'], stdin: 'not json' })).toEqual(ALLOWED);
   });
 
   // @lat: [[tests/tg-roles#Read guard#Git worktree]]
@@ -147,7 +140,7 @@ describe('read guard', () => {
     expect(above.err).not.toContain('private');
     for (const file of ['docs/guide.md', 'openspec/changes/add-login/design.md']) expect(await guard(root, 'Read', { file_path: file }), file).toEqual(ALLOWED);
     const asOpen = JSON.stringify({ tool_name: 'Read', tool_input: { file_path: 'docs/private/plan.md' }, cwd: root });
-    expect(await tg(root, ['hook', 'claude', 'PreToolUse', '--role', 'open'], asOpen)).toEqual(ALLOWED);
+    expect(await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', 'open'], stdin: asOpen })).toEqual(ALLOWED);
   });
 
   // @lat: [[tests/tg-roles#Read guard#Excluded folder in a worktree]]
@@ -172,7 +165,7 @@ describe('read guard', () => {
     const broken = project({ '.tg/config.json': JSON.stringify({ roles: { reviewer: { purpose: 'Review', exclud: {} } } }) });
     for (const [root, name, says] of [[project(), 'nobody', 'no role "nobody"'], [broken, 'reviewer', 'role "reviewer": unknown key "exclud"']] as const) {
       for (const [tool, tool_input] of [['Read', { file_path: 'src/auth.ts' }], ['Grep', { pattern: 'x', path: 'src' }], ['Glob', { pattern: '**/*.ts' }]] as const) {
-        const r = await tg(root, ['hook', 'claude', 'PreToolUse', '--role', name], JSON.stringify({ tool_name: tool, tool_input, cwd: root }));
+        const r = await tg({ cwd: root, args: ['hook', 'claude', 'PreToolUse', '--role', name], stdin: JSON.stringify({ tool_name: tool, tool_input, cwd: root }) });
         expect(r.code, `${name} ${tool}`).toBe(2);
         expect(r.err).toContain(says);
       }
@@ -207,7 +200,7 @@ describe('tg role agent', () => {
   // @tg: verifies:: [[openspec:tg-agent-integration#Role agent file#Print the file]] {level: integration}
   it('prints an agent with the read tools and the role server only, and writes nothing', async () => {
     const root = project();
-    const r = await tg(root, ['role', 'agent', 'reviewer']);
+    const r = await tg({ cwd: root, args: ['role', 'agent', 'reviewer'] });
     expect(r.code).toBe(0);
     const [, yaml, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(r.out)!;
     expect(parse(yaml!)).toEqual({
@@ -229,9 +222,9 @@ describe('tg role agent', () => {
   // @tg: verifies:: [[openspec:tg-agent-integration#Role agent file#Role the server refuses]] {level: integration}
   it('makes no file for a role the server would refuse', async () => {
     const root = project();
-    const served = await tg(root, ['mcp', '--role', 'quiet']);
-    for (const args of [['quiet'], ['quiet', '--write']]) expect(await tg(root, ['role', 'agent', ...args])).toEqual({ code: 2, out: '', err: served.err });
-    expect((await tg(root, ['role', 'agent', 'nobody'])).code).toBe(2);
+    const served = await tg({ cwd: root, args: ['mcp', '--role', 'quiet'] });
+    for (const args of [['quiet'], ['quiet', '--write']]) expect(await tg({ cwd: root, args: ['role', 'agent', ...args] })).toEqual({ code: 2, out: '', err: served.err });
+    expect((await tg({ cwd: root, args: ['role', 'agent', 'nobody'] })).code).toBe(2);
     expect(existsSync(join(root, '.claude'))).toBe(false);
   });
 
@@ -240,7 +233,7 @@ describe('tg role agent', () => {
   it('replaces the file it wrote, and never one changed by hand', async () => {
     const root = project();
     const path = join(root, '.claude/agents/tg-reviewer.md');
-    const write = () => tg(root, ['role', 'agent', 'reviewer', '--write']);
+    const write = () => tg({ cwd: root, args: ['role', 'agent', 'reviewer', '--write'] });
     expect((await write()).out).toContain('Wrote .claude/agents/tg-reviewer.md');
     const first = readFileSync(path, 'utf8');
     expect((await write()).code).toBe(0);
