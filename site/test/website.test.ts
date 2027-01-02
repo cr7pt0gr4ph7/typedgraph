@@ -25,6 +25,9 @@ const articles = readdirSync(ARTICLES)
     return { file, details: (parse(frontmatter) ?? {}) as { page?: string; pageTitle?: string; description?: string; date?: string; guide?: boolean; summary?: string; tags?: string[] }, heading: /^# (.+)$/m.exec(body)![1]! };
   });
 
+/** Pages that only lead to another one. */
+const REDIRECTS = ['docs/index.html', 'docs/cli/topics/finding-codes.html'];
+
 let pages: string[] = [];
 let sections: Section[] = [];
 
@@ -49,7 +52,7 @@ describe('website', () => {
   // @tg: verifies:: [[openspec:website#One frame for every page#Same frame on every page]]
   // @lat: [[tests/website#Same frame on every page]]
   it('has the same navigation and footer on every page, with its own entry marked', () => {
-    const framed = pages.filter((page) => !/^(?:spec|ns|trace)\/|^(?:docs\/index|404)\.html$/.test(page));
+    const framed = pages.filter((page) => !/^(?:spec|ns|trace)\/|^404\.html$/.test(page) && !REDIRECTS.includes(page));
     expect(framed.length).toBeGreaterThan(60);
     const links = (page: string, part: RegExp) => attributes(part.exec(readPage(page))![0], 'href', 'a').map((href) => target(page, href)?.file ?? href);
     const nav = /<nav class="nav">[^]*?<\/nav>/;
@@ -190,7 +193,7 @@ describe('website', () => {
     expect(unpublished.filter((article) => headings.includes(article.heading.replaceAll('`', '')))).toEqual([]);
   });
 
-  const topics = () => pages.filter((page) => page.startsWith('docs/') && page !== 'docs/index.html');
+  const topics = () => pages.filter((page) => page.startsWith('docs/') && !REDIRECTS.includes(page));
 
   // @tg: verifies:: [[openspec:website#Documentation split into pages#No section lost]]
   // @lat: [[tests/website#No section lost]]
@@ -264,7 +267,7 @@ describe('website', () => {
   // @tg: verifies:: [[openspec:website#Documentation navigation#Edit link]]
   // @lat: [[tests/website#Edit link]]
   it('links each topic page to its source on GitHub, above its neighbors', () => {
-    const topics = pages.filter((page) => page.startsWith('docs/') && page !== 'docs/index.html');
+    const topics = pages.filter((page) => page.startsWith('docs/') && !REDIRECTS.includes(page));
     expect(topics).toContain('docs/cli/check.html');
     for (const page of topics) {
       const { document } = openPage(page);
@@ -282,7 +285,7 @@ describe('website', () => {
   it('lists sub-pages beneath their page, unfolded while one of them is open', () => {
     const page = openPage('docs/cli/check.html');
     const children = page.document.querySelector<HTMLElement>('.docs-pages .children')!;
-    expect([...children.querySelectorAll('a:not(.section)')].map((a) => a.getAttribute('href'))).toEqual(['search', 'check', 'query', 'ontology', 'trace', 'edit', 'agents', 'setup', 'help', 'topics', 'topics/configuration', 'topics/finding-codes', 'topics/theming'].map((name) => `../../docs/cli/${name}.html`));
+    expect([...children.querySelectorAll('a:not(.section)')].map((a) => a.getAttribute('href'))).toEqual(['search', 'check', 'query', 'ontology', 'trace', 'edit', 'agents', 'setup', 'help', 'topics', 'topics/configuration', 'topics/diagnostics', 'topics/theming'].map((name) => `../../docs/cli/${name}.html`));
     expect([children.hidden, children.querySelector('[aria-current="page"]')!.textContent]).toEqual([false, 'Check']);
     expect([...page.document.querySelectorAll('.docs-path a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Docs', '../../docs.html'], ['Commands', '../../docs/cli.html']]);
 
@@ -321,6 +324,18 @@ describe('website', () => {
   // @lat: [[tests/website#Unknown anchor]]
   it('stays on the overview for an unknown anchor', () => {
     for (const hash of ['', '#no-such-section', '#toString']) expect(forwarded(hash)).toBeNull();
+  });
+
+  // @tg: verifies:: [[openspec:website#Old documentation links forward#Renamed page]]
+  // @lat: [[tests/website#Renamed page]]
+  it('forwards the old address of a renamed page with its anchor', () => {
+    const old = 'docs/cli/topics/finding-codes.html';
+    const html = readPage(old);
+    let to = '';
+    runInNewContext(/<script>([^]*?)<\/script>/.exec(html)![1]!, { location: { hash: '#tg-check', replace: (href: string) => void (to = href) } });
+    expect(target(old, to)).toEqual({ file: 'docs/cli/topics/diagnostics.html', anchor: 'tg-check' });
+    expect(exists('docs/cli/topics/diagnostics.html')).toBe(true);
+    expect(attributes(html, 'content', 'meta')).toContain('0; url=diagnostics.html');
   });
 
   // @tg: verifies:: [[openspec:website#Links reach their target#Links inside the site]]
@@ -659,7 +674,7 @@ describe('code blocks', () => {
 describe('command help', () => {
   const EXIT_NAMES = ['EXIT_OK', 'EXIT_FINDINGS', 'EXIT_ERROR'];
   const shownCommands = () =>
-    pages.filter((page) => /^docs\/cli[./]/.test(page)).flatMap((page) => {
+    pages.filter((page) => /^docs\/cli[./]/.test(page) && !REDIRECTS.includes(page)).flatMap((page) => {
       const source = readFileSync(join(REPO, page.replace(/^docs\/(.+)html$/, 'docs/user-guide/$1md')), 'utf8');
       return [...source.matchAll(/^#+ (tg .+)\n\n```tg-help\n(.+)\n```$/gm)].map(([, title, line]) => ({ page, title: title!, anchor: title!.toLowerCase().replaceAll(' ', '-'), line: line! }));
     });
@@ -697,7 +712,7 @@ describe('command help', () => {
   // @lat: [[tests/website#Help topics as pages]]
   it('shows the help topics that have a page as tg help prints them', () => {
     const squeeze = (text: string) => text.replace(/\s/g, '');
-    for (const [page, topic] of [['configuration', 'config-file'], ['finding-codes', 'diagnostics'], ['theming', 'themes']] as const) {
+    for (const [page, topic] of [['configuration', 'config-file'], ['diagnostics', 'diagnostics'], ['theming', 'themes']] as const) {
       const main = readPage(`docs/cli/topics/${page}.html`).split('<main')[1]!;
       const printed: string[] = [];
       expect(printHelp([topic], { out: (s) => void printed.push(s), err: (s) => void printed.push(s) })).toBe(0);
@@ -714,7 +729,7 @@ describe('command help', () => {
   // @tg: verifies:: [[openspec:website#Command help from the command line#Links to help topics]]
   // @lat: [[tests/website#Links to help topics]]
   it('links each mention of a help topic to its page', () => {
-    const topics = { 'config-file': 'configuration', diagnostics: 'finding-codes', themes: 'theming' };
+    const topics = { 'config-file': 'configuration', diagnostics: 'diagnostics', themes: 'theming' };
     const links = new Set<string>();
     for (const page of new Set(shownCommands().map((section) => section.page)).add('docs/cli.html')) {
       for (const code of openPage(page).document.querySelectorAll('.command-help code')) {

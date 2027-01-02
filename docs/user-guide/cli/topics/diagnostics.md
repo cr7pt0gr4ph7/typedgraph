@@ -1,7 +1,7 @@
 ---
 description: "Look up what a finding of tg check, tg validate and the other checks means."
 ---
-# Finding codes
+# Diagnostics
 
 *What each code means, by the command that reports it.*
 

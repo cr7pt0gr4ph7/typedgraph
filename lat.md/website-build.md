@@ -83,6 +83,15 @@ Links such as `docs.html#roles` are in published READMEs and articles, so the ov
 
 A server never sees the part after `#`, so only a script can do this. `site/src/former-docs-anchors.json` lists the former anchors. [[site/src/docs.ts#movedSections]] finds the page of each one during the build and fails when a section is gone. Links in this repository point to the new pages directly.
 
+## Renamed pages forward
+
+A documentation page that gets another name leaves a small page at its old address, which sends readers on to the new one.
+
+- motivated_by:: [[website-constraints#Published links cannot change]] {weight: primary}
+- motivated_by:: [[website-constraints#Only static files are served]] {weight: secondary}
+
+These pages are plain files in `site/public/docs/`, such as `cli/topics/finding-codes.html` for *Diagnostics*. A script keeps the anchor, and a `refresh` tag does the same job without the anchor when scripts are off. `REDIRECTS` in `site/test/website.test.ts` lists them, because they have no navigation or footer.
+
 ## Search runs in the browser
 
 The docs have their own small search: the build writes the text of every section to `assets/docs-search.json`, and the browser loads it when the field is first used.

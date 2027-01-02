@@ -21,7 +21,7 @@ The Pages workflow has the same paths for pull requests as for pushes, they incl
 
 ## Same frame on every page
 
-All pages but `404.html` share their navigation and footer links, each marks its entry in the navigation, and no source file brings a header, footer or `<head>`.
+All pages but `404.html` and those that only forward share their navigation and footer links, each marks its entry in the navigation, and no source file brings a header, footer or `<head>`.
 
 ## Missing address in a folder
 
@@ -80,6 +80,10 @@ The script in `docs.html` sends every former anchor to the page that has it, for
 ## Unknown anchor
 
 Without an anchor, or with one the former page never had, `docs.html` stays open.
+
+## Renamed page
+
+`docs/cli/topics/finding-codes.html` forwards to `diagnostics.html` beside it and keeps the anchor. Without scripts it forwards too, to the top of the page.
 
 ## Links inside the site
 
@@ -173,7 +177,7 @@ With the mouse over `--json` in the usage of `tg check`, only the name in the ro
 
 ## Help topics as pages
 
-*Configuration*, *Finding codes* and *Theming* hold the introduction and every row that `tg help config-file`, `tg help diagnostics` and `tg help themes` print, and the same example file. The sections of a topic are the sections of its page.
+*Configuration*, *Diagnostics* and *Theming* hold the introduction and every row that `tg help config-file`, `tg help diagnostics` and `tg help themes` print, and the same example file. The sections of a topic are the sections of its page.
 
 ## Links to help topics
 

@@ -10,7 +10,7 @@ import { THEMES_HELP } from '../../packages/cli/src/commands/help-topics/themes.
 /** The help topics with a page of their own, by the command that prints them. */
 const TOPICS: Record<string, { content: TopicContent; page: string }> = {
   'tg help config-file': { content: CONFIG_FILE_HELP, page: 'cli/topics/configuration' },
-  'tg help diagnostics': { content: DIAGNOSTICS_HELP, page: 'cli/topics/finding-codes' },
+  'tg help diagnostics': { content: DIAGNOSTICS_HELP, page: 'cli/topics/diagnostics' },
   'tg help themes': { content: THEMES_HELP, page: 'cli/topics/theming' },
 };
 

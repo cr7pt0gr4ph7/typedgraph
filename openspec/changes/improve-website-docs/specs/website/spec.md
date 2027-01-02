@@ -23,7 +23,7 @@ Every page address the website had before it moved to Astro SHALL still answer w
 - **THEN** the Pages workflow builds the website and publishes nothing
 
 ### Requirement: One frame for every page
-Every page SHALL take its head, top navigation and footer from one shared layout, except the generated pages under `spec/`, `ns/` and `trace/` and the redirect at `docs/`. The page for missing addresses SHALL take only its head from it. The navigation SHALL mark the entry of the page or of the part of the website it belongs to.
+Every page SHALL take its head, top navigation and footer from one shared layout, except the generated pages under `spec/`, `ns/` and `trace/` and the redirects at `docs/` and at the old addresses of renamed pages. The page for missing addresses SHALL take only its head from it. The navigation SHALL mark the entry of the page or of the part of the website it belongs to.
 
 #### Scenario: Same frame on every page
 - **WHEN** the built pages are compared
@@ -85,7 +85,7 @@ Every documentation page SHALL show a sidebar with all pages in their groups, wi
 - **THEN** the sidebar shows the sub-pages of *Commands* with that one marked, and the breadcrumb links to *Commands*; on `docs/edges.html` they are folded until the reader presses the button
 
 ### Requirement: Old documentation links forward
-Opening `docs.html` with an anchor of the former single page SHALL lead to the page that now holds that section, at that anchor. An unknown anchor SHALL leave the reader on the overview.
+Opening `docs.html` with an anchor of the former single page SHALL lead to the page that now holds that section, at that anchor. An unknown anchor SHALL leave the reader on the overview. The old address of a renamed documentation page SHALL lead to the page under its new name, at the same anchor.
 
 #### Scenario: Old link to a section
 - **WHEN** a reader opens `docs.html#roles`
@@ -94,6 +94,10 @@ Opening `docs.html` with an anchor of the former single page SHALL lead to the p
 #### Scenario: Unknown anchor
 - **WHEN** a reader opens `docs.html#no-such-section`
 - **THEN** the overview stays open
+
+#### Scenario: Renamed page
+- **WHEN** a reader opens `docs/cli/topics/finding-codes.html#tg-check`
+- **THEN** the browser shows `docs/cli/topics/diagnostics.html#tg-check`
 
 ### Requirement: Links reach their target
 Every link between pages of the built website SHALL lead to an existing page and, when it names an anchor, to an existing anchor. Links in the repository SHALL point to the page that holds a documentation section, not to the forwarding address. Links in the documentation's Markdown files SHALL also work when the files are read on GitHub.
@@ -164,7 +168,7 @@ On a narrow screen every topic page with sections SHALL show a button that stays
 - **THEN** the button is hidden, because the sidebar lists the sections
 
 ### Requirement: Command help from the command line
-Every command and sub-command of `tg` SHALL have a section in the documentation, made from the same declarations as `tg help <command>`: its summary, description, usage, aliases, arguments, options, exit codes and related commands. Options that every command takes SHALL be listed once. *Commands* SHALL have a sub-page *Additional topics* with the sub-pages *Configuration*, *Finding codes* and *Theming*, made from the help topics `config-file`, `diagnostics` and `themes`, and a help text that names one of these topics SHALL link to its page. *Commands* SHALL also have a section *Exit codes*, which lists what each exit code means in general. Its table of commands SHALL show each command in the color commands have in their help. Arguments and options in the usage SHALL lead to their descriptions and mark their names there while the mouse is over them, and usage lines SHALL wrap between them on narrow screens.
+Every command and sub-command of `tg` SHALL have a section in the documentation, made from the same declarations as `tg help <command>`: its summary, description, usage, aliases, arguments, options, exit codes and related commands. Options that every command takes SHALL be listed once. *Commands* SHALL have a sub-page *Additional topics* with the sub-pages *Configuration*, *Diagnostics* and *Theming*, made from the help topics `config-file`, `diagnostics` and `themes`, and a help text that names one of these topics SHALL link to its page. *Commands* SHALL also have a section *Exit codes*, which lists what each exit code means in general. Its table of commands SHALL show each command in the color commands have in their help. Arguments and options in the usage SHALL lead to their descriptions and mark their names there while the mouse is over them, and usage lines SHALL wrap between them on narrow screens.
 
 #### Scenario: Order of the parts
 - **WHEN** a reader opens the section of a command
@@ -191,7 +195,7 @@ Every command and sub-command of `tg` SHALL have a section in the documentation,
 - **THEN** it shows the arguments, options and exit codes that `tg help` prints for it, each with its description
 
 #### Scenario: Help topics as pages
-- **WHEN** a reader opens *Configuration*, *Finding codes* or *Theming* below *Additional topics*
+- **WHEN** a reader opens *Configuration*, *Diagnostics* or *Theming* below *Additional topics*
 - **THEN** the page has the same introduction, rows and example as `tg help config-file`, `tg help diagnostics` or `tg help themes`, with a heading for each section
 
 #### Scenario: Links to help topics
