@@ -93,36 +93,9 @@ test('prune removes merged entries only', () => {
   const q = setup({ one: entry('a'), two: entry('b') }, [{ number: 1, state: 'MERGED', headRefName: 'a' }, { number: 2, state: 'CLOSED', headRefName: 'b' }]);
   assert.match(q.run('prune').out, /Would remove one/);
   assert.ok(existsSync(q.entry('one')));
-  assert.equal(q.run('prune', '--write', '--push').code, 0);
+  assert.equal(q.run('prune', '--write').code, 0);
   assert.deepEqual(q.pushed(), ['prs/two.md']);
   assert.match(q.run('status').out, /two: closed/);
-});
-
-test('prune commits only with --commit and pushes only with --push', () => {
-  const merged = () => setup({ one: entry('a') }, [{ number: 1, state: 'MERGED', headRefName: 'a' }]);
-  for (const [flags, status, subject, pushed] of [
-    [[], 'D prs/one.md', 'queue', ['prs/one.md']],
-    [['--commit'], '', 'Remove merged: one', ['prs/one.md']],
-    [['--push'], '', 'Remove merged: one', []],
-    [['--commit', '--push'], '', 'Remove merged: one', []],
-  ]) {
-    const q = merged();
-    const r = q.run('prune', '--write', ...flags);
-    assert.equal(r.code, 0, r.out);
-    assert.ok(!existsSync(q.entry('one')));
-    assert.equal(q.git('status', '--porcelain'), status);
-    assert.equal(q.git('log', '-1', '--format=%s'), subject);
-    assert.deepEqual(q.pushed(), pushed);
-  }
-  const q = merged();
-  for (const flag of ['--commit', '--push']) {
-    const r = q.run('prune', flag);
-    assert.equal(r.code, 1);
-    assert.match(r.out, /can only be used together with --write/);
-    assert.match(q.run('create', 'one', '--write', flag).out, /^Usage/);
-  }
-  assert.ok(existsSync(q.entry('one')));
-  assert.equal(q.upstream().length, 1);
 });
 
 test('an earlier merged pull request from a reused branch is not the one of the entry', () => {
@@ -131,7 +104,7 @@ test('an earlier merged pull request from a reused branch is not the one of the 
   assert.match(q.run('prune', '--write').out, /No merged/);
   assert.match(q.run('status').out, /one: not submitted/);
   const recorded = setup({ one: entry('a', 'pr: 1\n') }, [old]);
-  assert.match(recorded.run('prune', '--write', '--push').out, /Removed one[\s\S]*has moved since/);
+  assert.match(recorded.run('prune', '--write').out, /Removed one[\s\S]*has moved since/);
   assert.deepEqual(recorded.pushed(), []);
 });
 
