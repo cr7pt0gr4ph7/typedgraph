@@ -209,7 +209,6 @@ function createAll(write) {
     if (!p) missing.push(e);
     else if (p.state === 'CLOSED') say(NOTICE, `Skipped ${e.name}, closed without merging: ${p.url}`);
   }
-  if (!missing.length) say(MINOR, 'No entries to submit.');
   for (const e of missing) {
     if (!write) {
       console.log(`${tip(e.head) ? paint(PLAN, `Would open ${e.name}`) : paint(ERROR, `Cannot open ${e.name}`)}: ${e.title}${tip(e.head) ? '' : `  (${e.head} is not in ${fork})`}${e.based_on ? `  (based on ${e.based_on})` : ''}`);
@@ -250,11 +249,14 @@ function updateAll(write, before) {
   let open = 0;
   let changed = 0;
   let failed = 0;
-  // A blank line after the output of createAll, once there is something to say here.
+  // Ends the output of createAll with a blank line, once there is something to say here. When nothing was missing,
+  // it says so first: only now it is known whether there is something to update.
   let gap = Boolean(before);
-  const separate = () => {
-    if (gap) console.log();
+  const separate = (none = 'No new entries to submit.') => {
+    if (!gap) return;
     gap = false;
+    if (!before.missing.length) say(MINOR, none);
+    console.log();
   };
   for (const e of entries()) {
     // One that fails does not keep the others from being updated.
@@ -278,7 +280,7 @@ function updateAll(write, before) {
   const total = { created: before?.created, updated: changed, failed: failed + (before?.failed ?? 0) };
   if (write && (total.created || total.updated || total.failed)) return summarize(total);
   if (!changed && !failed) {
-    separate();
+    separate('No entries to submit.');
     if (!open) say(MINOR, 'No open pull requests.');
     else console.log(open === 1 ? '1 open pull request is up to date.' : `All ${open} open pull requests are up to date.`);
   }
@@ -312,7 +314,11 @@ const commands = {
   },
 
   create(entry, write) {
-    if (!entry) return summarize(createAll(write));
+    if (!entry) {
+      const result = createAll(write);
+      if (!result.missing.length) say(MINOR, 'No entries to submit.');
+      return summarize(result);
+    }
     if (write) { prepare(); entry = parse(entry.name); }
     const old = find(entry);
     if (old) fail(`${entry.name} is ${old.state.toLowerCase()} already: ${old.url}`);

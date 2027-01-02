@@ -222,6 +222,11 @@ test('sync --all creates what is missing, then updates what differs', () => {
   const q2 = setup({ 1: entry('a') }, []);
   q2.run('sync', '--all', '--write');
   assert.match(q2.run('sync', '--all', '--write').out, /^No entries to submit\.\n\n1 open pull request is up to date\.\n$/);
+  assert.match(q2.run('create', '--all').out, /^No entries to submit\.\n$/);
+  writeFileSync(q2.entry('1'), readFileSync(q2.entry('1'), 'utf8').replace('Text of a', 'New text of a'));
+  q2.git('commit', '--quiet', '-am', 'edit');
+  assert.match(q2.run('sync', '--all').out, /^No new entries to submit\.\n\nWould update \S+\/100\n/);
+  assert.match(q2.run('sync', '--all', '--write').out, /^No new entries to submit\.\n\nUpdated \S+\/100 \(1: .*\)\n\nUpdated 1 pull request\.\n$/);
 });
 
 test('--all ends with a summary of what was done', () => {
