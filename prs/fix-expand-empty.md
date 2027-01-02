@@ -2,6 +2,7 @@
 title: fix(cli): report a usage error for tg expand without text
 head: claude/fix-expand-empty
 base: main
+pr: 102
 ---
 `tg expand` without any text printed an empty line and exited 0, so a forgotten argument looked like success.
 
